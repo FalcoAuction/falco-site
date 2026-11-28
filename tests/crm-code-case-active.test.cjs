@@ -80,7 +80,7 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
       maybeSingle() { return { data: data[0] ?? null } }, then(done) { return Promise.resolve({ data, count: data.length, error: null }).then(done) } }
     return query
   } }
-  const imports = { 'server-only': {}, react: { ...React, cache: f => f }, '@/lib/supabase-admin': { supabaseAdmin: db },
+  const imports = { '@/lib/pretrace-state': { pretraceGeneration: async () => 7 }, 'server-only': {}, react: { ...React, cache: f => f }, '@/lib/supabase-admin': { supabaseAdmin: db },
     '@/lib/crm-land': {}, '@/lib/land-evidence': { landEvidence: () => null },
     '@/lib/dialer-data': { getWorkflow: () => ({ status: 'attempting_contact', nextAction: 'none', nextActionAt: null }), listActivities: () => [] } }
   for (const name of ['dialer-types', 'trustee-notice', 'chattanooga-research', 'memphis-research', 'knoxville-research', 'mt-juliet-research', 'nashville-codes', 'warn-evidence', 'aircraft-evidence', 'memphis-valuation', 'estate-trustee-notices', 'pilot-review', 'crm-data']) {

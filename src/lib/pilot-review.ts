@@ -101,11 +101,25 @@ export const PRETRACE_LABEL: Record<PretraceQueue, string> = {
 
 /** Parse raw_payload.pretrace_check. Null when missing or malformed, so an
  *  unchecked lead never reads as cleared. */
-export function pretraceCheck(value: unknown): PretraceCheck | null {
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]"
+  if (value && typeof value === "object") return "{" + Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => JSON.stringify(k) + ":" + canonical(v)).join(",") + "}"
+  return JSON.stringify(value) ?? "null"
+}
+
+export function pretraceCheck(value: unknown, currentReview?: unknown, now = new Date(), contextGeneration: number | null = null): PretraceCheck | null {
   const r = obj(value)
   const queue = r.queue
   if (queue !== "trace_now" && queue !== "verify_first" && queue !== "remove") return null
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null)
+  const today = now.toISOString().slice(0, 10)
+  const stale = contextGeneration === null || r.context_generation !== contextGeneration || r.version !== "pretrace-check-2" || !text(r.recheck_on) || String(r.recheck_on) <= today || !text(r.checked_on) || String(r.checked_on) > today || !currentReview || canonical(r.review_snapshot) !== canonical(currentReview)
+  if (queue === "trace_now" && stale) return {
+    queue: "verify_first", label: PRETRACE_LABEL.verify_first,
+    reason: "The paid-trace check expired or its evidence changed. Recheck before spending.",
+    fact: "Current clearance", resolveBy: "a fresh final check", resolveHow: "Run the final check after all lead updates.",
+    listing: text(r.listing_status), checkedOn: text(r.checked_on),
+  }
   return {
     queue, label: PRETRACE_LABEL[queue], reason: text(r.reason) ?? "", fact: text(r.fact_to_verify),
     resolveBy: text(r.resolve_by), resolveHow: text(r.resolve_how), listing: text(r.listing_status), checkedOn: text(r.checked_on),
@@ -152,6 +166,9 @@ export function dedupeWorklist(cards: WorklistCard[], now: Date = new Date()): W
     const days = runwayDays(card.review.economics.deadline, now)
     if (days !== null && (slot.g.soonest === null || days < slot.g.soonest)) slot.g.soonest = days
   })
+  // A duplicate's hold or missing clearance must win over another copy's pass.
+  const risk = (card: WorklistCard) => card.check?.queue === "remove" ? 3 : card.check?.queue === "trace_now" ? 0 : 2
+  for (const { g } of groups.values()) for (const asset of g.assets) asset.cards.sort((a, b) => risk(b) - risk(a))
   // Dated deadlines first, soonest at the top; undated groups after.
   return [...groups.values()].map((s) => s.g).sort((a, b) =>
     a.soonest === null ? (b.soonest === null ? 0 : 1) : b.soonest === null ? -1 : a.soonest - b.soonest)

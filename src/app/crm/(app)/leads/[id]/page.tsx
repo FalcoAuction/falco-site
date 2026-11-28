@@ -1,3 +1,4 @@
+import { pretraceGeneration } from "@/lib/pretrace-state"
 import { churchRecord, receiverRecord, EvidenceCard } from "@/app/crm/closure-receiver-record"
 import { postponedCalendar, probateNotice } from "@/lib/estate-trustee-notices"
 import { mtJulietEvidence } from "@/lib/mt-juliet-research"
@@ -54,7 +55,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   if (church) return <><Head title={church.title}><Link href="/crm/leads/research/church">Church closure research</Link></Head><EvidenceCard record={church}/></>
   const receiver = receiverRecord(lead)
   const pilot = pilotReview(lead.raw_payload)
-  const check = pilot?.route === "first_trace_review" ? pretraceCheck((lead.raw_payload as Record<string, unknown> | null)?.pretrace_check) : null
+  const check = pilot?.route === "first_trace_review" ? pretraceCheck((lead.raw_payload as Record<string, unknown> | null)?.pretrace_check, (lead.raw_payload as Record<string, unknown> | null)?.pilot_review, new Date(), await pretraceGeneration()) : null
   if (lead.bot_source === "hamilton_county_herald" && lead.herald_elapsed_sale_date) {
     return <><Head title={lead.property_address || "Historical Herald notice"}><Link href="/crm/leads">Back to leads</Link></Head>
       <section className="crm-card"><h2>Herald advertised sale date elapsed</h2>

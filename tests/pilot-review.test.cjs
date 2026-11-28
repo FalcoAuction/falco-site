@@ -82,3 +82,24 @@ test("groups that share a person merge; another county stays apart", () => {
   ], now)
   assert.deepEqual(Array.from(g, (x) => x.assets.length).sort(), [1, 1, 3])
 })
+
+
+test("clearance expires and changed review cannot remain worth tracing", () => {
+  const review = card().pilot_review
+  const check = { context_generation: 7, version: "pretrace-check-2", queue: "trace_now", checked_on: "2026-11-28", recheck_on: "2026-11-29", review_snapshot: review }
+  assert.equal(api.pretraceCheck(check, review, new Date("2026-11-28T12:00:00Z"), 7).queue, "trace_now")
+  assert.equal(api.pretraceCheck(check, review, new Date("2026-11-29T00:00:00Z"), 7).queue, "verify_first")
+  assert.equal(api.pretraceCheck(check, { ...review, route: "research_hold" }, new Date("2026-11-28T12:00:00Z"), 7).queue, "verify_first")
+  assert.equal(api.pretraceCheck(check, review, new Date("2026-11-28T12:00:00Z"), 8).queue, "verify_first")
+  assert.equal(api.pretraceCheck({ ...check, version: "pretrace-check-1" }, review).queue, "verify_first")
+})
+
+
+test("a held duplicate wins over a clear copy of the same property", () => {
+  const review = api.pilotReview(card())
+  const groups = api.dedupeWorklist([
+    { id: "clear", county: "shelby", review, check: { queue: "trace_now" } },
+    { id: "held", county: "shelby", review, check: { queue: "verify_first" } },
+  ])
+  assert.equal(groups[0].assets[0].cards[0].id, "held")
+})

@@ -111,7 +111,7 @@ export async function cityCodeWorkflowHolds(slugs: string[], rankedIds: () => Pr
   if (!supabaseAdmin) throw new Error("Database unavailable")
   const fields = "pipeline_lead_key,county,property_address,case_number:raw_payload->chattanooga_codes->>case_number,review:phone_metadata->chattanooga_case_review"
   const [stage, live] = await Promise.all([
-    supabaseAdmin.from("homeowner_requests_staging").select(`${fields},id,bot_source,staging_status` as const)
+    supabaseAdmin.from("homeowner_requests_staging").select(`${fields},id,bot_source,staging_status,pilot_route:raw_payload->pilot_review->>route` as const)
       .in("bot_source", ["chattanooga_codes", ...researchOnlySources]).in("pipeline_lead_key", slugs),
     supabaseAdmin.from("homeowner_requests").select(`${fields},johnson:raw_payload->johnson_city_bdsr->>case_number,poh:raw_payload->>poh_section,memphis:raw_payload->memphis_311->>INCIDENT_NUMBER` as const).eq("source", "bot").in("pipeline_lead_key", slugs)
       .or("raw_payload->church_closure.not.is.null,raw_payload->hud_arcgis.not.is.null,and(raw_payload->>platform.eq.seeclickfix,raw_payload->>city.eq.Mt. Juliet),raw_payload->johnson_city_bdsr.not.is.null,raw_payload->chattanooga_codes.not.is.null,phone_metadata->chattanooga_case_review.not.is.null,raw_payload->memphis_311.not.is.null,raw_payload->memphis_codes_review.not.is.null,raw_payload->poh_section.not.is.null,phone_metadata->knoxville_hearing_review.not.is.null"),
@@ -119,7 +119,8 @@ export async function cityCodeWorkflowHolds(slugs: string[], rankedIds: () => Pr
   if (stage.error || live.error) throw new Error("Unable to verify Chattanooga workflow cases")
   const released = new Set<string>()
   const ranked = stage.data.some(row => rankedCodeCaseSources.includes(row.bot_source)) ? await rankedIds() : new Set<string>()
-  for (const row of stage.data) if (rankedCodeCaseSources.includes(row.bot_source) && ranked.has(row.id)) released.add(row.pipeline_lead_key)
+  const protectedSlugs = new Set(stage.data.filter(row => row.staging_status === "rejected" || ["research_hold", "removed"].includes(String(row.pilot_route))).map(row => row.pipeline_lead_key))
+  for (const row of stage.data) if (!protectedSlugs.has(row.pipeline_lead_key) && rankedCodeCaseSources.includes(row.bot_source) && ranked.has(row.id)) released.add(row.pipeline_lead_key)
   for (const row of [...stage.data, ...live.data]) {
     if (released.has(row.pipeline_lead_key) && (!("bot_source" in row) || rankedCodeCaseSources.includes(row.bot_source))) continue
     if (("bot_source" in row && researchOnlySources.includes(row.bot_source)) || ("johnson" in row && row.johnson) || ("poh" in row && row.poh) || ("memphis" in row && row.memphis) || !reviewedCase({ ...row, bot_source: "chattanooga_codes" })) held.add(row.pipeline_lead_key)
