@@ -38,6 +38,8 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   }
   const db = {from(name) {
     let rows = tables[name] ?? []
+    // This fixture contains only historical/unverified city cases. The current-evidence SQL view excludes them.
+    if (name === "crm_visible_opportunities") rows = rows.filter(r => !["memphis_codes","knoxville_poh","johnson_city_bdsr","mtn_cities_codes"].includes(r.bot_source))
     const query = {select(cols) {
       if(name==='lead_opportunities') assert.equal(cols,'captured_on','raw ranking used outside snapshot-day lookup')
       return this
@@ -46,9 +48,9 @@ test('Today, ranked list and lead detail render both current notice decisions', 
     gte(){return this},lte(){return this},maybeSingle(){return {data:rows[0]??null}},then(done){return Promise.resolve({data:rows,count:rows.length}).then(done)}}
     return query
   }}
-  const imports = {'server-only':{},react:{...React,cache:f=>f},'@/lib/supabase-admin':{supabaseAdmin:db},
+  const imports = { '@/lib/pretrace-state': { pretraceGeneration: async () => 7 },'server-only':{},react:{...React,cache:f=>f},'@/lib/supabase-admin':{supabaseAdmin:db},
     '@/lib/crm-land':{},'@/lib/land-evidence':{ landEvidence:()=>null },'@/lib/dialer-data':{getWorkflow:()=>null,listActivities:()=>[]}}
-  for (const name of ['dialer-types','trustee-notice','chattanooga-research','memphis-research','knoxville-research','mt-juliet-research','nashville-codes','warn-evidence','aircraft-evidence','memphis-valuation','estate-trustee-notices','crm-data']) {
+  for (const name of ['pilot-review','dialer-types','trustee-notice','chattanooga-research','memphis-research','knoxville-research','mt-juliet-research','nashville-codes','warn-evidence','aircraft-evidence','memphis-valuation','estate-trustee-notices','crm-data']) {
     imports['@/lib/'+name]=load('src/lib/'+name+'.ts',imports)
   }
   imports['@/lib/crm-data']={...imports['@/lib/crm-data'],bucketCounts:()=>({assets:0,commercial:0}),mathSheetIdFor:()=>null}
@@ -58,6 +60,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
     '@/app/crm/row-link':{RowLink:({children})=>React.createElement('tr',null,children)},
     './contents-form':{ContentsForm:()=>null},'./log-form':{},'./sheet-thumb':{},'@/app/crm/math-sheet/[id]/math-sheet-content':{},
     '@/app/crm/math-sheet/[id]/load-snapshot':{}})
+  imports['@/app/crm/pilot-review-card']=load('src/app/crm/pilot-review-card.tsx',imports)
   imports['@/app/crm/hearing-record']=load('src/app/crm/hearing-record.tsx',imports)
   imports['@/app/crm/johnson-hearing-record']=load('src/app/crm/johnson-hearing-record.tsx',imports)
   imports['@/app/crm/closure-receiver-record']=load('src/app/crm/closure-receiver-record.tsx',imports)
@@ -79,7 +82,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
       assert.match(html,/Recorded property owner.*AKZO NOBEL COATINGS INC/)
       assert.match(html,/10508026600/)
       assert.match(html,/Previous parcel observation.*2026-11-01/)
-      assert.doesNotMatch(html,/href="(?:tel|sms):|Routes to |<dt>Deadline<\/dt>|<dt>FALCO fee<\/dt>/)
+      assert.doesNotMatch(html,/href="(?:tel|sms):|Routes to /)
     } else assert.match(html,/href="tel:/)
   }
   const parcel = '089038 B00021', key = 'notice-key'

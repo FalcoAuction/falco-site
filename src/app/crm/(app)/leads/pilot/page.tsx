@@ -1,3 +1,4 @@
+import { pretraceGeneration } from "@/lib/pretrace-state"
 import Link from "next/link"
 import { Head, money, titleCase } from "@/app/crm/ui"
 import { supabaseAdmin } from "@/lib/supabase-admin"
@@ -15,6 +16,7 @@ const ROUTES: PilotRoute[] = ["first_trace_review", "professional_relationship",
 
 async function cardsFor(route: PilotRoute): Promise<WorklistCard[]> {
   if (!supabaseAdmin) throw new Error("Database unavailable")
+  const contextGeneration = await pretraceGeneration()
   const out: WorklistCard[] = []
   for (let start = 0; ; start += 200) {
     const { data, error } = await supabaseAdmin.from("homeowner_requests_staging")
@@ -24,7 +26,7 @@ async function cardsFor(route: PilotRoute): Promise<WorklistCard[]> {
     if (error) throw new Error("Unable to load the pilot worklist")
     for (const row of data as { id: string; county: string | null; pilot_review: unknown; pretrace_check: unknown }[]) {
       const review = pilotReview({ pilot_review: row.pilot_review })
-      if (review && review.route === route) out.push({ id: row.id, county: row.county, review, check: pretraceCheck(row.pretrace_check) })
+      if (review && review.route === route) out.push({ id: row.id, county: row.county, review, check: pretraceCheck(row.pretrace_check, row.pilot_review, new Date(), contextGeneration) })
     }
     if (data.length < 200) break
   }
