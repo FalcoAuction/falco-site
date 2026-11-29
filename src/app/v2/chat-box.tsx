@@ -21,6 +21,10 @@ type Props = {
   starters?: string[]
   placeholder?: string
   inputId?: string
+  /** Hide the opening question until a conversation starts; the input's
+   *  placeholder already asks it. */
+  quiet?: boolean
+  note?: string
 }
 
 /** Homepage assistant. Sends the running conversation to /api/chat. */
@@ -30,6 +34,8 @@ export default function ChatBox({
   starters = STARTERS,
   placeholder = "Tell us what has to sell, or what you want to buy",
   inputId = "cbInput",
+  quiet = false,
+  note = "AI assistant. Not legal or financial advice. Licensed Tennessee firms run every sale.",
 }: Props) {
   const [turns, setTurns] = useState<Turn[]>([
     { role: "assistant", content: greeting },
@@ -78,6 +84,7 @@ export default function ChatBox({
 
   return (
     <div className="cb-chat">
+      {(started || !quiet) && (
       <div className="cb-log" ref={logRef} role="log" aria-live="polite">
         {turns.map((t, i) => (
           <p
@@ -89,6 +96,7 @@ export default function ChatBox({
         ))}
         {pending && <p className="cb-msg dim">Thinking...</p>}
       </div>
+      )}
       {!started && (
         <div className="cb-starters">
           {starters.map((s) => (
@@ -121,10 +129,7 @@ export default function ChatBox({
           Send <sub>→</sub>
         </button>
       </form>
-      <p className="xs cb-note">
-        AI assistant. Not legal or financial advice. Licensed Tennessee firms
-        run every sale.
-      </p>
+      <p className="xs cb-note">{note}</p>
     </div>
   )
 }
