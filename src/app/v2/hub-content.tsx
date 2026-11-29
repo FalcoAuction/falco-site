@@ -140,7 +140,7 @@ function BestRoute() {
               it nets the most.
             </h2>
           </div>
-          <p className="lede note r">
+          <p className="lede note keep r">
             Hunting land, a suburban home, a plane and a yacht each have their
             own buyers, and different firms reach them. Our system compares the
             routes for what you&apos;re selling and sends it to the one most
