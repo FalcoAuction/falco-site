@@ -137,6 +137,9 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   for (const name of ['hearing-record', 'johnson-hearing-record', 'closure-receiver-record', 'pilot-review-card']) {
     imports['@/app/crm/' + name] = load('src/app/crm/' + name + '.tsx', imports)
   }
+  Object.assign(imports, { './call-actions': { CallButton: () => React.createElement('button', null, 'Call') }, './calls': { CallLog: () => null },
+    '@/lib/crm-calls-server': { listCalls: async () => [] } })
+  imports['@/lib/lead-contact'] = load('src/lib/lead-contact.ts', imports)
   const page = load('src/app/crm/(app)/leads/[id]/page.tsx', imports).default
   const screen = async row => renderToStaticMarkup(await page({ params: Promise.resolve({ id: row.id }) }))
 
@@ -169,11 +172,11 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   const unranked = await screen(rows.memphisUnranked)
   assert.match(unranked, /Memphis 311 research/)
   assert.match(unranked, /A service request documents a reported condition/)
-  assert.doesNotMatch(unranked, /href="(?:tel:|sms:|mailto:)|<form|FALCO fee|<dt>Owner<\/dt>|crm-record/)
+  assert.doesNotMatch(unranked, /<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee|<dt>Owner<\/dt>|crm-record/)
   // hud_reo stays research only even with a ranked row.
   const hud = await screen(rows.hud)
   assert.match(hud, /Historical HUD inventory/)
-  assert.doesNotMatch(hud, /href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
+  assert.doesNotMatch(hud, /<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
 
   // A case that drops off the ranked snapshot goes back to research everywhere.
   tables.crm_visible_opportunities = tables.crm_visible_opportunities.filter(o => o.staging_id !== rows.johnson.id)
@@ -183,5 +186,5 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   assert.equal((await crm.getToday()).counts.working, working.rows.length - 1)
   const dropped = await screen(rows.johnson)
   assert.match(dropped, /Board of Dwelling Standards and Review/)
-  assert.doesNotMatch(dropped, /href="(?:tel:|sms:|mailto:)|<form|FALCO fee|crm-record/)
+  assert.doesNotMatch(dropped, /<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee|crm-record/)
 })

@@ -64,6 +64,9 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   imports['@/app/crm/hearing-record']=load('src/app/crm/hearing-record.tsx',imports)
   imports['@/app/crm/johnson-hearing-record']=load('src/app/crm/johnson-hearing-record.tsx',imports)
   imports['@/app/crm/closure-receiver-record']=load('src/app/crm/closure-receiver-record.tsx',imports)
+  Object.assign(imports,{'./call-actions':{CallButton:()=>React.createElement('button',null,'Call')},'./calls':{CallLog:()=>null},
+    '@/lib/crm-calls-server':{listCalls:async()=>[]}})
+  imports['@/lib/lead-contact']=load('src/lib/lead-contact.ts',imports)
   const render = async (path,props) => renderToStaticMarkup(await load('src/app/crm/(app)/'+path+'page.tsx',imports).default(props))
   for (const html of [await render('',{}),await render('leads/',{searchParams:Promise.resolve({})})]) {
     assert.doesNotMatch(html,/Removed Address|Closed Address/)
@@ -167,7 +170,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   tables.crm_visible_opportunities.push(opportunity(memphis))
   const readOnly=await render('leads/[id]/',{params:Promise.resolve({id:memphis.id})})
   assert.match(readOnly,/Awaiting a bound city review/)
-  assert.doesNotMatch(readOnly,/href="(?:tel:|sms:|mailto:)|<form|FALCO fee|<dt>Owner<\/dt>/)
+  assert.doesNotMatch(readOnly,/<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee|<dt>Owner<\/dt>/)
   for(const path of ['', 'leads/']) assert.doesNotMatch(await render(path,{searchParams:Promise.resolve({})}),/Research-only Memphis address/)
   assert.equal((await crm.getToday()).counts.working,baseline.counts.working)
   assert.equal((await crm.listLeads('working')).rows.map(r=>r.slug).sort().join(','),baselineWorking)
@@ -179,7 +182,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   tables.crm_visible_opportunities.push(opportunity(knox))
   const legacy = await render('leads/[id]/',{params:Promise.resolve({id:knox.id})})
   assert.match(legacy,/Historical or unverified hearing record/)
-  assert.doesNotMatch(legacy,/href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
+  assert.doesNotMatch(legacy,/<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
   for (const path of ['', 'leads/']) assert.doesNotMatch(await render(path,{searchParams:Promise.resolve({})}),/Historical Knoxville address/)
   const cityPacket = 'https://johnsoncitytn.civicweb.net/document/1234/agenda.pdf'
   const johnson = {...knox, id:'00000000-0000-4001-8000-000000000102', bot_source:'johnson_city_bdsr',
@@ -199,7 +202,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   assert.doesNotMatch(expired,/tel:|sms:|<form|hand_to_auction/)
   const removed = await render('leads/[id]/',{params:Promise.resolve({id:johnson.id})})
   assert.match(removed,/Docket removal recorded 2026-03-26/)
-  assert.doesNotMatch(removed,/href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
+  assert.doesNotMatch(removed,/<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
   for (const path of ['', 'leads/']) assert.doesNotMatch(await render(path,{searchParams:Promise.resolve({})}),/132 Spring St/)
   assert.equal((await crm.getToday()).counts.working,baseline.counts.working)
   assert.equal((await crm.listLeads('working')).rows.map(r=>r.slug).sort().join(','),baselineWorking)
