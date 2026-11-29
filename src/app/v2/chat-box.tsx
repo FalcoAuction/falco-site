@@ -25,46 +25,44 @@ function Typed({ text, onStep }: { text: string; onStep: () => void }) {
   )
 }
 
-/** Types example requests into an empty input's placeholder, one after
- *  another, so a visitor sees what they can ask before typing. */
-function useCyclingPlaceholder(examples: string[] | undefined, fallback: string, paused: boolean) {
-  const [ph, setPh] = useState(fallback)
-  const active = !!examples?.length && !paused
+/** Example requests rolling up through the empty input, one line at a
+ *  time, on an endless loop: the list ends with a copy of the first line,
+ *  and on reaching it the track jumps back to the top with no slide. */
+function Marquee({ items }: { items: string[] }) {
+  const [i, setI] = useState(0)
+  const [snap, setSnap] = useState(false)
   useEffect(() => {
-    if (!active || !examples) return
-    let i = 0
-    let c = 0
-    let erasing = false
-    let id = 0
-    const step = () => {
-      const word = examples[i % examples.length]
-      if (!erasing) {
-        c += 1
-        setPh(word.slice(0, c))
-        if (c >= word.length) {
-          erasing = true
-          id = window.setTimeout(step, 1900)
-          return
-        }
-        id = window.setTimeout(step, 55)
-      } else {
-        c -= 2
-        setPh(word.slice(0, Math.max(0, c)))
-        if (c <= 0) {
-          erasing = false
-          c = 0
-          i += 1
-          id = window.setTimeout(step, 350)
-          return
-        }
-        id = window.setTimeout(step, 22)
-      }
-    }
-    id = window.setTimeout(step, 1400)
+    const id = window.setInterval(() => setI((c) => c + 1), 2600)
+    return () => window.clearInterval(id)
+  }, [])
+  useEffect(() => {
+    if (i < items.length) return
+    const id = window.setTimeout(() => {
+      setSnap(true)
+      setI(0)
+    }, 700)
     return () => window.clearTimeout(id)
-  }, [active, examples])
-  // Paused (typing, focused, mid-conversation) shows the plain placeholder.
-  return active && ph ? ph : fallback
+  }, [i, items.length])
+  useEffect(() => {
+    if (!snap) return
+    // Two frames: let the jump paint before the slide comes back on.
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => setSnap(false))
+    })
+    return () => cancelAnimationFrame(id)
+  }, [snap])
+  return (
+    <span className="cb-marquee" aria-hidden="true">
+      <span
+        className={snap ? "cb-mq-track snap" : "cb-mq-track"}
+        style={{ transform: `translateY(${-i * 1.5}em)` }}
+      >
+        {[...items, items[0]].map((t, k) => (
+          <span key={k}>{t}</span>
+        ))}
+      </span>
+    </span>
+  )
 }
 
 const GREETING = "What do you need sold, or what are you looking for?"
@@ -149,7 +147,8 @@ export default function ChatBox({
   }
 
   const started = turns.length > 1
-  const ph = useCyclingPlaceholder(examples, placeholder, started || focused || draft.length > 0)
+  // Roll examples through the empty input until someone taps in or starts.
+  const rolling = !!examples?.length && !started && !focused && draft.length === 0
 
   return (
     <div className="cb-chat">
@@ -196,16 +195,19 @@ export default function ChatBox({
         <label className="skip" htmlFor={inputId}>
           Your message
         </label>
-        <input
-          id={inputId}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          maxLength={MAX_CHARS}
-          placeholder={ph}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          autoComplete="off"
-        />
+        <span className="cb-field">
+          <input
+            id={inputId}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            maxLength={MAX_CHARS}
+            placeholder={rolling ? "" : placeholder}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            autoComplete="off"
+          />
+          {rolling && examples ? <Marquee items={examples} /> : null}
+        </span>
         <button className="pill dark" type="submit" disabled={pending || !draft.trim()}>
           Send <sub>→</sub>
         </button>
