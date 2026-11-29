@@ -118,6 +118,41 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         blurb:
           "How online real estate and equipment auctions work, the Tennessee rules that apply either way, and how to choose the format.",
       },
+      {
+        href: "/guides/sell-house-fast-tennessee",
+        title: "How to Sell a House Fast in Tennessee: The Honest Options",
+        short: "Selling a house fast",
+        blurb:
+          "Cash buyers, wholesalers, a listing priced to sell, or an auction: how fast each one is, what it costs, and Tennessee's 2025 wholesaling disclosure law.",
+      },
+      {
+        href: "/guides/selling-house-in-divorce-tennessee",
+        title: "Selling the House in a Tennessee Divorce",
+        short: "Selling the house in a divorce",
+        blurb:
+          "Marital property, the automatic injunction, settlement agreements, court-ordered sales, and what happens when one spouse will not sell.",
+      },
+      {
+        href: "/guides/sell-house-with-code-violations-nashville",
+        title: "Selling a House With Code Violations in Nashville",
+        short: "Code violations in Nashville",
+        blurb:
+          "How Metro Codes and Environmental Court work, repair and demolition orders, abatement liens, and selling before the costs pile up.",
+      },
+      {
+        href: "/guides/commercial-property-auction-tennessee",
+        title: "Selling Commercial Property at Auction in Tennessee",
+        short: "Commercial property at auction",
+        blurb:
+          "1031 exchange deadlines, environmental due diligence, tenants and leases, and how a commercial auction reaches investor buyers.",
+      },
+      {
+        href: "/guides/mobile-manufactured-home-auction-tennessee",
+        title: "Selling a Mobile or Manufactured Home in Tennessee",
+        short: "Mobile and manufactured homes",
+        blurb:
+          "Titles, homes attached to land versus in a park, taxes, and how to sell a manufactured home at auction.",
+      },
     ],
   },
   {
@@ -163,6 +198,13 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         short: "Small estates: limited letters",
         blurb:
           "Tennessee's small-estate process since 2023: who qualifies, the $50,000 limit, what limited letters let you do, and what they cannot touch.",
+      },
+      {
+        href: "/guides/selling-house-conservatorship-tennessee",
+        title: "Selling a House in a Tennessee Conservatorship",
+        short: "Selling in a conservatorship",
+        blurb:
+          "When a conservator needs court approval to sell, what the petition covers, minors who inherit, and when a power of attorney is enough.",
       },
     ],
   },
