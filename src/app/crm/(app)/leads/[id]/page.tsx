@@ -30,20 +30,13 @@ import { SheetThumb } from "./sheet-thumb"
 import MathSheetContent from "@/app/crm/math-sheet/[id]/math-sheet-content"
 import { loadHomeownerSnapshot } from "@/app/crm/math-sheet/[id]/load-snapshot"
 import { ContentsForm } from "./contents-form"
+import { CallButton } from "./call-actions"
+import { CallLog } from "./calls"
+import { isOwnerContactHeld, leadPhones } from "@/lib/lead-contact"
+import { listCalls } from "@/lib/crm-calls-server"
 
 export const dynamic = "force-dynamic"
 
-function phonesOf(primary: string | null, alternates: unknown): string[] {
-  const out: string[] = []
-  const add = (p: unknown) => {
-    const s = typeof p === "string" ? p : p && typeof p === "object" ? String((p as Record<string, unknown>).phone ?? (p as Record<string, unknown>).number ?? "") : ""
-    const d = s.replace(/\D/g, "").slice(-10)
-    if (d.length === 10 && !out.includes(d)) out.push(d)
-  }
-  add(primary)
-  if (Array.isArray(alternates)) alternates.forEach(add)
-  return out.slice(0, 4)
-}
 const fmtPhone = (d: string) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
@@ -140,9 +133,10 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const request = String(attrs.Request_Nbr ?? "").trim()
   const caseLink = "https://services2.arcgis.com/HdTo6HJqh92wn4D8/arcgis/rest/services/Property_Standards_Violations_2/FeatureServer/0/query?f=pjson&outFields=Request_Nbr,Status,Property_Address,Property_APN,Violations_Noted,Reported_Problem&returnGeometry=false&where=" +
     encodeURIComponent("Request_Nbr='" + request.replaceAll("'", "''") + "'").replaceAll("'", "%27")
-  const ownerContactHeld = !!estate?.unverified || !!chatt || !!warn || metroHeld || (lead.bot_source === "nashville_codes" && review.owner_changed === true) || !!data.noticeHold || probate?.contact_hold === true || pp?.routable === false
+  const ownerContactHeld = isOwnerContactHeld(data)
   const contents = (lead.raw_payload?.operator_contents ?? null) as OperatorContents | null
-  const phones = phonesOf(lead.phone, [...(Array.isArray(lead.alternate_phones) ? lead.alternate_phones : []), ...(laneTag?.phones ?? [])])
+  const phones = leadPhones(data)
+  const calls = lead.pipeline_lead_key ? await listCalls(lead.pipeline_lead_key) : []
   const metro = (lead.raw_payload?.metro_parcel ?? null) as Record<string, unknown> | null
   const sale = chatt || warn || codeCase ? null : metroHeld || data.noticeHold || researchLand ? null : lead.trustee_sale_date || opp?.sale_date || null
   const situation = chatt ? "Chattanooga code research" : warn ? "TN WARN employment notice" : data.noticeHold === "stale_notice" ? "Stale trustee notice · verify sale" : data.noticeHold ?? (data.metroDisposition ? metroLabel(data.metroDisposition) : null) ?? (researchLand ? "Land ownership research" : null) ?? opp?.fit_label ?? distressTypeLabel(lead.distress_type).label
@@ -196,8 +190,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           </dl>
 
           <div className="crm-actions">
-            {ownerContactHeld ? null : phones[0] ? <a className="crm-btn primary" href={`tel:+1${phones[0]}`}><Icon name="calls" />Call</a> : <span className="crm-btn" aria-disabled="true" style={{ opacity: 0.5 }}><Icon name="calls" />No phone</span>}
-            {!ownerContactHeld && phones[0] ? <a className="crm-btn" href={`sms:+1${phones[0]}`}><Icon name="text" />Text</a> : null}
+            {ownerContactHeld ? null : phones[0] ? <CallButton id={lead.id} /> : <span className="crm-btn" aria-disabled="true" style={{ opacity: 0.5 }}><Icon name="calls" />No phone</span>}
             {!ownerContactHeld && lead.email ? <a className="crm-btn" href={`mailto:${lead.email}`}><Icon name="mail" />Email</a> : null}
             {mathSheetId ? <Link className="crm-btn" href={`/crm/math-sheet/${mathSheetId}`}>Math sheet</Link> : null}
             {lead.source_url ? <a className="crm-btn ghost" href={lead.source_url} target="_blank" rel="noreferrer"><Icon name="external" />Source</a> : null}
@@ -221,6 +214,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               Next: {NEXT_ACTION_LABELS[workflow.nextAction] ?? workflow.nextAction} on {new Date(workflow.nextActionAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
             </div>
           ) : null}
+
+          <CallLog calls={calls} />
 
           <section>
             <div className="crm-section-label">Activity</div>
@@ -306,7 +301,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <div className="crm-section-label">Contact</div>
             <dl className="crm-props">
               <dt>{estate ? "Decedent in notice" : memphis ? "Notice borrower" : warn ? "Employer" : receiver ? "Name on tax-sale record" : "Owner"}</dt><dd>{titleCase(owner) || "Unknown"}</dd>
-              <dt>Phone</dt><dd>{phones.length ? phones.map((p) => <div key={p}>{ownerContactHeld ? fmtPhone(p) : <a href={`tel:+1${p}`}>{fmtPhone(p)}</a>}</div>) : <span className="crm-faint">None. Skip trace is parked until licensed.</span>}</dd>
+              <dt>Phone</dt><dd>{phones.length ? phones.map((p) => <div key={p}>{ownerContactHeld ? fmtPhone(p) : <CallButton id={lead.id} phone={p} label={fmtPhone(p)} link />}</div>) : <span className="crm-faint">None. Skip trace is parked until licensed.</span>}</dd>
               {lead.email ? <><dt>Email</dt><dd>{lead.email}</dd></> : null}
               {!estate && opp?.contact ? <><dt>Path</dt><dd>{opp.contact}</dd></> : null}
             </dl>

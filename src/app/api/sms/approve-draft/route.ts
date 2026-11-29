@@ -22,6 +22,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { getDialerOrOperatorSession } from "@/lib/dialer-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { sendTwilioSms, splitForHumanRhythm, humanNextSendAt, jitterMs } from "@/lib/sms-outreach"
+import { draftAdvancesDrip } from "@/lib/crm-calls"
+import { isCallFollowUpDraft } from "@/lib/crm-calls-server"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -148,12 +150,16 @@ export async function POST(req: NextRequest) {
     })
 
     // Advance the campaign sequence: an approved draft counts as the
-    // scheduled touch it was drafted for.
-    const { data: seq } = await supabaseAdmin
-      .from("sms_outreach_state")
-      .select("*")
-      .eq("listing_slug", draft.listing_slug)
-      .maybeSingle()
+    // scheduled touch it was drafted for. A call follow-up (drafted by the
+    // AI call log) is not a campaign touch and never advances the drip.
+    const advances = draftAdvancesDrip(draft, await isCallFollowUpDraft(id))
+    const { data: seq } = advances
+      ? await supabaseAdmin
+          .from("sms_outreach_state")
+          .select("*")
+          .eq("listing_slug", draft.listing_slug)
+          .maybeSingle()
+      : { data: null }
     if (seq && ["active", "paused"].includes(seq.status as string)) {
       const newStep = (seq.step as number) + 1
       const done = newStep >= (seq.max_steps as number)
