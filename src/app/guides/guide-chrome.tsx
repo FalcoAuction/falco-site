@@ -25,6 +25,7 @@ export function GuideShell({
   situation,
   ctaNote,
   answer,
+  earlyCta,
 }: {
   eyebrow: string
   title: React.ReactNode
@@ -37,6 +38,9 @@ export function GuideShell({
   // Two or three sentences that answer the page's main question outright.
   // Sits above the fold so answer engines and skimmers get it first.
   answer?: React.ReactNode
+  // Seller-intent pages put the next step right under the answer, before
+  // the long explanation (hook, form, answers).
+  earlyCta?: { label: string; href: string }
 }) {
   return (
     <>
@@ -59,6 +63,16 @@ export function GuideShell({
               <div className="gd-answer r">
                 <p className="lbl">Short answer</p>
                 <p>{answer}</p>
+              </div>
+            )}
+            {earlyCta && (
+              <div className="pills gd-early r">
+                <Link className="pill dark" href={earlyCta.href}>
+                  {earlyCta.label} <sub>→</sub>
+                </Link>
+                <Link className="pill line" href="/#ask">
+                  Ask a question first
+                </Link>
               </div>
             )}
             <p className="gd-by r">

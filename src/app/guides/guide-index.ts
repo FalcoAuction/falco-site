@@ -22,9 +22,9 @@ export type GuideGroup = {
 export const GUIDE_GROUPS: GuideGroup[] = [
   {
     id: "why-auction",
-    label: "Why auction",
+    label: "Selling at auction",
     intro:
-      "Before any of the situations below: why competitive bidding, and what the research says about it compared with a listing, a cash offer or a forced sale.",
+      "Why competitive bidding works, how a Tennessee auction actually runs, and what it costs, for anyone whose house or property has sat, or who wants a sale date instead of a wait.",
     guides: [
       {
         href: "/guides/why-auction",
@@ -33,6 +33,48 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         short: "Why auction",
         blurb:
           "What economists, courts and the government have found about competitive bidding, what the alternatives cost a seller, and when an auction is the wrong call.",
+      },
+      {
+        href: "/guides/how-to-auction-your-house-tennessee",
+        title: "How to Auction Your House in Tennessee",
+        short: "How to auction your house",
+        blurb:
+          "Step by step: who can run it, the contract, absolute or reserve, the marketing, auction day and closing, and what it costs you.",
+      },
+      {
+        href: "/guides/house-not-selling-tennessee",
+        title: "House Not Selling? When to Switch to Auction",
+        short: "House not selling",
+        blurb:
+          "Why listings go stale, what the market data says about days on market and price cuts, and the options when yours has sat too long.",
+      },
+      {
+        href: "/guides/listing-agreement-switch-to-auction-tennessee",
+        title: "Your Agent Can't Sell It: Moving From a Listing to an Auction",
+        short: "From a listing to an auction",
+        blurb:
+          "What your Tennessee listing agreement allows, when it ends, the protection period, and how to auction with your agent instead of around them.",
+      },
+      {
+        href: "/guides/absolute-vs-reserve-auction",
+        title: "Absolute vs. Reserve Auction: Which Should You Choose?",
+        short: "Absolute vs. reserve",
+        blurb:
+          "What each kind of auction means under Tennessee rules, what has to be announced, and how to decide which one fits your property.",
+      },
+      {
+        href: "/guides/buyers-premium-explained",
+        title: "The Buyer's Premium, Explained With the Math",
+        short: "The buyer's premium",
+        blurb:
+          "What a buyer's premium is, who pays it, how Tennessee requires it to be disclosed, and what it means for what you net.",
+      },
+      {
+        href: "/guides/auction-vs-listing-agent-tennessee",
+        title: "Auction vs. Listing With an Agent: Cost and Time Compared",
+        short: "Auction vs. listing",
+        blurb:
+          "Commission, carrying costs, timeline and certainty, side by side, with the math on one Tennessee house.",
       },
     ],
   },
