@@ -89,6 +89,16 @@ export function approvalDeps(o: { host: string; mode: "legacy" | "crm" }): Appro
     quietHours: () => (o.mode === "crm" ? legacyQuietHourCT() || quietHours(new Date()) : legacyQuietHourCT()),
     leadBlock: (slug, toPhone) => (o.mode === "crm" ? crmLeadBlock(slug, toPhone) : legacyLeadBlock(slug)),
     noLeadRefusal: () => (o.mode === "crm" ? { status: 409, error: "This draft is not tied to a lead, so do-not-call cannot be verified. Not sending." } : null),
+    claim: async (id, body) => {
+      const { data, error } = await db.from("sms_messages")
+        .update({ status: "manually_sent", twilio_status: "sending", sent_at: null, body })
+        .eq("id", id).eq("status", "pending_approval").select("id")
+      return !error && (data ?? []).length === 1
+    },
+    release: async (id, originalBody) => {
+      await db.from("sms_messages").update({ status: "pending_approval", twilio_status: null, body: originalBody })
+        .eq("id", id).eq("status", "manually_sent").eq("twilio_status", "sending")
+    },
     send: (toPhone, body) => sendTwilioSms(toPhone, body, o.host),
     pause: (ms) => new Promise((r) => setTimeout(r, ms)),
     markSent: async (id, patch) => { await db.from("sms_messages").update(patch).eq("id", id) },
@@ -152,5 +162,32 @@ export async function callFollowUpDraftIds(ids: number[]): Promise<Map<number, {
   const { data, error } = await supabaseAdmin.from("crm_calls").select("id,sms_draft_id").in("sms_draft_id", ids)
   if (error) return out
   for (const r of (data ?? []) as { id: string; sms_draft_id: number }[]) out.set(Number(r.sms_draft_id), { callId: r.id })
+  return out
+}
+
+const titleCase = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).trim()
+
+/** Owner name and street per lead key, for the review list: staging rows
+ *  first (the lead page is keyed by them), then promoted bot leads. */
+export async function draftLeadLabels(slugs: string[]): Promise<Map<string, { owner: string | null; street: string | null; stagingId: string | null }>> {
+  const out = new Map<string, { owner: string | null; street: string | null; stagingId: string | null }>()
+  const keys = [...new Set(slugs.filter(Boolean))].slice(0, 200)
+  if (!supabaseAdmin || !keys.length) return out
+  type Row = { id?: string; pipeline_lead_key: string; owner_name_records: string | null; full_name: string | null; property_address: string | null; staging_status?: string | null }
+  const label = (r: Row, stagingId: string | null) => ({
+    owner: titleCase(r.owner_name_records || r.full_name) || null,
+    street: titleCase((r.property_address ?? "").split(",")[0]) || null,
+    stagingId,
+  })
+  const stage = await supabaseAdmin.from("homeowner_requests_staging").select("id,pipeline_lead_key,owner_name_records,full_name,property_address,staging_status").in("pipeline_lead_key", keys)
+  for (const r of (stage.error ? [] : stage.data ?? []) as Row[]) {
+    const prev = out.get(r.pipeline_lead_key)
+    if (!prev || (r.staging_status !== "rejected" && !prev.stagingId)) out.set(r.pipeline_lead_key, label(r, r.id ?? null))
+  }
+  const missing = keys.filter((k) => !out.has(k))
+  if (missing.length) {
+    const live = await supabaseAdmin.from("homeowner_requests").select("pipeline_lead_key,owner_name_records,full_name,property_address").eq("source", "bot").in("pipeline_lead_key", missing)
+    for (const r of (live.error ? [] : live.data ?? []) as Row[]) if (!out.has(r.pipeline_lead_key)) out.set(r.pipeline_lead_key, label(r, null))
+  }
   return out
 }

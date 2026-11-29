@@ -39,12 +39,20 @@ function world(o = {}) {
     quietHours: () => o.quiet ?? false,
     leadBlock: async (slug, to) => { w.leadChecks.push([slug, to]); return o.block ?? null },
     noLeadRefusal: () => o.noLead ?? null,
+    // the conditional update: id + status pending_approval, all or nothing
+    claim: async (id, body) => {
+      if (id !== draft.id || draft.status !== 'pending_approval') return false
+      Object.assign(draft, { status: 'manually_sent', twilio_status: 'sending', body }); w.claims = (w.claims ?? 0) + 1; return true
+    },
+    release: async (id, body) => { if (draft.twilio_status === 'sending') Object.assign(draft, { status: 'pending_approval', twilio_status: null, body }); w.released = (w.released ?? 0) + 1 },
     send: async (to, body) => {
+      await new Promise((r) => setImmediate(r))
       if (o.optedOut) return { ok: false, code: 21610, error: 'unsubscribed recipient', optedOut: true }
+      if (o.failAt !== undefined && w.sent.length === o.failAt) return { ok: false, code: 30003, error: 'unreachable', optedOut: false }
       w.sent.push({ to, body }); return { ok: true, sid: `SM${w.sent.length}`, status: 'queued' }
     },
     pause: async () => {},
-    markSent: async (id, patch) => { w.marked.push({ id, ...patch }); draft.status = patch.status },
+    markSent: async (id, patch) => { w.marked.push({ id, ...patch }); Object.assign(draft, patch) },
     markRejected: async (id, reason) => { w.rejected.push({ id, reason }); draft.status = 'failed' },
     logActivity: async (a) => { w.activities.push(a) },
     isCallFollowUp: async () => o.linked ?? false,
@@ -334,4 +342,108 @@ test('waiting count: nav item and the existing SMS digest tile count every pendi
   const digest = fs.readFileSync('src/app/api/cron/sms-digest/route.ts', 'utf8')
   assert.match(digest, /\.select\("id", \{ count: "exact", head: true \}\)\s*\.eq\("status", "pending_approval"\)/)
   assert.match(digest, /pending_total: pendingTotal/)
+})
+
+// ── No double sends ──
+
+test('two approvals of the same draft at once: exactly one send', async () => {
+  const w = world()
+  const [a, b] = await Promise.all([
+    approval.approveDraft(w.deps, { id: 7, actor: 'patrick' }),
+    approval.approveDraft(w.deps, { id: 7, body: 'edited at the same time', actor: 'dialer' }),
+  ])
+  assert.equal(w.sent.length, 1)
+  assert.deepEqual([a.ok, b.ok].sort(), [false, true])
+  assert.equal([a, b].find((r) => !r.ok).status, 409)
+  assert.equal(w.marked.length, 1); assert.equal(w.activities.length, 1)
+})
+
+test('a failed send releases the claim; a partly sent text never does', async () => {
+  let w = world({ failAt: 0 })
+  const r = await approval.approveDraft(w.deps, { id: 7, body: 'edited', actor: 'patrick' })
+  assert.deepEqual([r.ok, r.status], [false, 502])
+  assert.equal(w.released, 1)
+  assert.deepEqual([w.draft.status, w.draft.twilio_status, w.draft.body], ['pending_approval', null, 'Thanks for the time today. FALCO costs you nothing.'])
+  assert.deepEqual([w.marked, w.activities], [[], []])
+  // approvable again afterwards
+  w.deps.send = async (to, body) => { w.sent.push({ to, body }); return { ok: true, sid: 'SM9', status: 'queued' } }
+  assert.equal((await approval.approveDraft(w.deps, { id: 7, actor: 'patrick' })).ok, true)
+  assert.equal(w.sent.length, 1)
+  // two-part text, second part fails: kept as sent, never released
+  const long = 'First part of the follow up text goes here.\n\nSecond part of the follow up text goes here.'
+  w = world({ failAt: 1, draft: { body: long } })
+  const p = await approval.approveDraft(w.deps, { id: 7, actor: 'patrick' })
+  assert.equal(p.ok, false); assert.match(p.error, /Only part/)
+  assert.equal(w.released, undefined)
+  assert.deepEqual([w.draft.status, w.draft.escalation_reason, w.draft.body], ['manually_sent', 'partial_send', 'First part of the follow up text goes here.'])
+  assert.equal((await approval.approveDraft(w.deps, { id: 7, actor: 'patrick' })).status, 404, 'cannot be re-approved into a repeat')
+})
+
+/** In-memory Supabase: filters, conditional update with select, applied in one step. */
+function memoryDb(tables) {
+  return {
+    tables,
+    from(table) {
+      const rows = (tables[table] ??= [])
+      const filters = []; let patch = null; let inserted = null
+      const match = (r) => filters.every(([k, v]) => (r[k] ?? null) === v)
+      const run = () => {
+        if (inserted) { rows.push(inserted); return { data: [inserted], error: null } }
+        const hit = rows.filter(match)
+        if (patch) hit.forEach((r) => Object.assign(r, patch))
+        return { data: hit.map((r) => ({ ...r })), error: null }
+      }
+      const q = {
+        select: () => q, eq: (k, v) => { filters.push([k, v]); return q }, in: () => q, limit: () => q, order: () => q,
+        update: (p) => { patch = p; return q }, insert: (r) => { inserted = { ...r }; return q },
+        maybeSingle: async () => ({ data: run().data[0] ?? null, error: null }),
+        then: (res, rej) => Promise.resolve(run()).then(res, rej),
+      }
+      return q
+    },
+  }
+}
+
+test('server wiring: the claim is one conditional update; concurrent approvals through the old route send once', async () => {
+  const db = memoryDb({
+    sms_messages: [{ id: 7, listing_slug: 'slug-1', to_phone: OWNER, body: 'Campaign opener text here.', status: 'pending_approval', angle: 'specific_filing', escalation_reason: 'campaign_dry_run', twilio_status: null }],
+    homeowner_requests: [{ source: 'bot', pipeline_lead_key: 'slug-1', phone_metadata: {} }],
+    sms_outreach_state: [{ id: 's1', listing_slug: 'slug-1', status: 'active', step: 0, max_steps: 4, angles_used: [] }],
+    dialer_activities: [], crm_calls: [],
+  })
+  const sends = []
+  let fail = false
+  const stubs = serverStubs({})
+  stubs['@/lib/supabase-admin'] = { supabaseAdmin: db }
+  stubs['@/lib/sms-outreach'] = { ...sms, sendTwilioSms: async (to, body) => {
+    await new Promise((r) => setImmediate(r))
+    if (fail) return { ok: false, code: null, error: 'down', optedOut: false }
+    sends.push(body); return { ok: true, sid: 'SM1', status: 'queued' }
+  } }
+  const srv = load('src/lib/sms-draft-approval-server.ts', stubs)
+  process.env.TWILIO_A2P_REGISTERED = '1'
+  const deps = () => ({ ...srv.approvalDeps({ host: 'falco.test', mode: 'legacy' }), quietHours: () => false })
+
+  fail = true
+  assert.equal((await approval.approveDraft(deps(), { id: 7, actor: 'op' })).status, 502)
+  assert.deepEqual([db.tables.sms_messages[0].status, db.tables.sms_messages[0].twilio_status], ['pending_approval', null], 'released')
+
+  fail = false
+  const results = await Promise.all([1, 2, 3].map(() => approval.approveDraft(deps(), { id: 7, actor: 'op' })))
+  assert.equal(sends.length, 1, 'exactly one Twilio send')
+  assert.equal(results.filter((r) => r.ok).length, 1)
+  assert.deepEqual(results.filter((r) => !r.ok).map((r) => r.status), [409, 409])
+  const row = db.tables.sms_messages[0]
+  assert.deepEqual([row.status, row.twilio_status, row.twilio_sid], ['manually_sent', 'queued', 'SM1'])
+  assert.equal(db.tables.sms_outreach_state[0].step, 1, 'campaign drip advanced once')
+  assert.equal(db.tables.dialer_activities.length, 1)
+  delete process.env.TWILIO_A2P_REGISTERED
+  // "sending" is a value the digest already counts as in flight
+  assert.match(fs.readFileSync('src/app/api/cron/sms-digest/route.ts', 'utf8'), /\["queued", "sending", "sent", "accepted"\]/)
+})
+
+test('drafts page labels each draft with owner and street, key as a secondary line', () => {
+  const page = fs.readFileSync('src/app/crm/(app)/drafts/page.tsx', 'utf8')
+  assert.match(page, /const name = \[lead\?\.owner, lead\?\.street\]\.filter\(Boolean\)\.join\(" · "\)/)
+  assert.match(page, /className="crm-faint" style=\{\{ fontSize: 11\.5 \}\}>\{d\.listing_slug\}/)
 })

@@ -6,7 +6,7 @@
 import Link from "next/link"
 import { maskPhone } from "@/lib/crm-calls"
 import { draftKind } from "@/lib/sms-draft-approval"
-import { callFollowUpDraftIds, listPendingDrafts } from "@/lib/sms-draft-approval-server"
+import { callFollowUpDraftIds, draftLeadLabels, listPendingDrafts } from "@/lib/sms-draft-approval-server"
 import { DraftActions } from "@/app/crm/draft-actions"
 import { Head } from "@/app/crm/ui"
 
@@ -18,7 +18,8 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: 
 
 export default async function DraftsPage() {
   const drafts = await listPendingDrafts(LIMIT)
-  const linked = await callFollowUpDraftIds(drafts.map((d) => d.id))
+  const slugs = drafts.map((d) => d.listing_slug).filter((s): s is string => !!s)
+  const [linked, leads] = await Promise.all([callFollowUpDraftIds(drafts.map((d) => d.id)), draftLeadLabels(slugs)])
   return (
     <>
       <Head title="Texts to approve" sub={drafts.length ? `${drafts.length}${drafts.length === LIMIT ? "+" : ""} waiting, newest first` : "Nothing waiting"} />
@@ -26,12 +27,16 @@ export default async function DraftsPage() {
         {drafts.length === 0 ? <section className="crm-card"><div className="crm-empty">No drafts waiting for approval.</div></section> : null}
         {drafts.map((d) => {
           const kind = draftKind(d, linked.has(d.id))
+          const lead = d.listing_slug ? leads.get(d.listing_slug) : undefined
+          const name = [lead?.owner, lead?.street].filter(Boolean).join(" · ") || d.listing_slug || "No lead"
+          const href = lead?.stagingId ? `/crm/leads/${encodeURIComponent(lead.stagingId)}` : d.listing_slug ? `/crm/l/${encodeURIComponent(d.listing_slug)}` : null
           return (
             <section key={d.id} className="crm-card">
               <div className="crm-card-head">
-                <h2 style={{ fontSize: 14 }}>
-                  {d.listing_slug ? <Link href={`/crm/l/${encodeURIComponent(d.listing_slug)}`}>{d.listing_slug}</Link> : "No lead"}
-                </h2>
+                <div>
+                  <h2 style={{ fontSize: 14 }}>{href ? <Link href={href}>{name}</Link> : name}</h2>
+                  {d.listing_slug && name !== d.listing_slug ? <div className="crm-faint" style={{ fontSize: 11.5 }}>{d.listing_slug}</div> : null}
+                </div>
                 <span className="pill">{KIND_LABEL[kind]}</span>
                 <span className="spacer" />
                 <span className="crm-faint" style={{ fontSize: 12 }}>To {maskPhone(d.to_phone)} · {when(d.created_at)} CT</span>

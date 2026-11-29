@@ -14,6 +14,16 @@
 // the send and leaves the draft pending. After a send: the row is marked
 // manually_sent with the final body, the activity is logged, and the drip
 // advances only for campaign drafts (never for a call follow-up).
+//
+// No double sends: right before Twilio, the draft is claimed with one
+// conditional update (id + status pending_approval → manually_sent with
+// twilio_status "sending", sent_at null). Only the reviewer whose update
+// returned exactly one row sends; any other gets 409. Both values are ones
+// every sms_messages reader already handles (the digest counts "sending"
+// as in flight). A send that fails before anything went out returns the
+// draft to pending_approval; once a part has gone out it is never released,
+// so a retry cannot repeat it. A crash mid-send leaves the claim in place:
+// the safe side, it is never sent twice.
 
 import { draftAdvancesDrip } from "@/lib/crm-calls"
 import { humanNextSendAt, jitterMs, splitForHumanRhythm, type TwilioSendResult } from "@/lib/sms-outreach"
@@ -41,6 +51,12 @@ export type ApprovalDeps = {
   leadBlock(slug: string, toPhone: string): Promise<Refusal | null>
   /** Draft without a lead key: a refusal, or null to send anyway. */
   noLeadRefusal(): Refusal | null
+  /** Atomic claim: pending_approval → manually_sent + twilio_status
+   *  "sending", conditioned on id and status. True only when exactly one
+   *  row changed. */
+  claim(id: number, body: string): Promise<boolean>
+  /** Undo a claim when nothing was sent (only while still "sending"). */
+  release(id: number, originalBody: string): Promise<void>
   send(toPhone: string, body: string): Promise<TwilioSendResult>
   pause(ms: number): Promise<void>
   markSent(id: number, patch: Record<string, unknown>): Promise<void>
@@ -93,25 +109,49 @@ export async function approveDraft(deps: ApprovalDeps, o: { id: number; body?: s
 
   const finalBody = (o.body || "").trim() || draft.body
   const parts = splitForHumanRhythm(finalBody)
+
+  if (!(await deps.claim(o.id, finalBody))) {
+    return { ok: false, status: 409, error: "This draft is already being sent or was handled. Nothing was sent again." }
+  }
+
   let firstSid = ""
+  let sentParts = 0
+  let failure: ApprovalResult | null = null
   for (let i = 0; i < parts.length; i++) {
     const send = await deps.send(draft.to_phone, parts[i])
     if (!send.ok) {
-      return { ok: false, status: 502, error: `Twilio: ${send.code ?? ""} ${send.error}`, opted_out: send.optedOut }
+      failure = { ok: false, status: 502, error: `Twilio: ${send.code ?? ""} ${send.error}`, opted_out: send.optedOut }
+      break
     }
     if (i === 0) firstSid = send.sid
+    sentParts++
     if (i < parts.length - 1) await deps.pause(jitterMs(5, 12))
+  }
+  if (failure && sentParts === 0) {
+    await deps.release(o.id, draft.body)
+    return failure
   }
 
   const sentAt = deps.now().toISOString()
+  const sentBody = failure ? parts.slice(0, sentParts).join(" ") : finalBody
   await deps.markSent(o.id, {
     status: "manually_sent",
-    body: finalBody,
+    body: sentBody,
     twilio_sid: firstSid,
     twilio_status: "queued",
     sent_at: sentAt,
-    escalation_reason: null,
+    escalation_reason: failure ? "partial_send" : null,
   })
+  if (failure) {
+    // Part of the text went out: logged as sent so it is never repeated.
+    if (draft.listing_slug) {
+      await deps.logActivity({
+        listing_slug: draft.listing_slug, channel: "text", outcome: "note_only",
+        notes: `[OUT] [approved draft, partly sent] ${sentBody}`.slice(0, 900), created_by: o.actor || "reviewer", occurred_at: sentAt,
+      })
+    }
+    return { ...failure, error: `Only part of the text was sent. ${failure.error}` } as ApprovalResult
+  }
 
   let advancedDrip = false
   if (draft.listing_slug) {
