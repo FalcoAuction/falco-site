@@ -558,7 +558,6 @@ input[type=range]:focus-visible{outline:2px solid var(--ink);outline-offset:6px}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
-  .js .r{opacity:1;transform:none}
   .hero .hcard{animation:none}
 }
 
@@ -1154,7 +1153,7 @@ main#main{animation:pageIn .45s var(--e) both}
 }
 
 /* calculator: bars grow in once it's on screen (the figures count up in JS) */
-.js .ledger:not(.counted) .res .bar i{width:0}
+.js .ledger:not([data-counted]) .res .bar i{width:0}
 
 /* one dark band breaks the run of light sections, inset like the footer */
 .calm.incentive{min-height:0;padding-block:clamp(88px,11vw,150px);margin-inline:clamp(8px,2vw,24px);border-radius:clamp(22px,3vw,36px)}
@@ -1175,6 +1174,60 @@ main#main{animation:pageIn .45s var(--e) both}
     @keyframes drift{from{transform:translateY(-3%) scale(1.07)}to{transform:translateY(3%) scale(1.07)}}
     .gd::before{content:"";position:fixed;left:0;right:0;top:0;height:2px;z-index:700;pointer-events:none;
       background:var(--ink);transform-origin:0 50%;animation:readProg linear both;animation-timeline:scroll(root)}
-    @keyframes readProg{from{transform:scaleX(0)}to{transform:scaleX(1)}}
   }
 }
+
+/* ---------- reduced motion keeps the page alive, minus the movement ----------
+   Windows with "Animation effects" off and iPhones with Reduce Motion on
+   both report prefers-reduced-motion, and the rule above flattened
+   everything for them, so the site looked frozen. Reduced motion is about
+   movement: slides, drifts, parallax, zooms. Text typing in, numbers
+   counting and things fading in place are not movement, so they come back
+   here, with every transform taken out. */
+@keyframes fadeOnly{from{opacity:0}to{opacity:1}}
+@keyframes readProg{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes dotFade{0%,80%,100%{opacity:.25}40%{opacity:.9}}
+@media(prefers-reduced-motion:reduce){
+  /* scroll reveals fade in place instead of sliding up */
+  .js .r{transform:none!important;transition-property:opacity!important;transition-duration:.9s!important}
+  main#main{animation-duration:.45s!important}
+  /* chat */
+  .cb-starters .chip,.cb-msg.me{animation-name:fadeOnly!important;animation-duration:.5s!important}
+  .cb-dots i{animation-name:dotFade!important;animation-duration:1.2s!important}
+  /* routing demo: names fade in, lines fill in place */
+  .js .rt-demo .rt-a,.js .rt-demo .rt-to{transform:none!important;transition-property:opacity!important;transition-duration:.6s!important}
+  .js .rt-demo .rt-line i{transition-duration:.7s!important}
+  .js .rt-demo .rt-line::after{transition-duration:.3s!important}
+  /* calculator bars fill in place */
+  .res .bar i{transition-duration:1s!important}
+  /* colour changes on hover are not movement */
+  .pill,.chip,.foot a,.crumbs a,.toc a{transition-duration:.3s!important}
+  .pill:hover,.pill:active,.chip:active,.sit:hover,.sit:active{transform:none}
+  .pill:hover sub,.sit:hover .go sub{transform:none}
+}
+/* the guides' reading-progress line is a gauge, not movement */
+@supports (animation-timeline: scroll()){
+  @media(prefers-reduced-motion:reduce){
+    .gd::before{content:"";position:fixed;left:0;right:0;top:0;height:2px;z-index:700;pointer-events:none;
+      background:var(--ink);transform-origin:0 50%;animation:readProg linear both!important;animation-duration:auto!important;animation-timeline:scroll(root)}
+  }
+}
+
+/* ---------- top of the page animates in on its own ----------
+   Scroll reveals wait for JavaScript to see them. The first screen can't
+   wait: the headline would sit blank until the script loaded. So the
+   top-of-page blocks (homepage hero, page and guide headers, manifesto top)
+   rise in with a plain CSS animation from the first paint, staggered by
+   position, and never wait on the observer. */
+@keyframes riseIn{from{opacity:.01;transform:translateY(22px)}to{opacity:1;transform:none}}
+.js :is(.hero-chat,.pg-head,.gd-top,.mf-top) .r{opacity:1;transform:none;transition:none;
+  animation:riseIn 1s var(--e) both;animation-delay:calc(var(--k,0) * 90ms + 60ms)}
+:is(.hero-chat,.pg-head,.gd-top,.mf-top) .r:nth-child(2){--k:1}
+:is(.hero-chat,.pg-head,.gd-top,.mf-top) .r:nth-child(3){--k:2}
+:is(.hero-chat,.pg-head,.gd-top,.mf-top) .r:nth-child(4){--k:3}
+:is(.hero-chat,.pg-head,.gd-top,.mf-top) .r:nth-child(5){--k:4}
+:is(.hero-chat,.pg-head,.gd-top,.mf-top) .r:nth-child(n+6){--k:5}
+@media(prefers-reduced-motion:reduce){
+  .js :is(.hero-chat,.pg-head,.gd-top,.mf-top) .r{transform:none!important;animation-name:fadeOnly!important;animation-duration:.9s!important}
+}
+

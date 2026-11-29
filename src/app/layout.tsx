@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import Script from "next/script";
+import Reveals from "./reveals";
 import "./globals.css";
 
 // The ported design system is single-typeface: Inter, self-hosted by
@@ -69,11 +70,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning: the inline script adds `js` to <html> before
+    // React hydrates, which React would otherwise report as a mismatch.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Turns on the scroll-reveal styles (`.js .r` in falco-design.css)
+            before first paint. Without JavaScript the class never lands and
+            every section simply shows. */}
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
       </head>
       <body className={`${inter.variable} ${geistMono.variable}`}>
         {children}
+        <Reveals />
         {/* Google Analytics 4. Loaded afterInteractive so it never blocks
             first paint, and only in production so local dev traffic does not
             pollute the property. Disclosed in /privacy. */}
