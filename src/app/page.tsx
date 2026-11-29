@@ -11,12 +11,12 @@ import { ogMeta } from "@/lib/og"
 export const metadata = {
   title: "Sell Distressed Assets at Auction in Tennessee | FALCO",
   description:
-    "A house, an estate, a business or anything else that has to sell. FALCO routes it to a licensed Tennessee auction firm so buyers compete. No cost to you, the buyer pays the premium.",
+    "A house, an estate, a business or anything that has to sell, routed to a licensed Tennessee auction firm so buyers compete. No cost to you.",
   alternates: { canonical: "/" },
   ...ogMeta({
     key: "home",
     title: "Sell Distressed Assets at Auction in Tennessee | FALCO",
-    description: "A house, an estate, a business or anything else that has to sell. FALCO routes it to a licensed Tennessee auction firm so buyers compete. No cost to you, the buyer pays the premium.",
+    description: "A house, an estate, a business or anything that has to sell, routed to a licensed Tennessee auction firm so buyers compete. No cost to you.",
     path: "/",
   }),
 }

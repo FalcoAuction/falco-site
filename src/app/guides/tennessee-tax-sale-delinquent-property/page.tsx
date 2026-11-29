@@ -15,9 +15,9 @@ import { ogMeta } from "@/lib/og"
 const SLUG = "tennessee-tax-sale-delinquent-property"
 const HEADLINE = "Selling Tax-Delinquent Property Before a Tennessee Tax Sale"
 const DESCRIPTION =
-  "When Tennessee property taxes go delinquent, how the county's tax lawsuit and sale work, the redemption period after the 2026 change, excess proceeds, and why selling before the sale usually keeps more of the equity."
+  "How Tennessee tax lawsuits and sales work, the redemption period after the 2026 change, excess proceeds, and why selling before the sale keeps more equity."
 
-const META_TITLE = `${HEADLINE} | FALCO`
+const META_TITLE = "Selling Tax-Delinquent Property Before a TN Tax Sale | FALCO"
 const META_DESCRIPTION =
   DESCRIPTION
 
