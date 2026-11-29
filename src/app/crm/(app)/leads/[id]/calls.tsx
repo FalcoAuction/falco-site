@@ -2,17 +2,15 @@
 // transcript and recording (streamed through the authenticated proxy).
 
 import { OUTCOME_LABELS, NEXT_ACTION_LABELS } from "@/lib/dialer-types"
-import { describeCall, type CallRow } from "@/lib/crm-calls"
+import { CALL_STATE_LABELS, describeCall, type CallRow } from "@/lib/crm-calls"
 import { CallEntryActions } from "./call-actions"
+import { DraftActions } from "@/app/crm/draft-actions"
 
-const STATE: Record<string, string> = {
-  pending: "Waiting for the recording", processing: "AI is logging this call", applied: "Logged by AI",
-  needs_review: "Needs review", unmatched: "Not matched to a lead", undone: "AI entry undone",
-}
+const STATE = CALL_STATE_LABELS
 const WANTS: Record<string, string> = { yes: "Yes", no: "No", undecided: "Undecided", not_discussed: "Not discussed" }
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
-export function CallLog({ calls }: { calls: CallRow[] }) {
+export function CallLog({ calls, drafts = {} }: { calls: CallRow[]; drafts?: Record<number, { status: string; body: string }> }) {
   if (!calls.length) return null
   return (
     <section>
@@ -44,7 +42,7 @@ export function CallLog({ calls }: { calls: CallRow[] }) {
                   {r.do_not_contact ? <><dt>Do not contact</dt><dd>Owner asked not to be contacted. Flag set; no follow-up drafted.</dd></> : null}
                 </dl>
               </> : null}
-              {c.sms_draft_id ? <div className="crm-faint">Follow-up text drafted and waiting for your approval (not sent).</div> : null}
+              {c.sms_draft_id ? <FollowUpText id={c.sms_draft_id} draft={drafts[c.sms_draft_id]} /> : null}
               {c.email_draft ? (
                 <details>
                   <summary className="crm-faint">Follow-up email draft (not sent)</summary>
@@ -68,5 +66,26 @@ export function CallLog({ calls }: { calls: CallRow[] }) {
         )
       })}
     </section>
+  )
+}
+
+/** The AI's follow-up text for a call: the review actions while it waits,
+ *  else what became of it. */
+function FollowUpText({ id, draft }: { id: number; draft?: { status: string; body: string } }) {
+  if (!draft) return <div className="crm-faint">Follow-up text drafted (not sent).</div>
+  if (draft.status === "pending_approval") {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="crm-faint">Follow-up text waiting for your approval (not sent).</div>
+        <DraftActions id={id} body={draft.body} />
+      </div>
+    )
+  }
+  const sent = draft.status === "manually_sent" || draft.status === "sent" || draft.status === "auto_sent"
+  return (
+    <details>
+      <summary className="crm-faint">{sent ? "Follow-up text sent" : "Follow-up text discarded (not sent)"}</summary>
+      <div style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>{draft.body}</div>
+    </details>
   )
 }

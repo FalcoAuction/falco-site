@@ -34,6 +34,7 @@ import { CallButton } from "./call-actions"
 import { CallLog } from "./calls"
 import { isOwnerContactHeld, leadPhones } from "@/lib/lead-contact"
 import { listCalls } from "@/lib/crm-calls-server"
+import { draftsByIds } from "@/lib/sms-draft-approval-server"
 
 export const dynamic = "force-dynamic"
 
@@ -137,6 +138,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const contents = (lead.raw_payload?.operator_contents ?? null) as OperatorContents | null
   const phones = leadPhones(data)
   const calls = lead.pipeline_lead_key ? await listCalls(lead.pipeline_lead_key) : []
+  const callDrafts = await draftsByIds(calls.map((c) => c.sms_draft_id).filter((d): d is number => d != null))
   const metro = (lead.raw_payload?.metro_parcel ?? null) as Record<string, unknown> | null
   const sale = chatt || warn || codeCase ? null : metroHeld || data.noticeHold || researchLand ? null : lead.trustee_sale_date || opp?.sale_date || null
   const situation = chatt ? "Chattanooga code research" : warn ? "TN WARN employment notice" : data.noticeHold === "stale_notice" ? "Stale trustee notice · verify sale" : data.noticeHold ?? (data.metroDisposition ? metroLabel(data.metroDisposition) : null) ?? (researchLand ? "Land ownership research" : null) ?? opp?.fit_label ?? distressTypeLabel(lead.distress_type).label
@@ -215,7 +217,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             </div>
           ) : null}
 
-          <CallLog calls={calls} />
+          <CallLog calls={calls} drafts={Object.fromEntries([...callDrafts].map(([k, d]) => [k, { status: d.status, body: d.body }]))} />
 
           <section>
             <div className="crm-section-label">Activity</div>

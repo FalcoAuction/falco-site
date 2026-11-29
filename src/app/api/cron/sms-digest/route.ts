@@ -86,6 +86,13 @@ export async function GET(req: NextRequest) {
   // Bucket by category
   const autoSent = all.filter((r) => r.status === "auto_sent")
   const pendingApproval = all.filter((r) => r.status === "pending_approval")
+  // Everything still waiting, however old (call follow-ups included); the
+  // list below shows only the last 24h. Head count on sms_messages_status_idx.
+  const { count: pendingTotalCount } = await supabaseAdmin
+    .from("sms_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending_approval")
+  const pendingTotal = Math.max(pendingTotalCount ?? 0, pendingApproval.length)
   const inbound = all.filter((r) => r.direction === "in")
   const dncEvents = all.filter(
     (r) =>
@@ -228,7 +235,7 @@ export async function GET(req: NextRequest) {
     </div>
     <div style="background: #fef3c7; padding: 10px; border-radius: 6px;">
       <div style="font-size: 11px; color: #b45309; text-transform: uppercase; letter-spacing: 0.05em;">Awaiting you</div>
-      <div style="font-size: 24px; font-weight: 600; margin-top: 2px; color: #b45309;">${pendingApproval.length}</div>
+      <div style="font-size: 24px; font-weight: 600; margin-top: 2px; color: #b45309;">${pendingTotal}</div>
     </div>
     <div style="background: #fef2f2; padding: 10px; border-radius: 6px;">
       <div style="font-size: 11px; color: #991b1b; text-transform: uppercase; letter-spacing: 0.05em;">DNC / failed</div>
@@ -259,11 +266,11 @@ export async function GET(req: NextRequest) {
   </div>
 
   ${
-    pendingApproval.length > 0
+    pendingTotal > 0
       ? `<section style="margin-bottom: 24px;">
-    <h2 style="font-size: 16px; margin: 0 0 8px 0; color: #b45309;">⚠️ Awaiting your approval (${pendingApproval.length})</h2>
+    <h2 style="font-size: 16px; margin: 0 0 8px 0; color: #b45309;">⚠️ Awaiting your approval (${pendingTotal}, ${pendingApproval.length} new today)</h2>
     <div style="font-size: 13px; color: #64748b; margin-bottom: 8px;">
-      The bot drafted but didn't auto-send. Open the dialer Inbox to approve or rewrite each.
+      Drafted but not sent. <a href="https://falco.llc/crm/drafts" style="color: #b45309;">Approve, edit or discard each in the CRM</a>.
     </div>
     <ul style="list-style: none; padding: 0;">${pendingList}</ul>
   </section>`
@@ -362,6 +369,7 @@ export async function GET(req: NextRequest) {
       inbound: inbound.length,
       auto_sent: autoSent.length,
       pending_approval: pendingApproval.length,
+      pending_total: pendingTotal,
       dnc: dncEvents.length,
       failed: failed.length,
     },

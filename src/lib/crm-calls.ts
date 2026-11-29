@@ -488,6 +488,8 @@ export type CallRow = {
   log_note?: string | null
   email_draft?: { to: string; subject: string; body: string } | null
   recording_deleted_at?: string | null
+  inbox_kind?: string | null
+  inbox_id?: string | null
 }
 
 export type ActivityWrite = {
@@ -735,4 +737,32 @@ export async function undoCallLog(deps: UndoDeps, callId: string): Promise<{ ok:
   if (call.sms_draft_id) await deps.withdrawSmsDraft(call.sms_draft_id)
   await deps.update(call.id, { ai_status: "undone", undone_at: new Date().toISOString() })
   return { ok: true }
+}
+
+// ──────────────────────────── Calls list ─────────────────────────────
+
+/** The last four digits only, for any list a phone number would appear in. */
+export function maskPhone(raw: unknown): string {
+  const d = String(raw ?? "").replace(/\D/g, "")
+  return d.length >= 4 ? `ending ${d.slice(-4)}` : "number unknown"
+}
+
+export const INBOX_TABS: Record<string, string> = { homeowner: "homeowners", buyer: "buyers", partner: "partners", inquiry: "inquiries" }
+
+/** Who a call was with, for the CRM calls list: the lead (linked), the
+ *  inbox contact (linked when the call recorded which one), or an unknown
+ *  caller shown by the last four digits only. */
+export function callWho(c: Pick<CallRow, "direction" | "listing_slug" | "staging_id" | "owner_label" | "to_phone" | "from_phone" | "inbox_kind" | "inbox_id">): { kind: "lead" | "inbox" | "unknown"; label: string; href: string | null } {
+  const other = c.direction === "outbound" ? c.to_phone : c.from_phone
+  if (c.staging_id) return { kind: "lead", label: c.owner_label || "Lead", href: `/crm/leads/${encodeURIComponent(c.staging_id)}` }
+  if (c.listing_slug) return { kind: "lead", label: c.owner_label || "Lead", href: `/crm/l/${encodeURIComponent(c.listing_slug)}` }
+  const tab = c.inbox_kind ? INBOX_TABS[c.inbox_kind] : undefined
+  if (tab && c.inbox_id) return { kind: "inbox", label: c.owner_label || "Inbox contact", href: `/crm/inbox?tab=${tab}#${c.inbox_kind}-${encodeURIComponent(c.inbox_id)}` }
+  if (c.direction === "outbound" && c.owner_label) return { kind: "inbox", label: `${c.owner_label} (inbox), ${maskPhone(other)}`, href: null }
+  return { kind: "unknown", label: `Unknown caller, ${maskPhone(other)}`, href: null }
+}
+
+export const CALL_STATE_LABELS: Record<string, string> = {
+  pending: "Waiting for the recording", processing: "AI is logging this call", applied: "Logged by AI",
+  needs_review: "Needs review", unmatched: "Not matched to a lead", undone: "AI entry undone",
 }

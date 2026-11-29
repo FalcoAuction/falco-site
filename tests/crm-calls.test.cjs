@@ -394,9 +394,12 @@ test('approving a call follow-up does not advance the campaign drip; campaign dr
   assert.equal(lib.draftAdvancesDrip({ angle: 'specific_filing', escalation_reason: null }, true), false, 'linked from crm_calls.sms_draft_id')
   assert.equal(lib.draftAdvancesDrip({ angle: 'call_follow_up', escalation_reason: null }, false), false)
   assert.equal(lib.draftAdvancesDrip({ angle: null, escalation_reason: 'call_follow_up' }, false), false)
-  const route = fs.readFileSync('src/app/api/sms/approve-draft/route.ts', 'utf8')
-  assert.match(route, /const advances = draftAdvancesDrip\(draft, await isCallFollowUpDraft\(id\)\)/)
-  assert.match(route, /const \{ data: seq \} = advances\s*\?\s*await supabaseAdmin\s*\.from\("sms_outreach_state"\)/)
+  // The approval logic moved to the shared lib (both review routes use it);
+  // behavior is covered end to end in crm-call-drafts.test.cjs.
+  const shared = fs.readFileSync('src/lib/sms-draft-approval.ts', 'utf8')
+  assert.match(shared, /const advances = draftAdvancesDrip\(draft, await deps\.isCallFollowUp\(o\.id\)\)/)
+  assert.match(shared, /const seq = advances \? await deps\.getSequence\(draft\.listing_slug\) : null/)
+  assert.match(fs.readFileSync('src/lib/sms-draft-approval-server.ts', 'utf8'), /isCallFollowUp: \(id\) => isCallFollowUpDraft\(id\)/)
   const server = fs.readFileSync('src/lib/crm-calls-server.ts', 'utf8')
   assert.match(server, /from\("crm_calls"\)\.select\("id"\)\.eq\("sms_draft_id", draftId\)/)
 })

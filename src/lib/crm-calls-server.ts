@@ -151,9 +151,16 @@ export async function updateCall(id: string, patch: Record<string, unknown>): Pr
   if (error) console.error("crm_calls update failed:", error.code)
 }
 
+const OPTIONAL_CALL_COLS = ["inbox_kind", "inbox_id"]
+
 export async function insertCall(row: Record<string, unknown>): Promise<string | null> {
   if (!supabaseAdmin) return null
-  const { data, error } = await supabaseAdmin.from("crm_calls").insert(row).select("id").single()
+  let { data, error } = await supabaseAdmin.from("crm_calls").insert(row).select("id").single()
+  // Columns from a migration not applied yet: log the call without them.
+  if (error && (error.code === "PGRST204" || error.code === "42703") && OPTIONAL_CALL_COLS.some((k) => k in row)) {
+    const rest = Object.fromEntries(Object.entries(row).filter(([k]) => !OPTIONAL_CALL_COLS.includes(k)))
+    ;({ data, error } = await supabaseAdmin.from("crm_calls").insert(rest).select("id").single())
+  }
   if (error) { console.error("crm_calls insert failed:", error.code); return null }
   return (data as { id: string }).id
 }
@@ -352,4 +359,32 @@ export async function listCalls(slug: string, limit = 20): Promise<CallRow[]> {
   const { data, error } = await supabaseAdmin.from("crm_calls").select("*").eq("listing_slug", slug).order("created_at", { ascending: false }).limit(limit)
   if (error) return [] // table not migrated yet: no calls to show
   return (data ?? []) as CallRow[]
+}
+
+export const CALLS_PAGE_SIZE = 25
+
+/** Every recent call, newest first, one page at a time (one extra row read
+ *  to know whether there is a next page). */
+export async function listRecentCalls(o: { page: number; needsReview: boolean }): Promise<{ calls: CallRow[]; more: boolean; error: boolean }> {
+  if (!supabaseAdmin) return { calls: [], more: false, error: true }
+  const from = Math.max(0, o.page - 1) * CALLS_PAGE_SIZE
+  let q = supabaseAdmin.from("crm_calls")
+    .select("id,call_sid,listing_slug,staging_id,direction,to_phone,from_phone,owner_label,voicemail,duration_seconds,ai_status,ai_result,ai_error,log_note,call_status,dial_status,sms_draft_id,created_at")
+  if (o.needsReview) q = q.eq("ai_status", "needs_review")
+  const { data, error } = await q.order("created_at", { ascending: false }).range(from, from + CALLS_PAGE_SIZE)
+  if (error) return { calls: [], more: false, error: true }
+  const rows = (data ?? []) as unknown as CallRow[]
+  const inbox = await inboxRefs(rows.filter((r) => !r.listing_slug).map((r) => r.id))
+  for (const r of rows) Object.assign(r, inbox.get(r.id) ?? {})
+  return { calls: rows.slice(0, CALLS_PAGE_SIZE), more: rows.length > CALLS_PAGE_SIZE, error: false }
+}
+
+/** inbox_kind / inbox_id when that migration is applied; empty otherwise. */
+async function inboxRefs(ids: string[]): Promise<Map<string, { inbox_kind: string | null; inbox_id: string | null }>> {
+  const out = new Map<string, { inbox_kind: string | null; inbox_id: string | null }>()
+  if (!supabaseAdmin || !ids.length) return out
+  const { data, error } = await supabaseAdmin.from("crm_calls").select("id,inbox_kind,inbox_id").in("id", ids)
+  if (error) return out
+  for (const r of (data ?? []) as { id: string; inbox_kind: string | null; inbox_id: string | null }[]) out.set(r.id, { inbox_kind: r.inbox_kind, inbox_id: r.inbox_id })
+  return out
 }
