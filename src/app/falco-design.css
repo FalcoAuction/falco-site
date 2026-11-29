@@ -1231,3 +1231,17 @@ main#main{animation:pageIn .45s var(--e) both}
   .js :is(.hero-chat,.pg-head,.gd-top,.mf-top) .r{transform:none!important;animation-name:fadeOnly!important;animation-duration:.9s!important}
 }
 
+/* hero chat: example requests roll up through the empty input on a loop.
+   It stays on under reduced motion: one short line, inside the box, and
+   the clearest sign of what to type. */
+.cb-field{position:relative;flex:1;min-width:0;display:flex}
+.cb-marquee{position:absolute;left:0;right:0;top:50%;height:1.5em;margin-top:-.75em;overflow:hidden;
+  pointer-events:none;font-size:1rem;line-height:1.5em;color:var(--muted-2)}
+.cb-mq-track{display:flex;flex-direction:column;transition:transform .6s var(--e)}
+.cb-mq-track.snap{transition:none}
+.cb-mq-track span{display:block;height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(prefers-reduced-motion:reduce){
+  .cb-mq-track{transition-duration:.6s!important}
+  .cb-mq-track.snap{transition-duration:0s!important}
+}
+
