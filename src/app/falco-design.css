@@ -1058,3 +1058,45 @@ input[type=range]:focus-visible{outline:2px solid var(--ink);outline-offset:6px}
   .nav:focus-within{transform:none}
 }
 @media(max-width:640px) and (prefers-reduced-motion:reduce){.nav{transition:none}}
+
+/* ---------- phones: calmer, not just shorter ----------
+   The fit pass got every section onto one screen by squeezing it: 44px
+   between sections, a divider under every row, a bordered box around every
+   card, a grey subtitle under most headings. It fit, but it read as
+   clutter. Phones now get room between sections and less on screen inside
+   them: no subtitle notes, rows split by space instead of lines, cards as
+   soft tiles with no outline, and slightly smaller body text. */
+@media(max-width:640px){
+  /* a nowrap pill wider than the screen ("Read the guide: ...") widened the
+     page and every fixed layer with it, so pages scrolled sideways */
+  html,body{overflow-x:clip}
+  .pill{max-width:100%;white-space:normal;line-height:1.3}
+
+  .calm:not(.hero-chat):not(.why),.pg-sec,.mf-sec,.pg #math{padding-block:76px}
+  .why{padding-bottom:76px}
+  .gd .gd-sec{padding-block:76px}
+  .pg-head{padding-block:48px 72px}
+  .head,.calm .head{margin-bottom:32px;gap:0}
+  .head .note:not(.keep){display:none}
+  .head .note.keep{margin-top:14px}
+  .lbl{font-size:.8rem;margin-bottom:10px}
+  .d2{font-size:1.65rem;line-height:1.12}
+  .lede{font-size:.98rem;line-height:1.62}
+
+  /* rows: space, not lines */
+  .rows,.mf-list{gap:6px}
+  .rows li,.mf-list li,.rows li:last-child{border:0}
+  .rows li{font-size:.98rem}
+  .rows li span{font-size:.88rem;line-height:1.5;color:var(--muted)}
+  .ways li{border-top:0;padding:10px 0}
+  .founder-creds div,.founder-creds div:last-child{border:0;padding:6px 0}
+  .qblock{border-bottom:0}
+  .gd .gd-body ul > li,.gd .gd-body ol > li,.gd .gd-body ul > li:last-child,.gd .gd-body ol > li:last-child{border:0;padding-block:8px}
+  .gd .gd-note,.gd .gd-note:not(:has(+ .gd-note)){border:0;padding-block:14px}
+
+  /* cards: soft tiles */
+  .quiet-steps>*,.mf-steps li,.gd .gd-cols > div{border:0;background:var(--surface-2);padding:20px 18px}
+  .quiet-steps .n{border-bottom:0;padding-bottom:0;margin-bottom:12px}
+  .quiet-steps p{font-size:.92rem;line-height:1.5}
+  .sit,.box,.mx-exit{padding:22px 20px}
+}
