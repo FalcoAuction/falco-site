@@ -9,9 +9,9 @@ import {
 } from "../guide-chrome"
 import { ogMeta } from "@/lib/og"
 
-const META_TITLE = "Tennessee Foreclosure Surplus Funds: How to Claim Your Money | FALCO"
+const META_TITLE = "Tennessee Foreclosure Surplus Funds: How to Claim | FALCO"
 const META_DESCRIPTION =
-  "If your Tennessee home sold at foreclosure for more than you owed, the surplus may be yours. How it works, where it goes, how to claim it for free, and the fee-cap and scam traps to avoid."
+  "If your Tennessee home sold at foreclosure for more than you owed, the surplus may be yours. How to claim it free, and the fee caps and scams to avoid."
 
 export const metadata = {
   title: META_TITLE,

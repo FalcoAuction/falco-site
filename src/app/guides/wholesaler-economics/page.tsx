@@ -9,9 +9,9 @@ import {
 } from "../guide-chrome"
 import { ogMeta } from "@/lib/og"
 
-const META_TITLE = "How a Wholesaler Prices Your House: The 70% Rule Explained | FALCO"
+const META_TITLE = "How Wholesalers Price Your House: The 70% Rule | FALCO"
 const META_DESCRIPTION =
-  "The rule of thumb behind most 'we buy houses' cash offers, worked out on a real example: why the discount exists, where your equity goes, and what Tennessee's 2025 wholesaling law requires."
+  "The rule behind most 'we buy houses' offers, on a real example: why the discount exists, where your equity goes, and what Tennessee's 2025 law requires."
 
 export const metadata = {
   title: META_TITLE,

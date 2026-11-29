@@ -6,12 +6,12 @@ import { ogMeta } from "@/lib/og"
 export const metadata = {
   title: "Tennessee Foreclosure Help by County | FALCO",
   description:
-    "Facing foreclosure in Tennessee? Find how trustee sales work in your county, where notices are published, and how to sell before the sale to keep your equity. Davidson, Shelby, Knox, Hamilton, Rutherford, Williamson and more.",
+    "Facing foreclosure in Tennessee? How trustee sales work in your county, where notices run, and how selling before the sale keeps your equity.",
   alternates: { canonical: "/foreclosure" },
   ...ogMeta({
     key: "foreclosure",
     title: "Tennessee Foreclosure Help by County | FALCO",
-    description: "Facing foreclosure in Tennessee? Find how trustee sales work in your county, where notices are published, and how to sell before the sale to keep your equity. Davidson, Shelby, Knox, Hamilton, Rutherford, Williamson and more.",
+    description: "Facing foreclosure in Tennessee? How trustee sales work in your county, where notices run, and how selling before the sale keeps your equity.",
     path: "/foreclosure",
   }),
 }

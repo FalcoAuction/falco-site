@@ -9,9 +9,9 @@ import {
 } from "../guide-chrome"
 import { ogMeta } from "@/lib/og"
 
-const META_TITLE = "The Tennessee Foreclosure Process, Explained Step by Step | FALCO"
+const META_TITLE = "Tennessee Foreclosure Process, Step by Step | FALCO"
 const META_DESCRIPTION =
-  "How a Tennessee trustee sale (non-judicial foreclosure) works: the notice, the timeline, sale day, redemption, deficiency, and the options you have at each stage. Plain English, with the actual TN Code sections."
+  "How a Tennessee trustee sale works: the notice, the timeline, sale day, redemption, deficiency and your options at each stage, with the TN Code cited."
 
 export const metadata = {
   title: META_TITLE,

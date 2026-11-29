@@ -3,13 +3,13 @@ import { AnswersCue, PageHead, PageSec, SitePage } from "../v2/site-page"
 import { ogMeta } from "@/lib/og"
 
 export const metadata = {
-  title: "Buy Distressed Assets at Auction in Tennessee | FALCO Buyer Access",
+  title: "Buy Distressed Assets at Auction in Tennessee | FALCO",
   description:
     "Homes, land, vehicles, equipment and more headed to open bidding in Tennessee. Register once and hear about matching auctions before they go public.",
   alternates: { canonical: "/buyers" },
   ...ogMeta({
     key: "buyers",
-    title: "Buy Distressed Assets at Auction in Tennessee | FALCO Buyer Access",
+    title: "Buy Distressed Assets at Auction in Tennessee | FALCO",
     description: "Homes, land, vehicles, equipment and more headed to open bidding in Tennessee. Register once and hear about matching auctions before they go public.",
     path: "/buyers",
   }),

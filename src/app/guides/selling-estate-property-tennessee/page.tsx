@@ -15,7 +15,7 @@ import { ogMeta } from "@/lib/og"
 const SLUG = "selling-estate-property-tennessee"
 const HEADLINE = "Selling Estate and Probate Property in Tennessee"
 const DESCRIPTION =
-  "How estate property gets sold in Tennessee: the executor's authority, when a court has to approve a sale, the creditor period, heirs who disagree, and selling the house alongside the vehicles, firearms and collections."
+  "How estate property sells in Tennessee: executor authority, when a court must approve, the creditor period, heirs who disagree, and selling it together."
 
 const META_TITLE = `${HEADLINE} | FALCO`
 const META_DESCRIPTION =

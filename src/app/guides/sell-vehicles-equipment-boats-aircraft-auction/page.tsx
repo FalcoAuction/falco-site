@@ -15,9 +15,9 @@ import { ogMeta } from "@/lib/og"
 const SLUG = "sell-vehicles-equipment-boats-aircraft-auction"
 const HEADLINE = "Selling Vehicles, Equipment, Boats and Aircraft at Auction in Tennessee"
 const DESCRIPTION =
-  "What you need to sell a vehicle, piece of equipment, boat or aircraft at auction in Tennessee: titles and registration, odometer rules, liens and UCC filings, FAA paperwork, sales tax, and how licensed auction firms run the sale."
+  "How to sell a vehicle, equipment, boat or aircraft at auction in Tennessee: titles, odometer rules, liens, UCC filings, FAA paperwork and sales tax."
 
-const META_TITLE = "Selling Vehicles, Boats and Aircraft at Auction in Tennessee | FALCO"
+const META_TITLE = "Auctioning Vehicles, Boats and Aircraft in TN | FALCO"
 const META_DESCRIPTION =
   DESCRIPTION
 

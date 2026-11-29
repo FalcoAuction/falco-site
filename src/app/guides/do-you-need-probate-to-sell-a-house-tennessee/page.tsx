@@ -15,7 +15,7 @@ import { ogMeta } from "@/lib/og"
 const SLUG = "do-you-need-probate-to-sell-a-house-tennessee"
 const HEADLINE = "Do You Need Probate to Sell a House in Tennessee?"
 const DESCRIPTION =
-  "Not always. When Tennessee heirs can sell an inherited house without opening an estate, the six-month rule that protects buyers from estate creditors, probating a will as a muniment of title, and property that skips probate entirely."
+  "Not always. When Tennessee heirs can sell without opening an estate, the six-month creditor rule, muniment of title, and property that skips probate."
 
 const META_TITLE = `${HEADLINE} | FALCO`
 const META_DESCRIPTION =

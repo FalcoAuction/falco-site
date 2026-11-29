@@ -15,9 +15,9 @@ import { ogMeta } from "@/lib/og"
 const SLUG = "selling-inherited-house-with-siblings-tennessee"
 const HEADLINE = "Selling an Inherited House With Siblings in Tennessee"
 const DESCRIPTION =
-  "Who owns what share of an inherited Tennessee house, how siblings split costs while they hold it, what happens to the mortgage, and how partition and Tennessee's heirs property buyout work when you cannot agree."
+  "Each heir's share of an inherited Tennessee house, how siblings split costs, what happens to the mortgage, and how partition and buyouts work."
 
-const META_TITLE = `${HEADLINE} | FALCO`
+const META_TITLE = "Selling an Inherited House With Siblings in TN | FALCO"
 const META_DESCRIPTION =
   DESCRIPTION
 

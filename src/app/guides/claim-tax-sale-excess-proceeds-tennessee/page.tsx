@@ -15,7 +15,7 @@ import { ogMeta } from "@/lib/og"
 const SLUG = "claim-tax-sale-excess-proceeds-tennessee"
 const HEADLINE = "How to Claim Tax Sale Excess Proceeds in Tennessee"
 const DESCRIPTION =
-  "Who is owed the money left over after a Tennessee property tax sale, the order it is paid, how to file the motion, county filing fees, when unclaimed money goes to the state, and what to know before signing with a surplus recovery firm."
+  "Who is owed the money left after a Tennessee tax sale, payout order, how to file the motion, county fees, and what to know before hiring a recovery firm."
 
 const META_TITLE = `${HEADLINE} | FALCO`
 const META_DESCRIPTION =

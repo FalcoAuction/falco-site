@@ -15,9 +15,9 @@ import { ogMeta } from "@/lib/og"
 const SLUG = "tennessee-lien-sales"
 const HEADLINE = "Lien Sales in Tennessee: Marinas, Storage, Repair Shops and Towing"
 const DESCRIPTION =
-  "How Tennessee lien sales work for marinas and boat storage, self-storage facilities, repair shops and towing companies: the notice and publication rules, the new Abandoned Vehicle Portal, surplus, and how the buyer gets title."
+  "How Tennessee lien sales work for marinas, storage, repair shops and towing: notice and publication rules, the Abandoned Vehicle Portal, surplus and title."
 
-const META_TITLE = "Tennessee Lien Sales: Marina, Storage, Repair and Towing | FALCO"
+const META_TITLE = "Tennessee Lien Sales: Marina, Storage, Repair, Tow | FALCO"
 const META_DESCRIPTION =
   DESCRIPTION
 
