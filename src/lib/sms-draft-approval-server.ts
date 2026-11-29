@@ -1,0 +1,156 @@
+import "server-only"
+// Server wiring for draft approval (sms-draft-approval.ts): Supabase reads
+// and writes, the Twilio send (sendTwilioSms, business number as sender)
+// and the lead checks.
+//
+// Two reviewers, one path. "legacy" is /api/sms/approve-draft exactly as it
+// was. "crm" is the CRM review (lead page call card, /crm/drafts) and is
+// stricter, never looser: quiet hours by both the legacy clock and real
+// Central time, and the lead check reads every do-not-call signal the click
+// to call reads (live and staging flags, registry flags on the number, a
+// logged do_not_call), the drip's opted_out state, trustee notice holds and
+// the lead page's owner-contact hold.
+//
+// Never logs message bodies or phone numbers.
+
+import { supabaseAdmin } from "@/lib/supabase-admin"
+import { trusteeNoticeHold } from "@/lib/trustee-notice"
+import { sendTwilioSms } from "@/lib/sms-outreach"
+import { getLead } from "@/lib/crm-data"
+import { contactHoldReason } from "@/lib/lead-contact"
+import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
+import { dncReason, quietHours } from "@/lib/crm-calls"
+import { dncInputs, isCallFollowUpDraft } from "@/lib/crm-calls-server"
+import type { ApprovalDeps, DraftRow, Refusal, SequenceRow } from "@/lib/sms-draft-approval"
+
+/** The legacy approve-draft clock: 9pm-8am at a fixed UTC-5. */
+export function legacyQuietHourCT(now = new Date()): boolean {
+  const ctHour = (now.getUTCHours() - 5 + 24) % 24
+  return ctHour < 8 || ctHour >= 21
+}
+
+/** The original approve-draft lead check, unchanged. */
+async function legacyLeadBlock(slug: string): Promise<Refusal | null> {
+  if (!supabaseAdmin) return { status: 503, error: "db not configured" }
+  const { data: lead, error } = await supabaseAdmin
+    .from("homeowner_requests")
+    .select("phone_metadata")
+    .eq("source", "bot")
+    .eq("pipeline_lead_key", slug)
+    .maybeSingle()
+  if (error || !lead) return { status: 409, error: "Could not verify lead before sending." }
+  const hold = trusteeNoticeHold(lead.phone_metadata)
+  if (hold) return { status: 409, error: `Trustee notice on hold (${hold}).` }
+  const pm = (lead?.phone_metadata ?? {}) as Record<string, unknown>
+  if (pm["dnc"] === true || pm["dnc"] === "true") return { status: 403, error: "Lead is DNC-flagged. Not sending." }
+  return null
+}
+
+/** Every signal that says this owner must not be texted at this number. */
+export async function crmLeadBlock(slug: string, toPhone: string): Promise<Refusal | null> {
+  if (!supabaseAdmin) return { status: 503, error: "Database unavailable." }
+  let inputs: Awaited<ReturnType<typeof dncInputs>>
+  try { inputs = await dncInputs(slug) } catch { return { status: 503, error: "Could not verify do-not-call flags." } }
+  if (!inputs.metadata.length) return { status: 409, error: "Could not verify lead before sending." }
+  for (const pm of inputs.metadata) {
+    const hold = trusteeNoticeHold(pm)
+    if (hold) return { status: 409, error: `Trustee notice on hold (${hold}).` }
+  }
+  const [stage, seq] = await Promise.all([
+    supabaseAdmin.from("homeowner_requests_staging").select("id,alternate_phones,staging_status").eq("pipeline_lead_key", slug).limit(20),
+    supabaseAdmin.from("sms_outreach_state").select("status").eq("listing_slug", slug).limit(5),
+  ])
+  if (stage.error || seq.error) return { status: 503, error: "Could not verify do-not-call flags." }
+  const rows = (stage.data ?? []) as { id: string; alternate_phones: unknown; staging_status: string | null }[]
+  const dnc = dncReason({ dialed: toPhone, primary: null, metadata: inputs.metadata, alternatePhones: rows.flatMap((r) => (Array.isArray(r.alternate_phones) ? r.alternate_phones : [])), doNotCallLogged: inputs.doNotCallLogged })
+  if (dnc) return { status: 403, error: `Do not contact. ${dnc}` }
+  if (((seq.data ?? []) as { status: string }[]).some((s) => s.status === "opted_out")) return { status: 403, error: "This owner opted out of texts." }
+  const staging = rows.find((r) => r.staging_status !== "rejected") ?? rows[0]
+  if (staging) {
+    const data = await getLead(staging.id)
+    if (data) {
+      let hold: string | null
+      try { hold = contactHoldReason(data, await rankedCodeCaseIds()) } catch { return { status: 503, error: "Unable to verify research holds." } }
+      if (hold) return { status: 409, error: `Owner contact is on hold: ${hold}` }
+    }
+  }
+  return null
+}
+
+export function approvalDeps(o: { host: string; mode: "legacy" | "crm" }): ApprovalDeps {
+  const db = supabaseAdmin
+  if (!db) throw new Error("Database unavailable")
+  return {
+    getPendingDraft: async (id) => {
+      const { data } = await db.from("sms_messages").select("*").eq("id", id).eq("status", "pending_approval").maybeSingle()
+      return (data as DraftRow | null) ?? null
+    },
+    a2pRegistered: () => (process.env.TWILIO_A2P_REGISTERED || "").trim() === "1",
+    quietHours: () => (o.mode === "crm" ? legacyQuietHourCT() || quietHours(new Date()) : legacyQuietHourCT()),
+    leadBlock: (slug, toPhone) => (o.mode === "crm" ? crmLeadBlock(slug, toPhone) : legacyLeadBlock(slug)),
+    noLeadRefusal: () => (o.mode === "crm" ? { status: 409, error: "This draft is not tied to a lead, so do-not-call cannot be verified. Not sending." } : null),
+    send: (toPhone, body) => sendTwilioSms(toPhone, body, o.host),
+    pause: (ms) => new Promise((r) => setTimeout(r, ms)),
+    markSent: async (id, patch) => { await db.from("sms_messages").update(patch).eq("id", id) },
+    markRejected: async (id, reason) => { await db.from("sms_messages").update({ status: "failed", escalation_reason: reason }).eq("id", id) },
+    logActivity: async (a) => { await db.from("dialer_activities").insert(a) },
+    isCallFollowUp: (id) => isCallFollowUpDraft(id),
+    getSequence: async (slug) => {
+      const { data } = await db.from("sms_outreach_state").select("*").eq("listing_slug", slug).maybeSingle()
+      return (data as SequenceRow | null) ?? null
+    },
+    updateSequence: async (id, patch) => { await db.from("sms_outreach_state").update(patch).eq("id", id) },
+    now: () => new Date(),
+  }
+}
+
+// ─────────────────────────── Review lists ────────────────────────────
+
+export type PendingDraft = {
+  id: number
+  listing_slug: string | null
+  to_phone: string
+  body: string
+  angle: string | null
+  escalation_reason: string | null
+  bot_rationale: string | null
+  created_at: string
+}
+
+const DRAFT_COLS = "id,listing_slug,to_phone,body,angle,escalation_reason,bot_rationale,created_at"
+
+/** Drafts awaiting approval, newest first (uses sms_messages_status_idx). */
+export async function listPendingDrafts(limit = 100): Promise<PendingDraft[]> {
+  if (!supabaseAdmin) return []
+  const { data, error } = await supabaseAdmin.from("sms_messages").select(DRAFT_COLS).eq("status", "pending_approval")
+    .order("created_at", { ascending: false }).limit(limit)
+  if (error) return []
+  return (data ?? []) as PendingDraft[]
+}
+
+/** How many drafts are waiting on Patrick (head count, no rows read). */
+export async function countPendingDrafts(): Promise<number> {
+  if (!supabaseAdmin) return 0
+  const { count, error } = await supabaseAdmin.from("sms_messages").select("id", { count: "exact", head: true }).eq("status", "pending_approval")
+  return error ? 0 : count ?? 0
+}
+
+/** The drafts behind a set of call cards, by id, whatever their status. */
+export async function draftsByIds(ids: number[]): Promise<Map<number, PendingDraft & { status: string }>> {
+  const out = new Map<number, PendingDraft & { status: string }>()
+  if (!supabaseAdmin || !ids.length) return out
+  const { data, error } = await supabaseAdmin.from("sms_messages").select(`${DRAFT_COLS},status`).in("id", ids)
+  if (error) return out
+  for (const r of (data ?? []) as (PendingDraft & { status: string })[]) out.set(r.id, r)
+  return out
+}
+
+/** Which of these drafts the AI call log wrote (crm_calls.sms_draft_id). */
+export async function callFollowUpDraftIds(ids: number[]): Promise<Map<number, { callId: string }>> {
+  const out = new Map<number, { callId: string }>()
+  if (!supabaseAdmin || !ids.length) return out
+  const { data, error } = await supabaseAdmin.from("crm_calls").select("id,sms_draft_id").in("sms_draft_id", ids)
+  if (error) return out
+  for (const r of (data ?? []) as { id: string; sms_draft_id: number }[]) out.set(Number(r.sms_draft_id), { callId: r.id })
+  return out
+}

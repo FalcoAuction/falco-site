@@ -26,7 +26,7 @@ export function InboxItem({ lead }: { lead: Lead }) {
 
   const phone = lead.details.find((d) => /phone/i.test(d.label))?.value
   return (
-    <li>
+    <li id={`${lead.kind}-${lead.id}`}>
       <div className="row" style={{ cursor: "pointer" }} onClick={() => setOpen(!open)}>
         <div className="grow">
           <div className="title">{lead.name || lead.email || "No name"}</div>

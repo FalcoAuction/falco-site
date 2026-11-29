@@ -138,7 +138,7 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
     imports['@/app/crm/' + name] = load('src/app/crm/' + name + '.tsx', imports)
   }
   Object.assign(imports, { './call-actions': { CallButton: ({ label }) => React.createElement('button', null, label ?? 'Call') }, './calls': { CallLog: () => null },
-    '@/lib/crm-calls-server': { listCalls: async () => [] } })
+    '@/lib/crm-calls-server': { listCalls: async () => [] }, '@/lib/sms-draft-approval-server': { draftsByIds: async () => new Map() } })
   imports['@/lib/lead-contact'] = load('src/lib/lead-contact.ts', imports)
   const page = load('src/app/crm/(app)/leads/[id]/page.tsx', imports).default
   const screen = async row => renderToStaticMarkup(await page({ params: Promise.resolve({ id: row.id }) }))

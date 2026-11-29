@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
 
   const callId = await insertCall({
     direction: "outbound", listing_slug: target.slug, staging_id: target.stagingId, to_phone: toE164(target.phone), from_phone: toE164(env.from),
-    owner_label: target.label, call_status: "queued",
+    owner_label: target.label, call_status: "queued", ...(target.inbox ? { inbox_kind: target.inbox.kind, inbox_id: target.inbox.id } : {}),
   })
   if (!callId) return NextResponse.json({ error: "Could not start the call log." }, { status: 503 })
 
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true, callId, message: "Calling your phone. Answer it to be connected." })
 }
 
-type Target = { slug: string | null; stagingId: string | null; phone: string | null; holdReason: string | null; dnc: string | null; label: string; needsSlug: boolean }
+type Target = { slug: string | null; stagingId: string | null; phone: string | null; holdReason: string | null; dnc: string | null; label: string; needsSlug: boolean; inbox?: { kind: string; id: string } }
 type Failure = { error: string; status: number }
 
 /** A CRM lead: the requested number must be one of the lead's own, and the
@@ -97,5 +97,5 @@ async function inboxTarget(kind: string, id: string): Promise<Target | Failure> 
   const row = data as unknown as { phone: string | null; full_name: string | null; phone_metadata?: unknown }
   const phone = row.phone ? digits10(row.phone) : null
   const dnc = phone ? dncReason({ dialed: phone, primary: phone, metadata: [row.phone_metadata], alternatePhones: [], doNotCallLogged: false }) : null
-  return { slug: null, stagingId: null, phone, holdReason: null, dnc, label: ownerLabel(row.full_name, null), needsSlug: false }
+  return { slug: null, stagingId: null, phone, holdReason: null, dnc, label: ownerLabel(row.full_name, null), needsSlug: false, inbox: { kind, id } }
 }

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation"
 import Link from "next/link"
 import { readAdminSessionFromCookies } from "@/lib/admin-session"
 import { getToday } from "@/lib/crm-data"
+import { countPendingDrafts } from "@/lib/sms-draft-approval-server"
 import { Nav } from "@/app/crm/nav"
 import { ThemeToggle } from "@/app/crm/theme-toggle"
 import { Icon } from "@/app/crm/icons"
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic"
 export default async function CrmAppLayout({ children }: { children: React.ReactNode }) {
   if (!(await readAdminSessionFromCookies())) redirect("/crm/login")
   const theme = await readTheme()
-  const { counts, due } = await getToday(false)
+  const [{ counts, due }, drafts] = await Promise.all([getToday(false), countPendingDrafts()])
   return (
     <div className="crm crm-shell" data-theme={themeAttr(theme)}>
       <aside className="crm-side">
@@ -30,6 +31,8 @@ export default async function CrmAppLayout({ children }: { children: React.React
             { href: "/crm", label: "Today", icon: "today", count: due.length || null },
             { href: "/crm/leads", label: "Leads", icon: "leads", count: counts.leads },
             { href: "/crm/inbox", label: "Inbox", icon: "mail" },
+            { href: "/crm/calls", label: "Calls", icon: "calls" },
+            { href: "/crm/drafts", label: "Texts to approve", icon: "text", count: drafts || null },
             { href: "/crm/landlords", label: "Landlords", icon: "landlord", count: counts.landlords },
           ] },
           { label: "Outreach", items: [

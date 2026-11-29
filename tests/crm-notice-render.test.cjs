@@ -65,7 +65,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   imports['@/app/crm/johnson-hearing-record']=load('src/app/crm/johnson-hearing-record.tsx',imports)
   imports['@/app/crm/closure-receiver-record']=load('src/app/crm/closure-receiver-record.tsx',imports)
   Object.assign(imports,{'./call-actions':{CallButton:({label})=>React.createElement('button',null,label??'Call')},'./calls':{CallLog:()=>null},
-    '@/lib/crm-calls-server':{listCalls:async()=>[]}})
+    '@/lib/crm-calls-server':{listCalls:async()=>[]},'@/lib/sms-draft-approval-server':{draftsByIds:async()=>new Map()}})
   imports['@/lib/lead-contact']=load('src/lib/lead-contact.ts',imports)
   const render = async (path,props) => renderToStaticMarkup(await load('src/app/crm/(app)/'+path+'page.tsx',imports).default(props))
   for (const html of [await render('',{}),await render('leads/',{searchParams:Promise.resolve({})})]) {
