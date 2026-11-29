@@ -36,6 +36,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // Guides — the SEO content hub. Pillar highest, comparisons below it.
     { url: `${base}/guides`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/guides/why-auction`, changeFrequency: "monthly", priority: 0.9 },
+    // Seller-intent auction guides: one question each, linked from why-auction.
+    { url: `${base}/guides/how-to-auction-your-house-tennessee`, changeFrequency: "monthly", priority: 0.85 },
+    { url: `${base}/guides/house-not-selling-tennessee`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/guides/listing-agreement-switch-to-auction-tennessee`, changeFrequency: "monthly", priority: 0.75 },
+    { url: `${base}/guides/auction-vs-listing-agent-tennessee`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/guides/absolute-vs-reserve-auction`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${base}/guides/buyers-premium-explained`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/guides/tennessee-foreclosure-process`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${base}/guides/postpone-trustee-sale-tennessee`, changeFrequency: "monthly", priority: 0.85 },
     { url: `${base}/guides/cash-offer-vs-auction`, changeFrequency: "monthly", priority: 0.8 },

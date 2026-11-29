@@ -7,6 +7,7 @@ import {
   GuideFaq,
   GuideSources,
   GuideJsonLd,
+  GuideRelated,
 } from "../guide-chrome"
 import { ogMeta } from "@/lib/og"
 
@@ -282,6 +283,14 @@ export default function WhyAuctionGuide() {
         <GuideSources
           sources={SOURCES}
           note="Every link was opened and checked against the claim in November 2026. The Tennessee statutes and rules cited were checked against the General Assembly's public chapters for 2024 through 2026 and the Secretary of State's current rules (November 2025): none of the sections cited has changed. Most of the price research studies homes in Australia, New Zealand and Singapore, where auctions are common; the cash-offer, instant-buyer and foreclosure studies are from the US."
+        />
+        <GuideRelated
+          links={[
+            { href: "/guides/how-to-auction-your-house-tennessee", label: "How to auction your house, step by step" },
+            { href: "/guides/house-not-selling-tennessee", label: "House not selling? When to switch" },
+            { href: "/guides/auction-vs-listing-agent-tennessee", label: "Auction vs. listing: the math" },
+            { href: "/guides/listing-agreement-switch-to-auction-tennessee", label: "From a listing to an auction" },
+          ]}
         />
       </GuideShell>
     </>
