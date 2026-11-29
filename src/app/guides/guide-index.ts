@@ -76,6 +76,48 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         blurb:
           "Commission, carrying costs, timeline and certainty, side by side, with the math on one Tennessee house.",
       },
+      {
+        href: "/guides/auction-house-with-mortgage-tennessee",
+        title: "Can You Auction a House With a Mortgage?",
+        short: "Auctioning with a mortgage",
+        blurb:
+          "How the loan, liens and taxes get paid at closing, when the lender has to approve, and how a reserve protects your payoff.",
+      },
+      {
+        href: "/guides/selling-as-is-at-auction-disclosures-tennessee",
+        title: "Selling As-Is at Auction: What You Still Have to Disclose",
+        short: "As-is sales and disclosures",
+        blurb:
+          "Tennessee's property disclosure law, the as-is disclaimer and its exemptions, and the federal lead-paint rules that still apply.",
+      },
+      {
+        href: "/guides/sell-rental-property-with-tenants-auction-tennessee",
+        title: "Selling a Rental Property With Tenants at Auction",
+        short: "Rental property with tenants",
+        blurb:
+          "What happens to the leases and deposits, showing an occupied property, and Tennessee landlord-tenant rules when a rental sells.",
+      },
+      {
+        href: "/guides/land-auction-tennessee",
+        title: "Auctioning Land in Tennessee: Farmland, Timber and Hunting Ground",
+        short: "Auctioning land",
+        blurb:
+          "Current Tennessee land values, selling in tracts, greenbelt rollback taxes, and what land buyers check before they bid.",
+      },
+      {
+        href: "/guides/how-to-buy-at-real-estate-auction-tennessee",
+        title: "How to Buy at a Real Estate Auction in Tennessee",
+        short: "Buying at auction",
+        blurb:
+          "Registration, the buyer's premium, financing, earnest money, and how a marketed auction differs from a courthouse foreclosure or tax sale.",
+      },
+      {
+        href: "/guides/online-vs-live-auction-tennessee",
+        title: "Online vs. Live Auctions in Tennessee",
+        short: "Online vs. live auctions",
+        blurb:
+          "How online real estate and equipment auctions work, the Tennessee rules that apply either way, and how to choose the format.",
+      },
     ],
   },
   {

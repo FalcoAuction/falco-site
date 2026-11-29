@@ -105,7 +105,16 @@ export default function HowToAuctionGuide() {
             Before anything else, add up what has to be paid when the house
             sells: the mortgage payoff, any second mortgage or home equity
             line, liens and back taxes. That is your floor. Then get a
-            realistic read on what buyers would pay.
+            realistic read on what buyers would pay. A mortgage does not stop
+            an auction; see{" "}
+            <Link href="/guides/auction-house-with-mortgage-tennessee">
+              auctioning a house with a mortgage
+            </Link>
+            . Selling a house that needs work? See{" "}
+            <Link href="/guides/selling-as-is-at-auction-disclosures-tennessee">
+              what you still have to disclose
+            </Link>
+            .
           </p>
           <GuideKey>
             Those two numbers decide everything that follows: whether an
