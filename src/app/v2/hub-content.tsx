@@ -38,12 +38,16 @@ function Hero() {
         <img className="hero-bird r" src="/media/falco-bird-ink.png" alt="FALCO" />
         <h1 className="d1 r">Built to keep what&apos;s yours.</h1>
         <p className="lede r">
-          When a house, an estate, a business or anything else has to sell, we
-          route it to a licensed Tennessee auction firm so buyers compete for
-          it. No cost to you.
+          Anything that has to sell, routed to a licensed Tennessee auction
+          firm so buyers compete for it. No cost to you.
         </p>
         <div className="r">
-          <ChatBox />
+          <ChatBox
+            quiet
+            placeholder="What has to sell?"
+            starters={["Settling an estate", "A house with a sale date", "I'm an agent", "I want to buy"]}
+            note="AI assistant. Not legal or financial advice."
+          />
         </div>
         <AnswersCue href="#faq" />
       </div>

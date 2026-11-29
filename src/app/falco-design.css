@@ -675,6 +675,7 @@ input[type=range]:focus-visible{outline:2px solid var(--ink);outline-offset:6px}
 .cb-input input:focus{outline:0}
 .cb-input .pill:disabled{opacity:.35;cursor:default;transform:none}
 .cb-note{margin:14px 0 0;text-align:center}
+.cb-chat > .cb-starters:first-child{margin-top:0}
 
 .quiet-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(28px,4vw,64px)}
 @media(max-width:860px){.quiet-steps{grid-template-columns:1fr}}
