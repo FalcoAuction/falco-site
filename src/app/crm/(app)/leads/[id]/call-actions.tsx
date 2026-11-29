@@ -7,13 +7,16 @@ import { Icon } from "@/app/crm/icons"
 
 /** Bridge call: Twilio rings Patrick's phone, then dials the owner from the
  *  business number. No phone number ever reaches the browser. */
-export function CallButton({ id }: { id: string }) {
+export function CallButton({ id, phone, label, link, inbox }: {
+  id?: string; phone?: string; label?: string; link?: boolean; inbox?: { kind: string; id: string }
+}) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   async function call() {
     setBusy(true); setMsg(null)
     try {
-      const res = await fetch("/api/crm/calls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) })
+      const body = inbox ? { kind: inbox.kind, inboxId: inbox.id } : { id, ...(phone ? { phone } : {}) }
+      const res = await fetch("/api/crm/calls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
       const j = await res.json().catch(() => ({}))
       setMsg(res.ok ? { ok: true, text: j.message || "Calling your phone." } : { ok: false, text: j.error || "Call failed." })
     } catch {
@@ -22,10 +25,20 @@ export function CallButton({ id }: { id: string }) {
       setBusy(false)
     }
   }
+  const note = msg ? <div style={{ flexBasis: "100%", fontSize: 12.5, color: msg.ok ? "var(--muted)" : "var(--red)" }}>{msg.text}</div> : null
+  if (link) {
+    return (
+      <>
+        <button type="button" disabled={busy} onClick={call} title="Call from the business number"
+          style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--accent)", cursor: "pointer", textDecoration: "underline" }}>{label}</button>
+        {note}
+      </>
+    )
+  }
   return (
     <>
-      <button className="crm-btn primary" type="button" disabled={busy} onClick={call}><Icon name="calls" />{busy ? "Calling" : "Call"}</button>
-      {msg ? <div style={{ flexBasis: "100%", fontSize: 12.5, color: msg.ok ? "var(--muted)" : "var(--red)" }}>{msg.text}</div> : null}
+      <button className="crm-btn primary" type="button" disabled={busy} onClick={call}><Icon name="calls" />{busy ? "Calling" : label ?? "Call"}</button>
+      {note}
     </>
   )
 }

@@ -64,7 +64,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   imports['@/app/crm/hearing-record']=load('src/app/crm/hearing-record.tsx',imports)
   imports['@/app/crm/johnson-hearing-record']=load('src/app/crm/johnson-hearing-record.tsx',imports)
   imports['@/app/crm/closure-receiver-record']=load('src/app/crm/closure-receiver-record.tsx',imports)
-  Object.assign(imports,{'./call-actions':{CallButton:()=>React.createElement('button',null,'Call')},'./calls':{CallLog:()=>null},
+  Object.assign(imports,{'./call-actions':{CallButton:({label})=>React.createElement('button',null,label??'Call')},'./calls':{CallLog:()=>null},
     '@/lib/crm-calls-server':{listCalls:async()=>[]}})
   imports['@/lib/lead-contact']=load('src/lib/lead-contact.ts',imports)
   const render = async (path,props) => renderToStaticMarkup(await load('src/app/crm/(app)/'+path+'page.tsx',imports).default(props))
@@ -86,7 +86,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
       assert.match(html,/10508026600/)
       assert.match(html,/Previous parcel observation.*2026-11-01/)
       assert.doesNotMatch(html,/href="(?:tel|sms):|Routes to /)
-    } else assert.match(html,/href="tel:/)
+    } else assert.match(html,/<button>Call<\/button>[^]*<button>\(\d{3}\) \d{3}-\d{4}<\/button>/)
   }
   const parcel = '089038 B00021', key = 'notice-key'
   const valued = {...staged[2], id:'00000000-0000-4001-8000-000000001110', county:'shelby', bot_source:'memphis_daily_news',
@@ -170,7 +170,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   tables.crm_visible_opportunities.push(opportunity(memphis))
   const readOnly=await render('leads/[id]/',{params:Promise.resolve({id:memphis.id})})
   assert.match(readOnly,/Awaiting a bound city review/)
-  assert.doesNotMatch(readOnly,/<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee|<dt>Owner<\/dt>/)
+  assert.doesNotMatch(readOnly,/<button>|href="(?:tel:|sms:|mailto:)|<form|FALCO fee|<dt>Owner<\/dt>/)
   for(const path of ['', 'leads/']) assert.doesNotMatch(await render(path,{searchParams:Promise.resolve({})}),/Research-only Memphis address/)
   assert.equal((await crm.getToday()).counts.working,baseline.counts.working)
   assert.equal((await crm.listLeads('working')).rows.map(r=>r.slug).sort().join(','),baselineWorking)
@@ -182,7 +182,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   tables.crm_visible_opportunities.push(opportunity(knox))
   const legacy = await render('leads/[id]/',{params:Promise.resolve({id:knox.id})})
   assert.match(legacy,/Historical or unverified hearing record/)
-  assert.doesNotMatch(legacy,/<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
+  assert.doesNotMatch(legacy,/<button>|href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
   for (const path of ['', 'leads/']) assert.doesNotMatch(await render(path,{searchParams:Promise.resolve({})}),/Historical Knoxville address/)
   const cityPacket = 'https://johnsoncitytn.civicweb.net/document/1234/agenda.pdf'
   const johnson = {...knox, id:'00000000-0000-4001-8000-000000000102', bot_source:'johnson_city_bdsr',
@@ -202,7 +202,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   assert.doesNotMatch(expired,/tel:|sms:|<form|hand_to_auction/)
   const removed = await render('leads/[id]/',{params:Promise.resolve({id:johnson.id})})
   assert.match(removed,/Docket removal recorded 2026-03-26/)
-  assert.doesNotMatch(removed,/<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
+  assert.doesNotMatch(removed,/<button>|href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
   for (const path of ['', 'leads/']) assert.doesNotMatch(await render(path,{searchParams:Promise.resolve({})}),/132 Spring St/)
   assert.equal((await crm.getToday()).counts.working,baseline.counts.working)
   assert.equal((await crm.listLeads('working')).rows.map(r=>r.slug).sort().join(','),baselineWorking)

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { LEAD_STATUSES, type Lead, type LeadStatus } from "@/lib/admin-lead-types"
+import { CallButton } from "../leads/[id]/call-actions"
 
 const STATUS_TONE: Record<LeadStatus, string> = { new: "accent", contacted: "blue", qualified: "green", listed: "green", closed: "", lost: "" }
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
@@ -37,7 +38,7 @@ export function InboxItem({ lead }: { lead: Lead }) {
       {open ? (
         <div style={{ padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
           <div className="crm-actions">
-            {phone ? <a className="crm-btn primary" href={`tel:${phone.replace(/[^\d+]/g, "")}`}>Call</a> : null}
+            {phone ? <CallButton inbox={{ kind: lead.kind, id: lead.id }} /> : null}
             {lead.email ? <a className="crm-btn" href={`mailto:${lead.email}`}>Email</a> : null}
             <select className="crm-select" value={lead.status} disabled={busy} onChange={(e) => save({ status: e.target.value })} aria-label="Status">
               {LEAD_STATUSES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}

@@ -137,7 +137,7 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   for (const name of ['hearing-record', 'johnson-hearing-record', 'closure-receiver-record', 'pilot-review-card']) {
     imports['@/app/crm/' + name] = load('src/app/crm/' + name + '.tsx', imports)
   }
-  Object.assign(imports, { './call-actions': { CallButton: () => React.createElement('button', null, 'Call') }, './calls': { CallLog: () => null },
+  Object.assign(imports, { './call-actions': { CallButton: ({ label }) => React.createElement('button', null, label ?? 'Call') }, './calls': { CallLog: () => null },
     '@/lib/crm-calls-server': { listCalls: async () => [] } })
   imports['@/lib/lead-contact'] = load('src/lib/lead-contact.ts', imports)
   const page = load('src/app/crm/(app)/leads/[id]/page.tsx', imports).default
@@ -151,7 +151,8 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   assert.match(johnson, /<dt>Deadline<\/dt><dd>None set<\/dd>/)
   assert.match(johnson, /<dt>FALCO fee<\/dt><dd>\$3,600/)
   assert.match(johnson, /Roll Owner/)
-  assert.match(johnson, /href="tel:\+19015550100"/)
+  assert.match(johnson, /<button>Call<\/button>[^]*<button>\(901\) 555-0100<\/button>/)
+  assert.doesNotMatch(johnson, /href="(?:tel|sms):/)
   assert.match(johnson, /<form/)
   assert.match(johnson, /<span class="pill">Code violation<\/span>/)
   assert.doesNotMatch(johnson, /Sale in |Sale today|Sale passed|<dt>Sale date<\/dt>|auction ready|Math sheet|—/i)
@@ -172,11 +173,11 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   const unranked = await screen(rows.memphisUnranked)
   assert.match(unranked, /Memphis 311 research/)
   assert.match(unranked, /A service request documents a reported condition/)
-  assert.doesNotMatch(unranked, /<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee|<dt>Owner<\/dt>|crm-record/)
+  assert.doesNotMatch(unranked, /<button>|href="(?:tel:|sms:|mailto:)|<form|FALCO fee|<dt>Owner<\/dt>|crm-record/)
   // hud_reo stays research only even with a ranked row.
   const hud = await screen(rows.hud)
   assert.match(hud, /Historical HUD inventory/)
-  assert.doesNotMatch(hud, /<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
+  assert.doesNotMatch(hud, /<button>|href="(?:tel:|sms:|mailto:)|<form|FALCO fee/)
 
   // A case that drops off the ranked snapshot goes back to research everywhere.
   tables.crm_visible_opportunities = tables.crm_visible_opportunities.filter(o => o.staging_id !== rows.johnson.id)
@@ -186,5 +187,5 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   assert.equal((await crm.getToday()).counts.working, working.rows.length - 1)
   const dropped = await screen(rows.johnson)
   assert.match(dropped, /Board of Dwelling Standards and Review/)
-  assert.doesNotMatch(dropped, /<button>Call<|href="(?:tel:|sms:|mailto:)|<form|FALCO fee|crm-record/)
+  assert.doesNotMatch(dropped, /<button>|href="(?:tel:|sms:|mailto:)|<form|FALCO fee|crm-record/)
 })

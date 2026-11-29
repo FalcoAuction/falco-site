@@ -139,6 +139,30 @@ export function dncReason(o: { dialed: string; primary: string | null; metadata:
   return null
 }
 
+/** The number to dial: the one asked for, only if it is one of the lead's
+ *  own numbers; else the first. Null when it is not on the lead. */
+export function pickLeadPhone(phones: string[], requested: unknown): string | null {
+  if (requested === undefined || requested === null || requested === "") return phones[0] ?? null
+  const want = digits10(requested)
+  return phones.find((p) => digits10(p) === want) ?? null
+}
+
+/** Approving a draft advances the campaign drip only for campaign drafts;
+ *  a call follow-up is not a scheduled touch. */
+export function draftAdvancesDrip(draft: { angle?: unknown; escalation_reason?: unknown }, linkedToCall: boolean): boolean {
+  return !linkedToCall && draft.angle !== "call_follow_up" && draft.escalation_reason !== "call_follow_up"
+}
+
+/** How a logged call settles the lead's text drip, like an inbound reply:
+ *  a live conversation or an owner's voicemail retires it as replied, a
+ *  do-not-contact request as opted out. Null leaves it alone. */
+export function dripSettlement(o: { outcome: DialerOutcome; dnc: boolean; direction: "outbound" | "inbound"; reached: string }): "replied" | "opted_out" | null {
+  if (o.dnc) return "opted_out"
+  if (o.reached === "wrong_person" || o.outcome === "wrong_number") return null
+  if (["connected", "booked", "callback_requested", "not_interested"].includes(o.outcome)) return "replied"
+  return o.direction === "inbound" ? "replied" : null
+}
+
 export type CallEnv = { sid: string; token: string; from: string; operator: string }
 
 export function callEnv(env: Record<string, string | undefined>): CallEnv {
@@ -162,10 +186,10 @@ export function envRefusal(env: CallEnv): { status: number; error: string } | nu
   return null
 }
 
-export function callRefusal(g: { env: CallEnv; slug: string | null; holdReason: string | null; phone: string | null; dnc: string | null; quiet: boolean }): { status: number; error: string } | null {
+export function callRefusal(g: { env: CallEnv; slug: string | null; holdReason: string | null; phone: string | null; dnc: string | null; quiet: boolean; needsSlug?: boolean }): { status: number; error: string } | null {
   const env = envRefusal(g.env)
   if (env) return env
-  if (!g.slug) return { status: 409, error: "This lead has no pipeline key, so a call cannot be logged against it." }
+  if (!g.slug && g.needsSlug !== false) return { status: 409, error: "This lead has no pipeline key, so a call cannot be logged against it." }
   if (g.holdReason) return { status: 409, error: `Owner contact is on hold: ${g.holdReason}` }
   if (!g.phone || !toE164(g.phone)) return { status: 409, error: "No phone on file for this lead." }
   if (g.dnc) return { status: 403, error: `Do not call. ${g.dnc}` }
@@ -496,6 +520,8 @@ export type CallDeps = {
     setDoNotCall(slug: string): Promise<void>
     leadDnc(slug: string): Promise<boolean>
     insertSmsDraft(d: { slug: string; toPhone: string; body: string; callId: string }): Promise<number | null>
+    /** The inbound-reply drip settlement (sms-outreach settleSequenceOnInbound). */
+    settleSequence(slug: string, kind: "replied" | "opted_out"): Promise<void>
   }
   humanize(s: string): string
 }
@@ -601,6 +627,9 @@ async function applySummary(deps: CallDeps, call: CallRow, raw: CallSummary, fac
     outcome = "connected"
     extra.push("The AI heard an auction call booked. Log it as Booked to notify the auction partner.")
   }
+  // A real conversation retires the automated drip, held lead or not.
+  const settle = dripSettlement({ outcome, dnc, direction: call.direction, reached: s.reached })
+  if (settle) await deps.crm.settleSequence(slug, settle)
   const cb = dnc ? null : resolveCallback(s.callback, new Date(call.created_at))
   if (s.callback.date && !cb && !dnc) extra.push("A callback date was mentioned but could not be scheduled; check the transcript.")
   const nextAction: DialerNextAction | undefined = dnc ? "none" : cb ? "call" : s.next_action
