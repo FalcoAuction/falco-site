@@ -19,7 +19,7 @@ const DESCRIPTION =
 
 const META_TITLE = "Selling a Rental Property With Tenants in Tennessee | FALCO"
 const META_DESCRIPTION =
-  "Selling a Tennessee rental with tenants in place: whether leases survive, security deposits, showings, landlord-tenant law by county, and what investor buyers want."
+  "Selling a Tennessee rental with tenants in place: whether leases survive, security deposits, showings, and what investor buyers want to see."
 
 export const metadata = {
   title: META_TITLE,

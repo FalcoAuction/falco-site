@@ -17,9 +17,9 @@ const HEADLINE = "Auctioning Land in Tennessee: Farmland, Timber and Hunting Gro
 const DESCRIPTION =
   "How to sell Tennessee land at auction: 2026 land values from USDA, selling whole or in tracts, greenbelt rollback taxes and who pays them, licensing, and what land buyers check before they bid."
 
-const META_TITLE = "Land Auctions in Tennessee: Values, Tracts and Greenbelt | FALCO"
+const META_TITLE = "Land Auctions in Tennessee: Values and Greenbelt | FALCO"
 const META_DESCRIPTION =
-  "Selling Tennessee land at auction: 2026 USDA land values, whole or in tracts, greenbelt rollback taxes and who pays them, and what land buyers check before they bid."
+  "Selling Tennessee land at auction: 2026 USDA land values, selling whole or in tracts, and greenbelt rollback taxes and who pays them."
 
 export const metadata = {
   title: META_TITLE,

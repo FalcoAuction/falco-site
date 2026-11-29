@@ -17,9 +17,9 @@ const HEADLINE = "Can You Auction a House With a Mortgage?"
 const DESCRIPTION =
   "Yes. How a Tennessee house with a mortgage sells at auction: getting the payoff statement, how liens and property taxes are paid at closing, using a reserve to protect your payoff, and what to do if you owe more than it is worth."
 
-const META_TITLE = "Can You Auction a House With a Mortgage in Tennessee? | FALCO"
+const META_TITLE = "Can You Auction a House With a Mortgage? | FALCO"
 const META_DESCRIPTION =
-  "Yes. How a house with a mortgage sells at auction: the payoff statement, liens and taxes at closing, a reserve to protect your payoff, and what to do if you are underwater."
+  "Yes. How a Tennessee house with a mortgage sells at auction: the payoff statement, liens and taxes at closing, and a reserve to protect your payoff."
 
 export const metadata = {
   title: META_TITLE,

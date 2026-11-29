@@ -17,9 +17,9 @@ const HEADLINE = "Selling As-Is at Auction: What You Still Have to Disclose"
 const DESCRIPTION =
   "Tennessee's Residential Property Disclosure Act exempts property sold at public auction, but federal lead-paint rules still apply to older homes. What sellers must disclose at auction, what changes with a listing, and the as-is disclaimer."
 
-const META_TITLE = "Selling a House As-Is at Auction in Tennessee: Disclosure Rules | FALCO"
+const META_TITLE = "Selling As-Is at Auction in Tennessee: Disclosures | FALCO"
 const META_DESCRIPTION =
-  "Tennessee exempts property sold at public auction from its disclosure law, but federal lead-paint rules still apply. What sellers must disclose, and how as-is works."
+  "Tennessee exempts property sold at public auction from its disclosure law, but federal lead-paint rules still apply. What auction sellers must disclose."
 
 export const metadata = {
   title: META_TITLE,

@@ -17,9 +17,9 @@ const HEADLINE = "Auction vs. Listing With an Agent: Cost and Time Compared"
 const DESCRIPTION =
   "Auction or a traditional listing with a real estate agent in Tennessee: who pays what, how long each takes, what carrying costs and price cuts do to your net, and the break-even math on one house."
 
-const META_TITLE = "Auction vs. Realtor in Tennessee: Cost and Time Compared | FALCO"
+const META_TITLE = "Auction vs. Realtor in Tennessee: Cost and Time | FALCO"
 const META_DESCRIPTION =
-  "Auction or a listing with an agent in Tennessee: who pays what, how long each takes, what carrying costs and price cuts do to your net, and the break-even math."
+  "Auction or a listing with an agent in Tennessee: who pays what, how long each takes, and the break-even math on carrying costs and price cuts."
 
 export const metadata = {
   title: META_TITLE,

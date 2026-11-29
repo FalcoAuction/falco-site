@@ -17,7 +17,7 @@ const HEADLINE = "Online vs. Live Auctions in Tennessee"
 const DESCRIPTION =
   "How online, live and hybrid auctions work for Tennessee real estate, equipment and personal property, which Tennessee licensing rules apply to each, what soft close means, and how to choose."
 
-const META_TITLE = "Online vs. Live Auctions in Tennessee: Rules and How to Choose | FALCO"
+const META_TITLE = "Online vs. Live Auctions in Tennessee | FALCO"
 const META_DESCRIPTION =
   "Online, live and hybrid auctions for Tennessee real estate and equipment: which licensing rules apply to each, what soft close means, and how to choose."
 

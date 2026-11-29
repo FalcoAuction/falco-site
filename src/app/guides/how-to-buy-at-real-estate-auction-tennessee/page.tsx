@@ -19,7 +19,7 @@ const DESCRIPTION =
 
 const META_TITLE = "How to Buy a House at Auction in Tennessee | FALCO"
 const META_DESCRIPTION =
-  "Buying at a Tennessee real estate auction: marketed auctions vs. foreclosure and tax sales, due diligence, financing, the buyer's premium, earnest money and redemption risks."
+  "Buying at a Tennessee real estate auction: marketed sales vs. foreclosure and tax sales, the buyer's premium, financing, earnest money and redemption."
 
 export const metadata = {
   title: META_TITLE,
