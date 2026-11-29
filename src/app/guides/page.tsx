@@ -6,9 +6,9 @@ import GuideSearch from "./guide-search"
 import "./guides.css"
 import { ogMeta } from "@/lib/og"
 
-const META_TITLE = "Tennessee Guides: Estates, Liens, Tax Sales, Foreclosure | FALCO"
+const META_TITLE = "Tennessee Guides: Estates, Tax Sales, Foreclosure | FALCO"
 const META_DESCRIPTION =
-  "Plain-English Tennessee guides for every distressed sale: estates and probate, closing a business, bankruptcy and receivership, lien sales, tax-delinquent property, land that won't sell, and foreclosure."
+  "Plain-English Tennessee guides for every distressed sale: estates and probate, business closings, bankruptcy, lien sales, tax sales, land and foreclosure."
 
 export const metadata = {
   title: META_TITLE,

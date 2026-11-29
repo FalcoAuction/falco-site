@@ -6,7 +6,7 @@ import GuideReveals from "../../guide-reveals"
 import "../../guides.css"
 import { ogMeta } from "@/lib/og"
 
-const META_TITLE = "Patrick Yuri Armour, Licensed Tennessee Auctioneer | FALCO Guides"
+const META_TITLE = "Patrick Yuri Armour, Licensed TN Auctioneer | FALCO"
 const META_DESCRIPTION =
   "Who writes FALCO's Tennessee guides, his license, and how every guide is researched, cited and kept current."
 

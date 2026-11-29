@@ -17,9 +17,9 @@ const HEADLINE = "Land or Commercial Property That Won't Sell in Tennessee"
 const DESCRIPTION =
   "When an auction beats another listing for Tennessee land and commercial property, how licensed real estate auctions work, and how heirs' property and property with multiple owners gets to a sale, including partition and Tennessee's heirs property law."
 
-const META_TITLE = `${HEADLINE} | FALCO`
+const META_TITLE = "Land or Commercial Property That Won't Sell in TN | FALCO"
 const META_DESCRIPTION =
-  "When an auction beats another listing for Tennessee land and commercial property, who can run a real estate auction, and how heirs' property and co-owners get to a sale."
+  "When auction beats another listing for Tennessee land and commercial property, who can run a real estate auction, and how heirs' property gets to a sale."
 
 export const metadata = {
   title: META_TITLE,

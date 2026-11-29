@@ -17,9 +17,9 @@ const HEADLINE = "Tennessee's Abandoned Vehicle Portal and the MOTION Act"
 const DESCRIPTION =
   "For Tennessee towing companies, repair shops and storage lots: the MOTION Act's ownership-check and notice deadlines, the 20-day reclaim window, storage limits, the Abandoned Vehicle Portal and the January 25, 2027 deadline, and how unclaimed vehicles are sold and titled."
 
-const META_TITLE = "Tennessee Abandoned Vehicle Portal and MOTION Act Deadlines | FALCO"
+const META_TITLE = "TN Abandoned Vehicle Portal and MOTION Act Deadlines | FALCO"
 const META_DESCRIPTION =
-  "For Tennessee tow companies, repair shops and storage lots: MOTION Act notice deadlines, the 20-day reclaim window, and the Abandoned Vehicle Portal deadline of January 25, 2027."
+  "Tennessee tow companies, repair shops and storage lots: MOTION Act notice deadlines, the 20-day reclaim window and the January 25, 2027 portal deadline."
 
 export const metadata = {
   title: META_TITLE,

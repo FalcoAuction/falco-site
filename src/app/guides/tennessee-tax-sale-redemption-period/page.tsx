@@ -15,9 +15,9 @@ import { ogMeta } from "@/lib/og"
 const SLUG = "tennessee-tax-sale-redemption-period"
 const HEADLINE = "Tennessee Tax Sale Redemption Period: The 2026 Change"
 const DESCRIPTION =
-  "How long you have to redeem property after a Tennessee tax sale under the law that took effect July 1, 2026, the old periods for earlier sales, the 30-day rule for vacant property, what redemption costs, and how to file."
+  "How long you have to redeem after a Tennessee tax sale under the July 1, 2026 law, the old periods, the 30-day vacant rule, the cost, and how to file."
 
-const META_TITLE = "Tennessee Tax Sale Redemption Period (2026 Law Change) | FALCO"
+const META_TITLE = "TN Tax Sale Redemption Period (2026 Law Change) | FALCO"
 const META_DESCRIPTION =
   DESCRIPTION
 

@@ -2,14 +2,14 @@ import ProfessionalsContent from "./professionals-content"
 import { ogMeta } from "@/lib/og"
 
 export const metadata = {
-  title: "For Estate Attorneys, Trustees and Receivers in Tennessee | FALCO",
+  title: "For Estate Attorneys, Trustees and Receivers in TN | FALCO",
   description:
-    "One contact for every asset in an estate, bankruptcy or receivership. FALCO inventories, routes each asset to a licensed Tennessee auctioneer, and delivers a sale record for the file.",
+    "One contact for every asset in an estate, bankruptcy or receivership. FALCO routes each to a licensed Tennessee auctioneer and delivers a sale record.",
   alternates: { canonical: "/professionals" },
   ...ogMeta({
     key: "professionals",
-    title: "For Estate Attorneys, Trustees and Receivers in Tennessee | FALCO",
-    description: "One contact for every asset in an estate, bankruptcy or receivership. FALCO inventories, routes each asset to a licensed Tennessee auctioneer, and delivers a sale record for the file.",
+    title: "For Estate Attorneys, Trustees and Receivers in TN | FALCO",
+    description: "One contact for every asset in an estate, bankruptcy or receivership. FALCO routes each to a licensed Tennessee auctioneer and delivers a sale record.",
     path: "/professionals",
   }),
 }

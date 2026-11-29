@@ -33,7 +33,7 @@ export const SITUATIONS: Situation[] = [
     short: "The house, the truck, the guns, the collections. Settled without giving them away.",
     title: "Selling Estate Property at Auction in Tennessee | FALCO",
     description:
-      "Executor or heir in Tennessee? FALCO routes every estate asset, from the house to the vehicles, firearms and collections, to the licensed auctioneer who sells it best. No cost to the estate; the buyer pays the premium.",
+      "Executor or heir in Tennessee? FALCO routes every estate asset, house to firearms to collections, to the auctioneer who sells it best. No cost to you.",
     h1: "Settle the estate without giving it away.",
     lede: "When someone passes, the house, the truck, the guns and the collections all need a buyer, usually while the family is grieving and the bills keep coming. We sort out what is worth auctioning, send each piece to the Tennessee specialist who sells that kind of thing best, and keep the executor in the loop the whole way.",
     img: "/media/house-single.jpg",
@@ -77,7 +77,7 @@ export const SITUATIONS: Situation[] = [
     short: "Equipment, fleet, inventory and the building. Sold to buyers who compete, not hauled off.",
     title: "Business Liquidation Auctions in Tennessee | FALCO",
     description:
-      "Closing a Tennessee business? FALCO routes equipment, vehicles, inventory and real estate to the licensed auctioneers who know each market. No cost to the seller; the buyer pays the premium.",
+      "Closing a Tennessee business? FALCO routes equipment, vehicles, inventory and real estate to the licensed auctioneers who know each market. No cost to you.",
     h1: "Closing the doors shouldn't mean a fire sale.",
     lede: "Equipment, vehicles, inventory and the building itself are worth the most when buyers compete for them. We get every asset to the auctioneer who knows that market, so the business closes on the best numbers it can.",
     img: "/media/record.jpg",
@@ -153,7 +153,7 @@ export const SITUATIONS: Situation[] = [
     slug: "bankruptcy",
     label: "Bankruptcy or receivership",
     short: "Fast, transparent sales with a record that holds up in front of the court.",
-    title: "Auction Services for Bankruptcy Trustees and Receivers in Tennessee | FALCO",
+    title: "Auctions for Bankruptcy Trustees and Receivers in TN | FALCO",
     description:
       "Tennessee bankruptcy trustees and receivers: FALCO matches each asset class to a licensed auctioneer and delivers a clean sale record for the court file.",
     h1: "Turn the estate into cash the court can see.",
@@ -197,9 +197,9 @@ export const SITUATIONS: Situation[] = [
     slug: "lien-sale",
     label: "A lien that has to be enforced",
     short: "Abandoned boats, vehicles and units. Sold by the book so the title holds up.",
-    title: "Lien Sale Auctions for Marinas, Storage and Repair Shops in Tennessee | FALCO",
+    title: "Lien Sale Auctions for Marinas, Storage and Shops | FALCO",
     description:
-      "Marinas, storage operators, mechanics and towing companies in Tennessee: FALCO routes abandoned boats, vehicles and equipment to auctioneers who run lien sales by the book.",
+      "Marinas, storage operators, mechanics and tow companies in Tennessee: FALCO routes abandoned boats, vehicles and equipment to lien sales run by the book.",
     h1: "Abandoned boats, cars and units. Sold by the book.",
     lede: "Marinas, storage operators, mechanics and towing companies end up holding property nobody comes back for. Tennessee lets you sell it to cover what you are owed, but only when notice and sale are done right. We route it to an auctioneer who treats the paperwork as carefully as the bidding.",
     img: "/media/close.jpg",
@@ -240,7 +240,7 @@ export const SITUATIONS: Situation[] = [
     short: "Vacant land, commercial buildings and tax-delinquent parcels, in front of a room that wants them.",
     title: "Auction Land and Commercial Property in Tennessee | FALCO",
     description:
-      "Vacant land, farms, commercial buildings or tax-delinquent property in Tennessee that won't sell? FALCO routes it to a licensed auction firm that sets a date and brings the buyers.",
+      "Land, farms, commercial buildings or tax-delinquent property in Tennessee that won't sell? A licensed auction firm sets a date and brings the buyers.",
     h1: "When it won't sell on the market, put it in front of a room.",
     lede: "Vacant land, commercial buildings, tax-delinquent parcels and property with too many owners can sit for years. A marketed auction sets a date, brings the buyers who want exactly that kind of property, and lets them set the price.",
     img: "/media/house-white.jpg",

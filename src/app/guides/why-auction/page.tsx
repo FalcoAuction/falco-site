@@ -13,7 +13,7 @@ import { ogMeta } from "@/lib/og"
 
 const META_TITLE = "Why Sell at Auction? What the Research Says | FALCO"
 const META_DESCRIPTION =
-  "Why competitive bidding works, what a cash offer, an iBuyer or a foreclosure costs a seller, how Tennessee protects auction sellers, and when auction is the wrong call. Every claim cited."
+  "Why competitive bidding works, what cash offers, iBuyers and foreclosure cost a seller, how Tennessee protects auction sellers, and when auction is wrong."
 
 export const metadata = {
   title: META_TITLE,

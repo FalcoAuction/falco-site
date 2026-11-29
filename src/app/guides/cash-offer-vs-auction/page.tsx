@@ -11,9 +11,9 @@ import {
 } from "../guide-chrome"
 import { ogMeta } from "@/lib/og"
 
-const META_TITLE = "Cash Offer vs. Marketed Auction in Tennessee: The Real Math | FALCO"
+const META_TITLE = "Cash Offer vs. Auction in Tennessee: The Real Math | FALCO"
 const META_DESCRIPTION =
-  "A 'we buy houses' cash offer versus a marketed auction, side by side: how cash buyers price a house, what each path can net you after the loan is paid, and how to choose."
+  "A 'we buy houses' cash offer versus a marketed auction: how cash buyers price a house, what each path can net you after the loan, and how to choose."
 
 export const metadata = {
   title: META_TITLE,

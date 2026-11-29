@@ -15,7 +15,7 @@ import { ogMeta } from "@/lib/og"
 const SLUG = "estate-firearms-collections-tennessee"
 const HEADLINE = "Selling Firearms and Collections From a Tennessee Estate"
 const DESCRIPTION =
-  "What federal and Tennessee law allow an executor to do with inherited firearms, how NFA items are handled, who can legally buy, and how coins, art and other collections from an estate are sold."
+  "What an executor can legally do with inherited firearms in Tennessee, how NFA items are handled, who can buy, and how coins, art and collections are sold."
 
 const META_TITLE = "Selling Estate Firearms and Collections in Tennessee | FALCO"
 const META_DESCRIPTION =

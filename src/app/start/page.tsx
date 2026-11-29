@@ -4,12 +4,12 @@ import { ogMeta } from "@/lib/og"
 export const metadata = {
   title: "Start Here | FALCO",
   description:
-    "Selling, referring a file, buying, or running an auction firm in Tennessee? Tell us who you are and we ask the right questions. We reply within one business day.",
+    "Selling, referring a file, buying or running an auction firm in Tennessee? Tell us who you are and we ask the right questions. Reply in one business day.",
   alternates: { canonical: "/start" },
   ...ogMeta({
     key: "start",
     title: "Start Here | FALCO",
-    description: "Selling, referring a file, buying, or running an auction firm in Tennessee? Tell us who you are and we ask the right questions. We reply within one business day.",
+    description: "Selling, referring a file, buying or running an auction firm in Tennessee? Tell us who you are and we ask the right questions. Reply in one business day.",
     path: "/start",
   }),
 }

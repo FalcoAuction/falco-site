@@ -9,9 +9,9 @@ import {
 } from "../guide-chrome"
 import { ogMeta } from "@/lib/og"
 
-const META_TITLE = "Can You Postpone a Trustee Sale in Tennessee? Your Options | FALCO"
+const META_TITLE = "Can You Postpone a Trustee Sale in Tennessee? | FALCO"
 const META_DESCRIPTION =
-  "How to postpone or stop a Tennessee trustee sale before the date: reinstatement, a pending sale, bankruptcy, and what the lender controls. Plain English from a licensed TN auctioneer."
+  "How to postpone or stop a Tennessee trustee sale: reinstatement, a pending sale, bankruptcy, and what the lender controls. From a licensed TN auctioneer."
 
 export const metadata = {
   title: META_TITLE,

@@ -9,9 +9,9 @@ import {
 } from "../guide-chrome"
 import { ogMeta } from "@/lib/og"
 
-const META_TITLE = "Short Sale vs. Selling Before the Trustee Sale in Tennessee | FALCO"
+const META_TITLE = "Short Sale vs. Selling Before a TN Trustee Sale | FALCO"
 const META_DESCRIPTION =
-  "When a short sale makes sense in Tennessee, when it doesn't, and how it compares to selling your home outright before the foreclosure. Plain-English guide from a licensed TN auctioneer."
+  "When a short sale makes sense in Tennessee, when it doesn't, and how it compares to selling outright before foreclosure. From a licensed TN auctioneer."
 
 export const metadata = {
   title: META_TITLE,

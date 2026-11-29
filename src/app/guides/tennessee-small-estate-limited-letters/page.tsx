@@ -15,9 +15,9 @@ import { ogMeta } from "@/lib/og"
 const SLUG = "tennessee-small-estate-limited-letters"
 const HEADLINE = "Small Estates in Tennessee: Limited Letters"
 const DESCRIPTION =
-  "How Tennessee's small estate process works since 2023: the $50,000 personal property limit, who can file and when, bond, what limited letters let you do, why they never cover real estate, and the separate route for vehicles."
+  "Tennessee's small estate process: the $50,000 limit, who can file, bond, what limited letters allow, why they never cover real estate, and vehicles."
 
-const META_TITLE = `${HEADLINE} ($50,000 Limit) | FALCO`
+const META_TITLE = "Small Estates in Tennessee: Limited Letters | FALCO"
 const META_DESCRIPTION =
   DESCRIPTION
 

@@ -19,7 +19,6 @@ export default function HubContent() {
         <Hero />
         <WhyWeExist />
         <BestRoute />
-        <WaysIn />
         <Steps />
         <Incentive />
         <Founder />
@@ -160,63 +159,6 @@ function BestRoute() {
           Every sale we route adds to the record, so the match gets sharper
           with each one.
         </p>
-      </div>
-    </section>
-  )
-}
-
-function WaysIn() {
-  const lanes = [
-    {
-      href: "/start",
-      img: "/media/homeowner.jpg",
-      h: "Sellers",
-      p: "Something has to sell. Get the numbers before you sign anything.",
-      cta: "Get my numbers",
-    },
-    {
-      href: "/buyers",
-      img: "/media/house-white.jpg",
-      h: "Buyers",
-      p: "Tennessee property and assets headed to open bidding. Hear about them first.",
-      cta: "Register for access",
-    },
-    {
-      href: "/partners",
-      img: "/media/partner.jpg",
-      h: "Auction firms",
-      p: "Sellers with real value and real deadlines, matched to your specialty. You run the sale.",
-      cta: "Partner with us",
-    },
-  ]
-  return (
-    <section className="calm">
-      <div className="wrap">
-        <div className="head">
-          <div data-stagger="80">
-            <p className="lbl r">Who you are</p>
-            <h2 className="d2 r">Three ways in.</h2>
-          </div>
-          <p className="lede note r">
-            Whichever one is yours, the numbers are on the table from the first
-            conversation.
-          </p>
-        </div>
-        <div className="grid3" data-stagger="90">
-          {lanes.map((l) => (
-            <Link className="tile r" key={l.href} href={l.href}>
-              <span className="media">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={l.img} alt="" loading="lazy" decoding="async" />
-              </span>
-              <h3 className="d3">{l.h}</h3>
-              <p>{l.p}</p>
-              <span className="pill line">
-                {l.cta} <sub>→</sub>
-              </span>
-            </Link>
-          ))}
-        </div>
       </div>
     </section>
   )
