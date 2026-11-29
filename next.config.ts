@@ -1,4 +1,10 @@
 import type { NextConfig } from "next";
+import { COUNTIES } from "./src/app/foreclosure/county-list";
+
+// The old static site served /counties/<name> and /counties/<name>.html.
+// Google still crawls 73 of those URLs and gets a 404. A county that has
+// a page now goes to it; every other old county URL goes to the hub.
+const COUNTY_NAMES = COUNTIES.map((c) => c.slug.replace(/-county$/, "")).join("|");
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
@@ -16,6 +22,11 @@ const nextConfig: NextConfig = {
         destination: "https://falco.llc/:path*",
         permanent: true,
       },
+      { source: `/counties/:county(${COUNTY_NAMES})`, destination: "/foreclosure/:county-county", permanent: true },
+      { source: `/counties/:county(${COUNTY_NAMES}).html`, destination: "/foreclosure/:county-county", permanent: true },
+      { source: "/counties/:path*", destination: "/foreclosure", permanent: true },
+      { source: "/index.html", destination: "/", permanent: true },
+      { source: "/buyers.html", destination: "/buyers", permanent: true },
       { source: "/admin", destination: "/crm", permanent: false },
       { source: "/admin/login", destination: "/crm/login", permanent: false },
       { source: "/admin/math-sheet/:id", destination: "/crm/math-sheet/:id", permanent: false },
