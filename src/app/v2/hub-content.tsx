@@ -30,6 +30,14 @@ export default function HubContent() {
   )
 }
 
+const HERO_EXAMPLES = [
+  "Mom's house in Knox",
+  "A sale date next month",
+  "Dad's truck and tools",
+  "A boat at the marina",
+  "Land that won't sell",
+]
+
 function Hero() {
   return (
     <section className="calm hero-chat" id="ask">
@@ -45,6 +53,7 @@ function Hero() {
           <ChatBox
             quiet
             placeholder="What has to sell?"
+            examples={HERO_EXAMPLES}
             starters={["Settling an estate", "A house with a sale date", "I'm an agent", "I want to buy"]}
             note="AI assistant. Not legal or financial advice."
           />
@@ -113,6 +122,33 @@ function WhyWeExist() {
   )
 }
 
+/* One estate, split by what each piece is, each sent to the kind of firm
+   that sells it. The rows draw in one after another as the card scrolls
+   into view (CSS, keyed off the reveal's .in class). */
+const ROUTES = [
+  { a: "The farmhouse and 40 acres", to: "Real estate auction firm" },
+  { a: "The truck, trailer and tractor", to: "Equipment and vehicle auction" },
+  { a: "The gun collection", to: "Licensed firearms auctioneer" },
+  { a: "Coins and silver", to: "Coin and collectibles house" },
+]
+
+function RouteDemo() {
+  return (
+    <div className="rt-demo r">
+      <p className="rt-cap">For example: one estate, four routes</p>
+      <ol className="rt-flow">
+        {ROUTES.map((r, i) => (
+          <li key={r.a} style={{ "--i": i } as React.CSSProperties}>
+            <span className="rt-a">{r.a}</span>
+            <span className="rt-line" aria-hidden="true"><i /></span>
+            <span className="rt-to">{r.to}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
 function BestRoute() {
   const tracked = [
     {
@@ -150,6 +186,7 @@ function BestRoute() {
             likely to leave you the most.
           </p>
         </div>
+        <RouteDemo />
         <div className="quiet-steps" data-stagger="90">
           {tracked.map((t) => (
             <div className="r" key={t.n}>
@@ -214,7 +251,7 @@ function Steps() {
 
 function Incentive() {
   return (
-    <section className="calm">
+    <section className="calm plate incentive">
       <div className="wrap">
         <div className="split">
           <div data-stagger="80">

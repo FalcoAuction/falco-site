@@ -63,6 +63,71 @@ export function useReveals() {
   }, [])
 }
 
+/* Numbers that glide to a new value instead of jumping: on first view
+   they count up from zero, and after that each slider move rolls them to
+   the new figure. Reduced motion shows the value as is. */
+export function useTweened<T extends Record<string, number>>(
+  target: T,
+  ref: React.RefObject<HTMLElement | null>,
+  dur = 650
+): { v: T; seen: boolean } {
+  const [v, setV] = useState<T>(target)
+  const [seen, setSeen] = useState(false)
+  const cur = useRef<T>(target)
+  const raf = useRef(0)
+  const reduce = useRef(false)
+  // A fresh object arrives every render; restart only when a value moves.
+  const key = Object.values(target).map((n) => Math.round(n)).join(",")
+
+  useEffect(() => {
+    reduce.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const el = ref.current
+    if (!el || reduce.current) {
+      setSeen(true)
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) return
+        io.disconnect()
+        cur.current = Object.fromEntries(Object.keys(cur.current).map((k) => [k, 0])) as T
+        setSeen(true)
+      },
+      { threshold: 0.35 }
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref])
+
+  useEffect(() => {
+    if (!seen) return
+    if (reduce.current) {
+      cur.current = target
+      setV(target)
+      return
+    }
+    const from = cur.current
+    const t0 = performance.now()
+    cancelAnimationFrame(raf.current)
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / dur)
+      const e = 1 - Math.pow(1 - p, 3)
+      const next = Object.fromEntries(
+        Object.keys(target).map((k) => [k, from[k] + (target[k] - from[k]) * e])
+      ) as T
+      cur.current = next
+      setV(next)
+      if (p < 1) raf.current = requestAnimationFrame(tick)
+    }
+    raf.current = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf.current)
+    // `key` stands in for `target`, which is a new object every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, seen, dur])
+
+  return { v, seen }
+}
+
 /* Count-up for the hero figures. */
 export function Count({ to, dur = 1100 }: { to: number; dur?: number }) {
   const ref = useRef<HTMLSpanElement>(null)
@@ -530,6 +595,13 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
   }, [value, ltv])
 
   const pickMedian = useCallback((v: number) => setValue(v), [])
+  const ledgerRef = useRef<HTMLDivElement>(null)
+  // Displayed figures roll to each new value; the warnings and bar
+  // widths read the exact numbers.
+  const { v: t, seen } = useTweened(
+    { surplus: m.surplus, cash: m.cash, lo: m.lo, hi: m.hi, gap: Math.max(m.hi, 0) - Math.max(m.cash, 0) },
+    ledgerRef
+  )
 
   return (
     <section className={full ? "sec full" : "sec"} id="math">
@@ -545,7 +617,7 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
           </p>
         </div>
 
-        <div className="ledger r" id="ledger">
+        <div className={seen ? "ledger r counted" : "ledger r"} id="ledger" ref={ledgerRef}>
           <div className="lg-top">
             <div>
               <p className="lbl" style={{ marginBottom: 12 }}>
@@ -628,7 +700,7 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
                 <div className="row r-zero">
                   <span className="nm">Trustee sale runs</span>
                   <span className="vv">
-                    {m.surplus > 0 ? `$0 – ${usd(m.surplus)}` : "$0"}
+                    {m.surplus > 0 ? `$0 – ${usd(t.surplus)}` : "$0"}
                   </span>
                   <span className="sub">
                     {m.surplus > 0
@@ -648,7 +720,7 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
                 </div>
                 <div className="row r-cash">
                   <span className="nm">Fast-cash offer</span>
-                  <span className="vv">{usd(m.cash)}</span>
+                  <span className="vv">{usd(t.cash)}</span>
                   <span className="sub">
                     About 65% of value, less what you owe.
                   </span>
@@ -666,7 +738,7 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
                 <div className="row r-auct">
                   <span className="nm">Marketed auction</span>
                   <span className="vv">
-                    {m.hi <= 0 ? "$0" : `${usd(m.lo)} – ${usd(m.hi)}`}
+                    {m.hi <= 0 ? "$0" : `${usd(t.lo)} – ${usd(t.hi)}`}
                   </span>
                   <span className="sub">
                     Open bidding through a state-licensed firm, less loan and
@@ -691,7 +763,7 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
             <p className="sm" style={{ margin: 0, maxWidth: "46ch" }}>
               The gap between those last two,{" "}
               <strong style={{ color: "var(--ink)" }}>
-                {usd(Math.max(m.hi, 0) - Math.max(m.cash, 0))}
+                {usd(t.gap)}
               </strong>
               , isn&apos;t a service fee. It&apos;s the price of speed, paid out
               of your pocket.
