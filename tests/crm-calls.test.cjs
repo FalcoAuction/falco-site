@@ -187,7 +187,7 @@ function world(opts = {}) {
   const call = { id: 'c1', call_sid: 'CA1', listing_slug: 'slug-1', staging_id: null, direction: 'outbound', to_phone: OWNER, from_phone: BUSINESS,
     owner_label: 'Pat Owner', voicemail: false, duration_seconds: 200, recording_sid: null, ai_status: 'pending', ai_result: null, activity_id: null,
     prior_workflow: null, applied_workflow: null, sms_draft_id: null, undone_at: null, created_at: '2026-11-27T20:05:00.000Z', ...opts.call }
-  const s = { call, acts: [], drafts: [], dnc: false, wf: { status: 'attempting_contact', nextAction: 'call', nextActionAt: '2026-11-29T15:00:00.000Z' }, prompts: [] }
+  const s = { call, acts: [], drafts: [], settled: [], dnc: false, wf: { status: 'attempting_contact', nextAction: 'call', nextActionAt: '2026-11-29T15:00:00.000Z' }, prompts: [] }
   s.deps = {
     store: {
       async claim(id, rs) {
@@ -218,6 +218,7 @@ function world(opts = {}) {
       async setDoNotCall() { s.dnc = true },
       async leadDnc() { return s.dnc },
       async insertSmsDraft(d) { s.drafts.push(d); return s.drafts.length },
+      async settleSequence(slug, kind) { s.settled.push([slug, kind]) },
     },
     humanize: (t) => sms.humanizeDraft(t),
   }
@@ -330,4 +331,72 @@ test('undo refuses when the lead changed after the AI entry', async () => {
   const r = await lib.undoCallLog({ get: async () => ({ ...w.call }), update: async () => {}, getWorkflow: async () => ({ ...w.wf }),
     restoreWorkflow: async () => (restored = true), markActivityUndone: async () => {}, withdrawSmsDraft: async () => {} }, 'c1')
   assert.equal(r.ok, false); assert.equal(r.status, 409); assert.equal(restored, false)
+})
+
+test('a specific number: only one of the lead own numbers can be dialed; inbox calls need no pipeline key', () => {
+  const phones = ['6155550122', '6155550133']
+  assert.equal(lib.pickLeadPhone(phones, undefined), '6155550122')
+  assert.equal(lib.pickLeadPhone(phones, '(615) 555-0133'), '6155550133')
+  assert.equal(lib.pickLeadPhone(phones, '+16155550199'), null)
+  assert.equal(lib.pickLeadPhone([], undefined), null)
+  const ok = { env: ENV, slug: null, holdReason: null, phone: '6155550122', dnc: null, quiet: false }
+  assert.equal(lib.callRefusal(ok).status, 409)
+  assert.equal(lib.callRefusal({ ...ok, needsSlug: false }), null)
+  assert.equal(lib.callRefusal({ ...ok, needsSlug: false, dnc: 'This lead is flagged do not call.' }).status, 403)
+  assert.match(lib.callRefusal({ ...ok, needsSlug: false, quiet: true }).error, /calling hours/)
+  const route = fs.readFileSync('src/app/api/crm/calls/route.ts', 'utf8')
+  assert.match(route, /pickLeadPhone\(phones, requested\)/)
+  assert.match(route, /dncReason\(\{ dialed: phone,/, 'do-not-call checked for the number being dialed')
+})
+
+test('no owner tel: or sms: links remain in the CRM; professionals keep theirs', () => {
+  const page = fs.readFileSync('src/app/crm/(app)/leads/[id]/page.tsx', 'utf8')
+  const links = [...page.matchAll(/href=\{`(tel|sms):([^`]*)`\}/g)].map((m) => m[2])
+  assert.equal(links.length, 2)
+  assert.match(links[0], /^\$\{pp\.contacts\.trustee\.phone\./, 'trustee office')
+  assert.match(links[1], /^\$\{c\.phone\./, 'personal-property counsel')
+  assert.doesNotMatch(page, /sms:/)
+  assert.match(page, /<CallButton id=\{lead\.id\} phone=\{p\}/)
+  const inbox = fs.readFileSync('src/app/crm/(app)/inbox/inbox-item.tsx', 'utf8')
+  assert.doesNotMatch(inbox, /tel:|sms:/)
+  assert.match(inbox, /<CallButton inbox=/)
+})
+
+test('a conversation stops the text drip like an inbound reply; do not call opts out', async () => {
+  assert.equal(lib.dripSettlement({ outcome: 'connected', dnc: false, direction: 'outbound', reached: 'owner' }), 'replied')
+  assert.equal(lib.dripSettlement({ outcome: 'callback_requested', dnc: false, direction: 'inbound', reached: 'owner' }), 'replied')
+  assert.equal(lib.dripSettlement({ outcome: 'voicemail_left', dnc: false, direction: 'outbound', reached: 'no_one' }), null)
+  assert.equal(lib.dripSettlement({ outcome: 'no_answer', dnc: false, direction: 'outbound', reached: 'no_one' }), null)
+  assert.equal(lib.dripSettlement({ outcome: 'connected', dnc: false, direction: 'outbound', reached: 'wrong_person' }), null)
+  assert.equal(lib.dripSettlement({ outcome: 'do_not_call', dnc: true, direction: 'outbound', reached: 'owner' }), 'opted_out')
+  let w = world()
+  await lib.processRecording(w.deps, rec)
+  assert.deepEqual(w.settled, [['slug-1', 'replied']])
+  w = world({ summary: { do_not_contact: true } })
+  await lib.processRecording(w.deps, rec)
+  assert.deepEqual(w.settled, [['slug-1', 'opted_out']])
+  w = world({ summary: { outcome: 'voicemail_left', reached: 'no_one', callback: { date: null, time: null, said: null } } })
+  await lib.processRecording(w.deps, rec)
+  assert.deepEqual(w.settled, [])
+  w = world({ hold: 'research-only record.' })
+  await lib.processRecording(w.deps, rec)
+  assert.deepEqual(w.settled, [['slug-1', 'replied']], 'a held lead still stops the drip')
+  w = world()
+  await lib.processUnanswered(w.deps, { callId: 'c1', dialStatus: 'no-answer' })
+  assert.deepEqual(w.settled, [])
+  const server = fs.readFileSync('src/lib/crm-calls-server.ts', 'utf8')
+  assert.match(server, /settleSequence: \(slug, kind\) => settleSequenceOnInbound\(slug, kind\)/, 'reuses the inbound-reply settlement')
+})
+
+test('approving a call follow-up does not advance the campaign drip; campaign drafts still do', () => {
+  assert.equal(lib.draftAdvancesDrip({ angle: 'specific_filing', escalation_reason: 'campaign_dry_run' }, false), true)
+  assert.equal(lib.draftAdvancesDrip({ angle: null, escalation_reason: 'low_confidence' }, false), true)
+  assert.equal(lib.draftAdvancesDrip({ angle: 'specific_filing', escalation_reason: null }, true), false, 'linked from crm_calls.sms_draft_id')
+  assert.equal(lib.draftAdvancesDrip({ angle: 'call_follow_up', escalation_reason: null }, false), false)
+  assert.equal(lib.draftAdvancesDrip({ angle: null, escalation_reason: 'call_follow_up' }, false), false)
+  const route = fs.readFileSync('src/app/api/sms/approve-draft/route.ts', 'utf8')
+  assert.match(route, /const advances = draftAdvancesDrip\(draft, await isCallFollowUpDraft\(id\)\)/)
+  assert.match(route, /const \{ data: seq \} = advances\s*\?\s*await supabaseAdmin\s*\.from\("sms_outreach_state"\)/)
+  const server = fs.readFileSync('src/lib/crm-calls-server.ts', 'utf8')
+  assert.match(server, /from\("crm_calls"\)\.select\("id"\)\.eq\("sms_draft_id", draftId\)/)
 })

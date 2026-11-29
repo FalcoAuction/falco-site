@@ -15,7 +15,7 @@ import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
 import { pilotReview } from "@/lib/pilot-review"
 import { distressTypeLabel } from "@/lib/dialer-types"
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
-import { humanizeDraft } from "@/lib/sms-outreach"
+import { humanizeDraft, settleSequenceOnInbound } from "@/lib/sms-outreach"
 import {
   CALL_SUMMARY_SCHEMA, digits10, validTwilioSignature,
   type CallDeps, type CallRow, type ChatMessage, type LeadFacts, type Segment, type UndoDeps, type WorkflowSnap,
@@ -314,9 +314,17 @@ export function callDeps(): CallDeps {
         if (error) { console.error("call follow-up draft insert failed:", error.code); return null }
         return (data as { id: number }).id
       },
+      settleSequence: (slug, kind) => settleSequenceOnInbound(slug, kind),
     },
     humanize: (s) => humanizeDraft(s),
   }
+}
+
+/** True when the sms_messages draft was written by the AI call log. */
+export async function isCallFollowUpDraft(draftId: number): Promise<boolean> {
+  if (!supabaseAdmin) return false
+  const { data, error } = await supabaseAdmin.from("crm_calls").select("id").eq("sms_draft_id", draftId).limit(1)
+  return !error && (data ?? []).length > 0
 }
 
 export function undoDeps(): UndoDeps {
