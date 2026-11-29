@@ -4,13 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 type Turn = { role: "user" | "assistant"; content: string; typed?: boolean }
 
-const reducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
-
 /** Reveals a reply a few characters per frame, the way a person types it.
- *  Screen readers get the whole reply at once through aria-label. */
+ *  Screen readers get the whole reply at once through aria-label. Text
+ *  appearing in place isn't movement, so it runs under reduced motion too. */
 function Typed({ text, onStep }: { text: string; onStep: () => void }) {
-  const [n, setN] = useState(() => (reducedMotion() ? text.length : 0))
+  const [n, setN] = useState(0)
   useEffect(() => {
     if (n >= text.length) return
     const per = Math.max(1, Math.round(text.length / 90))
@@ -33,7 +31,7 @@ function useCyclingPlaceholder(examples: string[] | undefined, fallback: string,
   const [ph, setPh] = useState(fallback)
   const active = !!examples?.length && !paused
   useEffect(() => {
-    if (!active || !examples || reducedMotion()) return
+    if (!active || !examples) return
     let i = 0
     let c = 0
     let erasing = false

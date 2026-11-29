@@ -36,10 +36,8 @@ export function useReveals() {
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>(".r"))
     if (!els.length) return
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      els.forEach((el) => el.classList.add("in"))
-      return
-    }
+    // Reduced motion still reveals on scroll: the CSS turns the slide into
+    // a fade in place, which isn't movement.
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
@@ -75,14 +73,13 @@ export function useTweened<T extends Record<string, number>>(
   const [seen, setSeen] = useState(false)
   const cur = useRef<T>(target)
   const raf = useRef(0)
-  const reduce = useRef(false)
   // A fresh object arrives every render; restart only when a value moves.
   const key = Object.values(target).map((n) => Math.round(n)).join(",")
 
   useEffect(() => {
-    reduce.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    // Counting is not movement, so it runs under reduced motion too.
     const el = ref.current
-    if (!el || reduce.current) {
+    if (!el) {
       setSeen(true)
       return
     }
@@ -101,11 +98,6 @@ export function useTweened<T extends Record<string, number>>(
 
   useEffect(() => {
     if (!seen) return
-    if (reduce.current) {
-      cur.current = target
-      setV(target)
-      return
-    }
     const from = cur.current
     const t0 = performance.now()
     cancelAnimationFrame(raf.current)
@@ -617,7 +609,9 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
           </p>
         </div>
 
-        <div className={seen ? "ledger r counted" : "ledger r"} id="ledger" ref={ledgerRef}>
+        {/* A data attribute, not a class: React rewriting className here
+            would wipe the reveal's `.in` and leave the ledger hidden. */}
+        <div className="ledger r" data-counted={seen ? "" : undefined} id="ledger" ref={ledgerRef}>
           <div className="lg-top">
             <div>
               <p className="lbl" style={{ marginBottom: 12 }}>
