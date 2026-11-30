@@ -60,6 +60,7 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
             <div className="crm-muted" style={{ marginTop: 2 }}>{name}</div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
               <span className="pill amber">No terms signed</span>
+              {firm.followUp ? <span className="pill blue">{firm.followUp}</span> : null}
               {s ? <span className="pill green">Sales data pulled</span> : firm.research ? <span className="pill amber">Research note only</span> : <span className="pill red">No data pulled</span>}
             </div>
           </div>
@@ -73,6 +74,7 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
             {email ? <><dt>Email</dt><dd><a href={`mailto:${email}`}>{email}</a></dd></> : null}
             {firm.role ? <><dt>Role</dt><dd>{firm.role}</dd></> : null}
             {firm.focus ? <><dt>Focus</dt><dd>{firm.focus}</dd></> : null}
+            {firm.callNotes ? <><dt>Call {fullDate(firm.callNotes.on)}</dt><dd>{firm.callNotes.notes.map((t) => <div key={t}>{t}</div>)}</dd></> : null}
             {saved ? null : <><dt>Record</dt><dd className="crm-faint">Not saved to the CRM yet</dd></>}
           </dl>
 

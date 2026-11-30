@@ -23,6 +23,10 @@ export type AuctionFirm = {
   // How Patrick described the firm's place in routing, in his words.
   role?: string
   focus?: string
+  // What the firm said on Patrick's calls. Verbal only: nothing here is a
+  // signed term.
+  callNotes?: { on: string; notes: string[] }
+  followUp?: string
   // The earlier research row in outreach_contacts, if one exists.
   research: { source: string; source_ref: string } | null
   sales: McLemoreSales | null
@@ -102,6 +106,33 @@ export const AUCTION_FIRMS: AuctionFirm[] = [
       "No asset mix by count or counties served.",
       "No buyer's premium terms.",
       "No deed checks against county records.",
+    ],
+  },
+  {
+    slug: "powell",
+    name: "Powell Auction & Realty",
+    contact: { name: "Kenny Phillips", phone: "(865) 679-6875" },
+    callNotes: {
+      on: "2026-11-30",
+      notes: [
+        "Said he would do a 20% split. Verbal, not signed.",
+        "Has worked pre-foreclosure and foreclosure sales.",
+        "Already works with banks to auction.",
+        "Said to call him when Patrick is licensed.",
+      ],
+    },
+    followUp: "Call when licensed",
+    research: { source: "auction_research", source_ref: "powell auction & realty, llc" },
+    sales: null,
+    findings: [],
+    missing: [
+      "No auction history pulled: count of sales by year and dates.",
+      "No published results or sale prices (5,000+ auctions and $500M+ are the firm's own claims).",
+      "No clearance data (sold vs. no sale, reserves met).",
+      "No asset mix by count or counties served.",
+      "No buyer's premium terms.",
+      "No deed checks against county records.",
+      "No record of the bank or foreclosure sales he described.",
     ],
   },
 ]
