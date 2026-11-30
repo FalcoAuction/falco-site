@@ -23,6 +23,10 @@ export const TRACK_RECORD_META = trackRecords.meta
 
 export type Finding = { text: string; source_url: string | null; found_on: string }
 
+// Figures copied from the firm's 11/8 research row (its own site or
+// directory listing). Shown as the firm's claims, never as verified sales.
+export type Claim = { label: string; value: string; hint: string }
+
 export type AuctionFirm = {
   slug: string
   name: string
@@ -38,6 +42,7 @@ export type AuctionFirm = {
   research: { source: string; source_ref: string } | null
   sales: McLemoreSales | null
   trackRecord?: TrackRecord
+  claims?: Claim[]
   findings: Finding[]
   missing: string[]
 }
@@ -100,6 +105,11 @@ export const AUCTION_FIRMS: AuctionFirm[] = [
     contact: { name: "John Montgomery", phone: "(615) 631-3468" },
     research: { source: "auction_research", source_ref: "comas montgomery realty & auction / montgomery auction group / bid2buy" },
     sales: null,
+    claims: [
+      { label: "Real estate auctions a year", value: "100+", hint: "Firm says \"well over 100\"" },
+      { label: "Marketed", value: "$100M+", hint: "Marketing director's bio" },
+      { label: "One posted result", value: "$507,531", hint: "491 acres, Auburntown, Nov 2017, page marked SOLD" },
+    ],
     findings: [
       {
         text: "Co-brokered at least one court-ordered sale with Parks (Comas Montgomery Realty & Auction Co., 3460 Bradyville Rd, Readyville).",
@@ -139,6 +149,11 @@ export const AUCTION_FIRMS: AuctionFirm[] = [
     focus: "Residential, commercial and industrial properties; investment real estate",
     research: { source: "auction_research", source_ref: "morris realty & auction / morris auction group" },
     sales: null,
+    claims: [
+      { label: "States licensed", value: "6", hint: "NAA directory listing" },
+      { label: "Broker since", value: "1980", hint: "NAA directory listing" },
+      { label: "Auctioneer since", value: "2004", hint: "NAA directory listing" },
+    ],
     findings: [],
     missing: [
       "No auction history pulled: count of sales by year and dates.",
@@ -165,6 +180,11 @@ export const AUCTION_FIRMS: AuctionFirm[] = [
     followUp: "Call when licensed",
     research: { source: "auction_research", source_ref: "powell auction & realty, llc" },
     sales: null,
+    claims: [
+      { label: "Auctions", value: "5,000+", hint: "Firm's own claim" },
+      { label: "Total sold", value: "$500M+", hint: "Firm's own claim" },
+      { label: "Auctions listed", value: "9", hint: "Nov to Dec 2026, on AuctionZip" },
+    ],
     findings: [],
     missing: [
       "No auction history pulled: count of sales by year and dates.",

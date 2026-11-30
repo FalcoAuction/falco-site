@@ -1,11 +1,12 @@
-// One auction firm: Patrick's contact first, then the public sales data and
-// statistics FALCO already pulled for it, each with its source and date.
-// Nothing here is estimated; a firm with no pulled data says what is missing.
+// One auction firm, simple first: who to call and any follow-up, then the few
+// numbers the pulled data supports, as tiles and two small bar charts. Every
+// table, note, source and method sits in one collapsed "All details" block.
+// Nothing here is estimated; medians are taken over the deed-checked rows.
 
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { findFirm, PARTNER_CONTACT_SOURCE, telHref, TRACK_RECORD_META, type McLemoreSales, type TrackRecord } from "@/lib/auction-firms"
+import { findFirm, PARTNER_CONTACT_SOURCE, telHref, TRACK_RECORD_META, type AuctionFirm, type McLemoreSales, type TrackRecord } from "@/lib/auction-firms"
 import { Head, money, titleCase } from "@/app/crm/ui"
 import { Icon } from "@/app/crm/icons"
 
@@ -20,8 +21,101 @@ const label = (s: string) => titleCase(s.replace(/_/g, " "))
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : null)
 const n = (v: number) => v.toLocaleString("en-US")
 
+function median(xs: number[]): number | null {
+  const a = xs.filter((x) => Number.isFinite(x)).sort((p, q) => p - q)
+  if (!a.length) return null
+  const m = Math.floor(a.length / 2)
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2
+}
+
+function tally(xs: string[]): { key: string; n: number }[] {
+  const m = new Map<string, number>()
+  for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1)
+  return [...m].map(([key, v]) => ({ key, n: v })).sort((a, b) => b.n - a.n)
+}
+
 function Source({ href, children }: { href: string | null; children: React.ReactNode }) {
   return href ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <>{children}</>
+}
+
+function Tile({ label: l, value, hint }: { label: string; value: string; hint?: string }) {
+  return <div className="crm-card crm-stat"><div className="label">{l}</div><div className="value">{value}</div>{hint ? <div className="hint">{hint}</div> : null}</div>
+}
+
+// Horizontal bars, longest first. Width is the share of the largest row.
+function Bars({ title, rows, note }: { title: string; rows: { key: string; n: number }[]; note?: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.n))
+  return (
+    <section className="crm-card">
+      <div className="crm-card-head"><h2>{title}</h2></div>
+      <div className="crm-card-body" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {rows.map((r) => (
+          <div key={r.key} style={{ display: "grid", gridTemplateColumns: "minmax(90px, 150px) 1fr 52px", alignItems: "center", gap: 10, fontSize: 13 }}>
+            <span className="crm-muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.key}</span>
+            <span style={{ height: 8, borderRadius: 4, background: "var(--hover)" }}>
+              <span style={{ display: "block", height: 8, borderRadius: 4, width: Math.max(2, (r.n / max) * 100) + "%", background: "var(--accent)" }} />
+            </span>
+            <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{n(r.n)}</span>
+          </div>
+        ))}
+        {note ? <div className="crm-faint" style={{ fontSize: 12 }}>{note}</div> : null}
+      </div>
+    </section>
+  )
+}
+
+function TrackRecordStats({ t }: { t: TrackRecord }) {
+  const sales = t.sales
+  const prices = sales.map((x) => x.deed_price)
+  const ratios = sales.filter((x) => x.appraised_value).map((x) => x.deed_price / (x.appraised_value as number))
+  const ratio = median(ratios)
+  const last = sales.map((x) => x.auction_date).sort().at(-1) ?? null
+  const counties = tally(sales.map((x) => x.county))
+  return (
+    <>
+      <div className="crm-section-label" style={{ margin: "4px 0 0" }}>Real estate sales matched to a recorded deed</div>
+      <div className="crm-grid stats">
+        <Tile label="Deed-checked sales" value={n(t.sales_used)} hint={"of " + n(t.auctions_checked) + " TN real estate auctions checked" + (t.sales_used < 10 ? "; too few to generalize" : "")} />
+        <Tile label="Median deed price" value={money(median(prices))} hint={money(Math.min(...prices)) + " to " + money(Math.max(...prices))} />
+        <Tile label="Price vs. appraisal" value={ratio == null ? "None" : Math.round(ratio * 100) + "%"} hint={"median of " + ratios.length + ", vs. current county appraisal"} />
+        <Tile label="Auction to deed" value={median(sales.map((x) => x.days)) + " days"} hint="median" />
+        <Tile label="Latest checked sale" value={fullDate(last)} hint="auction date" />
+      </div>
+      <div className="crm-grid two">
+        <Bars title="Deed-checked sales by type" rows={t.by_type.map((b) => ({ key: label(b.type), n: b.sales }))} />
+        <Bars title="Top counties" rows={counties.slice(0, 5)} note={counties.length > 5 ? counties.length + " counties in all" : undefined} />
+      </div>
+    </>
+  )
+}
+
+function PublishedStats({ s }: { s: McLemoreSales }) {
+  const top = s.asset_mix.slice(0, 5)
+  const rest = s.asset_mix.slice(5).reduce((a, b) => a + b.auctions, 0)
+  const bp = s.buyer_premium[0]
+  return (
+    <>
+      <div className="crm-section-label" style={{ margin: "4px 0 0" }}>All auctions, published results</div>
+      <div className="crm-grid stats">
+        <Tile label="Auctions found" value={n(s.auctions)} hint={fullDate(s.date_range[0]) + " to " + fullDate(s.date_range[1])} />
+        <Tile label="High bids total" value={money(s.result_total)} hint={n(s.with_results) + " auctions with results, before premium"} />
+        <Tile label="Median auction" value={money(s.result_median)} hint="sum of high bids per auction" />
+        {bp ? <Tile label="Usual buyer's premium" value={bp.pct + "%"} hint={"on " + n(bp.auctions) + " of " + n(s.auctions) + " auctions"} /> : null}
+      </div>
+      <div className="crm-grid two">
+        <Bars title="What they sell" rows={[...top.map((a) => ({ key: label(a.type), n: a.auctions })), ...(rest ? [{ key: "Other", n: rest }] : [])]} note="Auctions by type, keyword-classified from titles." />
+        <Bars title="Auctions by year" rows={s.by_year.map((y) => ({ key: y.year, n: y.auctions }))} note={"Pulled " + fullDate(s.pulled_on) + "; the last year is partial."} />
+      </div>
+    </>
+  )
+}
+
+function sourceLine(firm: AuctionFirm, researchedOn: string | null): string {
+  const parts: string[] = []
+  if (firm.trackRecord) parts.push("Deed-checked against county parcel records, built " + fullDate(firm.trackRecord.built_on))
+  if (firm.sales) parts.push("published results pulled " + fullDate(firm.sales.pulled_on) + " from the firm's Past Sales pages")
+  if (!firm.trackRecord && !firm.sales && firm.claims?.length) parts.push("The firm's own public figures from research on " + fullDate(researchedOn ?? "2026-11-08") + ", not verified sale records")
+  return parts.length ? parts.join("; ") + ". Sources and method are under All details." : ""
 }
 
 export default async function FirmPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -34,7 +128,7 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
   if (supabaseAdmin) {
     const cols = "id,org_name,person_name,title,email,phone,mail_city,county,meta"
     const [c, r] = await Promise.all([
-      supabaseAdmin.from("outreach_contacts").select(cols).eq("kind", "auction_firm").eq("source", PARTNER_CONTACT_SOURCE).like("source_ref", `${slug}:%`).limit(1),
+      supabaseAdmin.from("outreach_contacts").select(cols).eq("kind", "auction_firm").eq("source", PARTNER_CONTACT_SOURCE).like("source_ref", slug + ":%").limit(1),
       firm.research
         ? supabaseAdmin.from("outreach_contacts").select(cols).eq("source", firm.research.source).eq("source_ref", firm.research.source_ref).limit(1)
         : Promise.resolve({ data: [] as Contact[] }),
@@ -44,103 +138,114 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
   }
   const name = saved?.person_name ?? firm.contact.name
   const phone = saved?.phone ?? firm.contact.phone
-  const email = saved?.email ?? firm.contact.email ?? null
+  const email = saved?.email ?? firm.contact.email ?? research?.email ?? null
   const rm = research?.meta ?? {}
   const s = firm.sales
+  const t = firm.trackRecord
+  const specialties = Array.isArray(rm.specialties) ? (rm.specialties as string[]) : []
+  const where = research ? [research.mail_city, research.county ? research.county + " County" : null].filter(Boolean).join(", ") : ""
+  const hasData = !!(t || s)
+  const sources = sourceLine(firm, str(rm.researched_on))
 
   return (
     <>
       <Head title={firm.name}>
         <Link className="crm-btn ghost" href="/crm/firms"><Icon name="back" />Auction firms</Link>
       </Head>
-      <div className="crm-record">
-        <aside className="crm-record-side">
-          <div>
-            <div className="crm-record-title">{firm.name}</div>
-            <div className="crm-muted" style={{ marginTop: 2 }}>{name}</div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
-              <span className="pill amber">No terms signed</span>
-              {firm.followUp ? <span className="pill blue">{firm.followUp}</span> : null}
-              {firm.trackRecord ? <span className="pill green">{firm.trackRecord.sales_used} deed-checked sales</span> : null}
-              {s ? <span className="pill green">Sales data pulled</span> : firm.trackRecord ? null : firm.research ? <span className="pill amber">Research note only</span> : <span className="pill red">No data pulled</span>}
+      <div className="crm-body" style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 1100 }}>
+        <section className="crm-card">
+          <div className="crm-card-body" style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+              <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.015em" }}>{name}</div>
+              <div className="crm-muted" style={{ marginTop: 2 }}>
+                <a href={telHref(phone)}>{phone}</a>
+                {email ? <> · <a href={"mailto:" + email}>{email}</a></> : null}
+                {where ? <> · {where}</> : null}
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+                {firm.followUp ? <span className="pill blue">{firm.followUp}</span> : null}
+                <span className="pill amber">No terms signed</span>
+                {firm.role ? <span className="pill">{firm.role}</span> : null}
+              </div>
             </div>
-          </div>
-
-          <div className="crm-actions">
             <a className="crm-btn primary" href={telHref(phone)}><Icon name="calls" />Call {name.split(" ")[0]}</a>
           </div>
-          <dl className="crm-props">
-            <dt>Contact</dt><dd>{name}</dd>
-            <dt>Phone</dt><dd><a href={telHref(phone)}>{phone}</a></dd>
-            {email ? <><dt>Email</dt><dd><a href={`mailto:${email}`}>{email}</a></dd></> : null}
-            {firm.role ? <><dt>Role</dt><dd>{firm.role}</dd></> : null}
-            {firm.focus ? <><dt>Focus</dt><dd>{firm.focus}</dd></> : null}
-            {firm.callNotes ? <><dt>Call {fullDate(firm.callNotes.on)}</dt><dd>{firm.callNotes.notes.map((t) => <div key={t}>{t}</div>)}</dd></> : null}
-            {saved ? null : <><dt>Record</dt><dd className="crm-faint">Not saved to the CRM yet</dd></>}
-          </dl>
-
-          {research ? <div>
-            <div className="crm-section-label">Office, from research {fullDate(str(rm.researched_on))}</div>
-            <dl className="crm-props">
-              {research.org_name ? <><dt>Firm</dt><dd>{research.org_name}</dd></> : null}
-              {research.person_name ? <><dt>Listed head</dt><dd>{research.person_name}{str(rm.contact_title) ? <div className="crm-faint">{str(rm.contact_title)}</div> : null}</dd></> : null}
-              {research.phone ? <><dt>Office</dt><dd><a href={telHref(research.phone)}>{research.phone}</a></dd></> : null}
-              {research.email ? <><dt>Email</dt><dd><a href={`mailto:${research.email}`}>{research.email}</a></dd></> : null}
-              {research.mail_city || research.county ? <><dt>Where</dt><dd>{[research.mail_city, research.county ? `${research.county} County` : null].filter(Boolean).join(" · ")}</dd></> : null}
-              {str(rm.website) ? <><dt>Website</dt><dd><Source href={str(rm.website)}>{str(rm.website)!.replace(/^https?:\/\/(www\.)?/, "")}</Source></dd></> : null}
-            </dl>
-          </div> : null}
-
-          {s ? <dl className="crm-keynums">
-            <div><dt>Auctions</dt><dd>{n(s.auctions)}</dd></div>
-            <div><dt>With results</dt><dd>{n(s.with_results)}</dd></div>
-            <div><dt>High bids total</dt><dd>{money(s.result_total)}</dd></div>
-            <div><dt>Median result</dt><dd>{money(s.result_median)}</dd></div>
-          </dl> : null}
-        </aside>
-
-        <div className="crm-record-main">
-          {firm.trackRecord ? <TrackRecordData t={firm.trackRecord} /> : null}
-          {s ? <SalesData s={s} /> : null}
-
-          {research ? <div>
-            <div className="crm-section-label">Research note</div>
-            <div className="crm-note">
-              Researched {fullDate(str(rm.researched_on))} from <Source href={str(rm.source_url)}>{str(rm.source_url) ?? "the firm's site"}</Source>. These are public statements from that page, not verified sale records.
+          {firm.callNotes || firm.focus ? (
+            <div className="crm-card-body" style={{ borderTop: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 4 }}>
+              {firm.callNotes ? <>
+                <div className="crm-section-label" style={{ marginBottom: 2 }}>Call, {fullDate(firm.callNotes.on)}</div>
+                {firm.callNotes.notes.map((x) => <div key={x}>{x}</div>)}
+              </> : null}
+              {firm.focus ? <div className="crm-muted">Focus: {firm.focus}</div> : null}
             </div>
-            <dl className="crm-props" style={{ marginTop: 10 }}>
-              {str(rm.high_value_evidence) ? <><dt>Sales evidence</dt><dd>{str(rm.high_value_evidence)}</dd></> : null}
-              {Array.isArray(rm.specialties) && rm.specialties.length ? <><dt>Specialties</dt><dd>{(rm.specialties as string[]).map(label).join(", ")}</dd></> : null}
-              {str(rm.state_principals) ? <><dt>State principals</dt><dd>{str(rm.state_principals)}</dd></> : null}
-              {str(rm.notes) ? <><dt>Notes</dt><dd>{str(rm.notes)}</dd></> : null}
-            </dl>
-          </div> : firm.research ? <div className="crm-note">This firm has a research record from Nov 8, 2026, but it could not be loaded from the CRM database.</div> : null}
+          ) : null}
+        </section>
 
-          {firm.findings.length ? <div>
-            <div className="crm-section-label">Other public records found</div>
-            <ul className="crm-list">
-              {firm.findings.map((f) => (
-                <li key={f.text}><div className="row"><div className="grow">
-                  <div className="title" style={{ fontWeight: 400 }}>{f.text}</div>
-                  <div className="meta"><Source href={f.source_url}>{f.source_url ?? "No link"}</Source> · found {fullDate(f.found_on)}</div>
-                </div></div></li>
-              ))}
-            </ul>
-          </div> : null}
-
-          <div>
-            <div className="crm-section-label">{s || firm.trackRecord ? "Missing" : "No sales data pulled for this firm"}</div>
-            <ul className="crm-list">
-              {firm.missing.map((m) => <li key={m}><div className="row"><div className="grow title" style={{ fontWeight: 400 }}>{m}</div></div></li>)}
-            </ul>
-            {s?.gaps.length ? <>
-              <div className="crm-section-label" style={{ marginTop: 14 }}>Gaps noted when the data was pulled</div>
-              <ul className="crm-list">
-                {s.gaps.map((g) => <li key={g}><div className="row"><div className="grow meta">{g}</div></div></li>)}
-              </ul>
-            </> : null}
+        {t ? <TrackRecordStats t={t} /> : null}
+        {s ? <PublishedStats s={s} /> : null}
+        {!hasData && firm.claims?.length ? (
+          <div className="crm-grid stats">
+            {firm.claims.map((c) => <Tile key={c.label} label={c.label} value={c.value} hint={c.hint} />)}
           </div>
-        </div>
+        ) : null}
+        {!hasData && specialties.length ? (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{specialties.map((x) => <span key={x} className="pill">{label(x)}</span>)}</div>
+        ) : null}
+        {!hasData ? (
+          <div className="crm-note">
+            {firm.research ? "No sales records pulled yet: no auction history, results or deed checks." : "Nothing pulled for this firm yet: no research record, sales or deed checks."} What is missing is under All details.
+          </div>
+        ) : null}
+        {sources ? <div className="crm-faint" style={{ fontSize: 12 }}>{sources}</div> : null}
+        {saved ? null : <div className="crm-faint" style={{ fontSize: 12 }}>This contact is not saved to the CRM yet.</div>}
+
+        <details className="crm-more">
+          <summary>All details</summary>
+          <div className="crm-more-body">
+            {research ? <div>
+              <div className="crm-section-label">Office record, from research {fullDate(str(rm.researched_on))}</div>
+              <dl className="crm-props">
+                {research.org_name ? <><dt>Firm</dt><dd>{research.org_name}</dd></> : null}
+                {research.person_name ? <><dt>Listed head</dt><dd>{research.person_name}{str(rm.contact_title) ? <div className="crm-faint">{str(rm.contact_title)}</div> : null}</dd></> : null}
+                {research.phone ? <><dt>Office</dt><dd><a href={telHref(research.phone)}>{research.phone}</a></dd></> : null}
+                {research.email ? <><dt>Email</dt><dd><a href={"mailto:" + research.email}>{research.email}</a></dd></> : null}
+                {str(rm.website) ? <><dt>Website</dt><dd><Source href={str(rm.website)}>{str(rm.website)!.replace(/^https?:\/\/(www\.)?/, "")}</Source></dd></> : null}
+                {str(rm.state_principals) ? <><dt>State principals</dt><dd>{str(rm.state_principals)}</dd></> : null}
+                {str(rm.high_value_evidence) ? <><dt>Sales evidence</dt><dd>{str(rm.high_value_evidence)}</dd></> : null}
+                {str(rm.notes) ? <><dt>Notes</dt><dd>{str(rm.notes)}</dd></> : null}
+                <dt>Source</dt><dd><Source href={str(rm.source_url)}>{str(rm.source_url) ?? "Not recorded"}</Source><div className="crm-faint">Public statements from that page, not verified sale records.</div></dd>
+              </dl>
+            </div> : firm.research ? <div className="crm-note">This firm has a research record from Nov 8, 2026, but it could not be loaded from the CRM database.</div> : null}
+
+            {firm.findings.length ? <div>
+              <div className="crm-section-label">Other public records found</div>
+              <ul className="crm-list">
+                {firm.findings.map((f) => (
+                  <li key={f.text}><div className="row"><div className="grow">
+                    <div className="title" style={{ fontWeight: 400 }}>{f.text}</div>
+                    <div className="meta"><Source href={f.source_url}>{f.source_url ?? "No link"}</Source> · found {fullDate(f.found_on)}</div>
+                  </div></div></li>
+                ))}
+              </ul>
+            </div> : null}
+
+            {t ? <TrackRecordData t={t} /> : null}
+            {s ? <SalesData s={s} /> : null}
+
+            <div>
+              <div className="crm-section-label">Missing</div>
+              <ul className="crm-list">
+                {firm.missing.map((m) => <li key={m}><div className="row"><div className="grow title" style={{ fontWeight: 400 }}>{m}</div></div></li>)}
+              </ul>
+              {s?.gaps.length ? <>
+                <div className="crm-section-label" style={{ marginTop: 14 }}>Gaps noted when the data was pulled</div>
+                <ul className="crm-list">
+                  {s.gaps.map((g) => <li key={g}><div className="row"><div className="grow meta">{g}</div></div></li>)}
+                </ul>
+              </> : null}
+            </div>
+          </div>
+        </details>
       </div>
     </>
   )
