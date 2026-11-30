@@ -42,7 +42,7 @@ export default async function FirmsPage() {
             const st = dataStatus(f)
             return (
               <tr key={f.slug}>
-                <td><Link href={`/crm/firms/${f.slug}`} className="primary-cell">{f.name}</Link></td>
+                <td><Link href={`/crm/firms/${f.slug}`} className="primary-cell">{f.name}</Link>{f.role ? <div className="secondary">{f.role}</div> : null}</td>
                 <td>{name}{c ? null : <div className="secondary">Not saved to the CRM yet</div>}</td>
                 <td><a href={telHref(phone)}>{phone}</a></td>
                 <td className="hide-sm"><span className={`pill ${st.tone}`}>{st.label}</span></td>

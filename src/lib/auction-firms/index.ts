@@ -19,7 +19,10 @@ export type Finding = { text: string; source_url: string | null; found_on: strin
 export type AuctionFirm = {
   slug: string
   name: string
-  contact: { name: string; phone: string }
+  contact: { name: string; phone: string; email?: string }
+  // How Patrick described the firm's place in routing, in his words.
+  role?: string
+  focus?: string
   // The earlier research row in outreach_contacts, if one exists.
   research: { source: string; source_ref: string } | null
   sales: McLemoreSales | null
@@ -81,6 +84,24 @@ export const AUCTION_FIRMS: AuctionFirm[] = [
       "No clearance rate: lots with no bids and reserves not met were not counted, so sold vs. offered is unknown.",
       "Closings are not confirmed: results are public high bids, not paid sales. Only 4 of 60 real estate auctions were matched to a recorded deed.",
       "County is unknown for 983 of 1,731 auctions in the pulled data.",
+    ],
+  },
+  {
+    slug: "morris",
+    name: "Morris Realty & Auction",
+    contact: { name: "Jeff Morris", phone: "(901) 634-1799", email: "jeff@morrisrealtyauction.com" },
+    role: "Secondary, Memphis",
+    focus: "Residential, commercial and industrial properties; investment real estate",
+    research: { source: "auction_research", source_ref: "morris realty & auction / morris auction group" },
+    sales: null,
+    findings: [],
+    missing: [
+      "No auction history pulled: count of sales by year and dates.",
+      "No published results or sale prices (the research note found no dollar figures).",
+      "No clearance data (sold vs. no sale, reserves met).",
+      "No asset mix by count or counties served.",
+      "No buyer's premium terms.",
+      "No deed checks against county records.",
     ],
   },
 ]

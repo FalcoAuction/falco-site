@@ -44,6 +44,7 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
   }
   const name = saved?.person_name ?? firm.contact.name
   const phone = saved?.phone ?? firm.contact.phone
+  const email = saved?.email ?? firm.contact.email ?? null
   const rm = research?.meta ?? {}
   const s = firm.sales
 
@@ -69,6 +70,9 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
           <dl className="crm-props">
             <dt>Contact</dt><dd>{name}</dd>
             <dt>Phone</dt><dd><a href={telHref(phone)}>{phone}</a></dd>
+            {email ? <><dt>Email</dt><dd><a href={`mailto:${email}`}>{email}</a></dd></> : null}
+            {firm.role ? <><dt>Role</dt><dd>{firm.role}</dd></> : null}
+            {firm.focus ? <><dt>Focus</dt><dd>{firm.focus}</dd></> : null}
             {saved ? null : <><dt>Record</dt><dd className="crm-faint">Not saved to the CRM yet</dd></>}
           </dl>
 
@@ -98,7 +102,7 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
           {research ? <div>
             <div className="crm-section-label">Research note</div>
             <div className="crm-note">
-              Researched {fullDate(str(rm.researched_on))} from <Source href={str(rm.source_url)}>{str(rm.source_url) ?? "the firm's site"}</Source>. These are the firm&apos;s own public statements, not verified sale records.
+              Researched {fullDate(str(rm.researched_on))} from <Source href={str(rm.source_url)}>{str(rm.source_url) ?? "the firm's site"}</Source>. These are public statements from that page, not verified sale records.
             </div>
             <dl className="crm-props" style={{ marginTop: 10 }}>
               {str(rm.high_value_evidence) ? <><dt>Sales evidence</dt><dd>{str(rm.high_value_evidence)}</dd></> : null}
