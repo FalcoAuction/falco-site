@@ -1349,3 +1349,29 @@ main#main{animation:pageIn .45s var(--e) both}
 @media(max-width:900px){
   .why-media video,.why-media img,.split .media img,.hmedia img,.hmedia video{animation:none!important;transform:none}
 }
+
+/* ---------- homepage on phones: hyper simple ----------
+   828 words on a phone was too much to take in. Below 640px each section
+   keeps its headline and one thing: a short list of titles, the routing
+   picture, or one line. Desktop keeps the full copy. `.m-hide` and
+   `.m-only` swap the long and short versions. */
+.m-only{display:none}
+@media(max-width:640px){
+  .m-hide{display:none!important}
+  .m-only{display:block}
+  /* why we exist: the three exits by name only */
+  .why .ways span{display:none}
+  .why .ways li{padding-block:8px}
+  .why .ways b{font-size:1.1rem}
+  .why .split .why-media{aspect-ratio:3/2}
+  /* six ways in: photo and title */
+  .ways-in .tile>p{display:none}
+  .ways-in .tile>h3{align-self:center}
+  .ways-in .tile{grid-template-columns:64px minmax(0,1fr)}
+  .ways-in .tile>.media{grid-row:1}
+  /* steps: titles only */
+  .steps-sec .quiet-steps p{display:none}
+  .steps-sec .quiet-steps{gap:18px}
+  /* routing picture sits right under its heading */
+  .rt-demo{margin-bottom:0}
+}

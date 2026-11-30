@@ -180,7 +180,7 @@ function BestRoute() {
               it nets the most.
             </h2>
           </div>
-          <p className="lede note keep r">
+          <p className="lede note keep r m-hide">
             Hunting land, a suburban home, a plane and a yacht each have their
             own buyers, and different firms reach them. Our system compares the
             routes for what you&apos;re selling and sends it to the one most
@@ -188,7 +188,7 @@ function BestRoute() {
           </p>
         </div>
         <RouteDemo />
-        <div className="quiet-steps" data-stagger="90">
+        <div className="quiet-steps m-hide" data-stagger="90">
           {tracked.map((t) => (
             <div className="r" key={t.n}>
               <span className="n">{t.n}</span>
@@ -197,7 +197,7 @@ function BestRoute() {
             </div>
           ))}
         </div>
-        <p className="sm r" style={{ marginTop: "clamp(40px,5vw,64px)" }}>
+        <p className="sm r m-hide" style={{ marginTop: "clamp(40px,5vw,64px)" }}>
           Every sale we route adds to the record, so the match gets sharper
           with each one.
         </p>
@@ -302,7 +302,7 @@ function Steps() {
     },
   ]
   return (
-    <section className="calm">
+    <section className="calm steps-sec">
       <div className="wrap">
         <div className="head">
           <div data-stagger="80">
@@ -341,11 +341,15 @@ function Incentive() {
             </h2>
           </div>
           <div data-stagger="80">
-            <p className="lede r">
+            <p className="lede r m-only">
+              We&apos;re paid from the buyer&apos;s premium. When your price
+              goes up, so does ours.
+            </p>
+            <p className="lede r m-hide">
               If we did, every dollar we made on the spread would be a dollar
               out of your pocket.
             </p>
-            <p className="lede r">
+            <p className="lede r m-hide">
               Instead we&apos;re paid from the buyer&apos;s premium, the way
               auction houses have been paid for two hundred years. So we have no
               reason to push your price down and every reason to push it up.
@@ -400,10 +404,11 @@ function Closing() {
     <section className="calm close-line">
       <div className="wrap" data-stagger="80">
         <h2 className="d2 r">Get the numbers before anything sells.</h2>
-        <p className="lede r">
+        <p className="lede r m-hide">
           Tell us what has to sell. We&apos;ll tell you what it would likely
           clear and who would sell it. Free, even if you go elsewhere.
         </p>
+        <p className="lede r m-only">Free, even if you go elsewhere.</p>
         <div className="pills r">
           <a className="pill dark" href="#ask">
             Ask FALCO <sub>→</sub>
@@ -435,13 +440,13 @@ function Founder() {
             <p className="lbl r">Meet the founder</p>
             <h2 className="d2 r">Patrick Armour</h2>
             <p className="founder-role r">Founder and CEO</p>
-            <p className="lede r">
+            <p className="lede r m-hide">
               I&apos;m a licensed Tennessee auctioneer. I started FALCO after
               watching the same thing happen again and again: a death, a debt
               or a deadline, and people selling what they had for far less than
               it was worth, just because they ran out of time.
             </p>
-            <p className="lede r">
+            <p className="lede r m-hide">
               An open auction fixes that. Buyers compete, and the price comes
               from the market instead of whoever showed up first. My job is to
               get every asset to the firm that will sell it best, and to tell
