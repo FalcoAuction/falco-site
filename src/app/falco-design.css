@@ -1245,3 +1245,16 @@ main#main{animation:pageIn .45s var(--e) both}
   .cb-mq-track.snap{transition-duration:0s!important}
 }
 
+
+/* homepage "Six ways in": three across on desktop, two on tablets, and the
+   phone swipe row from the fit pass below 640px. Buttons line up at the
+   bottom of each card whatever the text length. */
+@media(min-width:900px){.ways-in .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:641px) and (max-width:899px){.ways-in .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ways-in .tile>p{margin-bottom:18px}
+.ways-in .tile>.pill{margin-top:auto}
+.ways-in .tile>.media>img{transition:transform 1.2s var(--e)}
+.ways-in .tile:hover>.media>img{transform:scale(1.04)}
+@media(prefers-reduced-motion:reduce){
+  .tile:hover,.ways-in .tile:hover>.media>img{transform:none}
+}
