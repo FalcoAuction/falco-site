@@ -320,18 +320,40 @@ export function Nav() {
 
   useEffect(() => {
     const phone = window.matchMedia("(max-width: 640px)")
+    // A 6px flip made the bar twitch with iOS momentum and the address bar
+    // resizing. Now it takes a deliberate move: 24px down to hide, 48px up
+    // to come back, ignoring the rubber-band bounce at the bottom, and it
+    // reads the scroll at most once a frame.
     let lastY = window.scrollY
-    const onScroll = () => {
+    let run = 0
+    let frame = 0
+    const update = () => {
+      frame = 0
       const y = window.scrollY
       setStuck(y > 8)
-      if (!phone.matches || y < 80) setAway(false)
-      else if (y > lastY + 6) setAway(true)
-      else if (y < lastY - 6) setAway(false)
-      if (Math.abs(y - lastY) > 6 || y < 80) lastY = y
+      if (!phone.matches || y < 120) {
+        setAway(false)
+        lastY = y
+        run = 0
+        return
+      }
+      const atBottom = y + window.innerHeight >= document.documentElement.scrollHeight - 4
+      const dy = y - lastY
+      lastY = y
+      if (atBottom || dy === 0) return
+      run = Math.sign(dy) === Math.sign(run) ? run + dy : dy
+      if (run > 24) setAway(true)
+      else if (run < -48) setAway(false)
     }
-    onScroll()
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
     window.addEventListener("scroll", onScroll, { passive: true })
-    return () => window.removeEventListener("scroll", onScroll)
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      cancelAnimationFrame(frame)
+    }
   }, [])
 
   // The mobile menu is a full-screen overlay, so lock the page behind it

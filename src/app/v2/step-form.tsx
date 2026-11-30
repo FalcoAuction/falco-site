@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { SMS_CONSENT_TEXT, recordSmsConsent } from "@/lib/sms-consent"
 
 /**
@@ -28,6 +28,85 @@ export type Step =
   | { kind: "check"; q: string; sub?: string; name: string; text: string }
 
 export type StepValues = Record<string, string | string[] | boolean>
+
+const isoToText = (v: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v.slice(5, 7)}/${v.slice(8, 10)}/${v.slice(0, 4)}` : ""
+
+/**
+ * A date you can type (MM/DD/YYYY, slashes added as you go) or pick. On a
+ * phone a plain date input throws up the full calendar the moment it gets
+ * focus, covering the question. Here the box is ordinary text and the
+ * calendar only opens from its button: a native date input laid invisibly
+ * over the button, so the tap reaches it directly on every phone. The
+ * stored value stays YYYY-MM-DD, the same as the date input sent before.
+ */
+function DateField({
+  id,
+  label,
+  value,
+  onChange,
+  autoFocus,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (iso: string) => void
+  autoFocus?: boolean
+}) {
+  const [text, setText] = useState(() => isoToText(value))
+  const native = useRef<HTMLInputElement>(null)
+  const type = (raw: string) => {
+    const d = raw.replace(/\D/g, "").slice(0, 8)
+    setText(d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d)
+    if (d.length < 8) return onChange("")
+    const mm = +d.slice(0, 2)
+    const dd = +d.slice(2, 4)
+    const yy = +d.slice(4)
+    const dt = new Date(yy, mm - 1, dd)
+    const ok = dt.getFullYear() === yy && dt.getMonth() === mm - 1 && dt.getDate() === dd
+    onChange(ok ? `${d.slice(4)}-${d.slice(0, 2)}-${d.slice(2, 4)}` : "")
+  }
+  return (
+    <div className="st-date">
+      <input
+        id={id}
+        className="st-in"
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="MM/DD/YYYY"
+        aria-label={label}
+        value={text}
+        onChange={(e) => type(e.target.value)}
+        autoFocus={autoFocus}
+      />
+      <span className="st-cal" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+          <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+        </svg>
+      </span>
+      <input
+        ref={native}
+        className="st-cal-native"
+        type="date"
+        tabIndex={-1}
+        aria-label={`Pick ${label.toLowerCase()} on a calendar`}
+        value={value}
+        onClick={() => {
+          // Desktop Chrome only opens the picker from its icon; open it on any click.
+          try {
+            native.current?.showPicker()
+          } catch {}
+        }}
+        onChange={(e) => {
+          onChange(e.target.value)
+          setText(isoToText(e.target.value))
+        }}
+      />
+    </div>
+  )
+}
 
 export default function StepForm({
   label,
@@ -67,6 +146,12 @@ export default function StepForm({
   // load nothing grabs focus, or the browser would scroll the page past the
   // headline down to wherever the form sits.
   const [moved, setMoved] = useState(false)
+  // Phones keep the question in view: no auto-focus, so neither the
+  // keyboard nor a picker jumps up over it. A mouse and keyboard still get
+  // the cursor in the next box.
+  const [finePointer] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches
+  )
   const next = () => {
     setMoved(true)
     setI((x) => Math.min(x + 1, n - 1))
@@ -176,7 +261,14 @@ export default function StepForm({
                       {f.required && <em>*</em>}
                     </label>
                   )}
-                  {f.type === "textarea" ? (
+                  {f.type === "date" ? (
+                    <DateField
+                      id={`stf-${f.name}`}
+                      label={f.label}
+                      value={str(f.name)}
+                      onChange={(v) => set(f.name, v)}
+                    />
+                  ) : f.type === "textarea" ? (
                     <textarea
                       id={`stf-${f.name}`}
                       className="st-in"
@@ -186,7 +278,7 @@ export default function StepForm({
                       onChange={(e) => set(f.name, e.target.value)}
                       placeholder={f.placeholder}
                       aria-label={f.label}
-                      autoFocus={moved && k === 0}
+                      autoFocus={moved && finePointer && k === 0}
                     />
                   ) : (
                     <input
@@ -200,7 +292,7 @@ export default function StepForm({
                       aria-label={f.label}
                       autoComplete={f.autoComplete}
                       inputMode={f.inputMode}
-                      autoFocus={moved && k === 0}
+                      autoFocus={moved && finePointer && k === 0}
                     />
                   )}
                   {f.hint && <p className="pg-hint">{f.hint}</p>}
