@@ -1,0 +1,92 @@
+// Auction firms Patrick is talking to about routing assets. No terms are
+// signed with any of them; nothing here should read as a signed partner.
+//
+// Contacts are rows in outreach_contacts (kind auction_firm, source
+// partner_contact, source_ref "<slug>:<person>"), added by migration
+// 20261130000100_auction_firm_contacts.sql. The contact below is what
+// Patrick gave and is shown only until that row exists.
+//
+// Sales data is only what FALCO already pulled from public sources. Numbers
+// are copied from the research files, never estimated. A firm with nothing
+// pulled says so and lists what is missing.
+
+import mclemoreSales from "./mclemore-sales.json"
+
+export type McLemoreSales = typeof mclemoreSales
+
+export type Finding = { text: string; source_url: string | null; found_on: string }
+
+export type AuctionFirm = {
+  slug: string
+  name: string
+  contact: { name: string; phone: string }
+  // The earlier research row in outreach_contacts, if one exists.
+  research: { source: string; source_ref: string } | null
+  sales: McLemoreSales | null
+  findings: Finding[]
+  missing: string[]
+}
+
+export const PARTNER_CONTACT_SOURCE = "partner_contact"
+
+export const AUCTION_FIRMS: AuctionFirm[] = [
+  {
+    slug: "james-r-cash",
+    name: "James R. Cash Auctions",
+    contact: { name: "Jay Cash", phone: "(615) 785-8982" },
+    research: null,
+    sales: null,
+    findings: [],
+    missing: [
+      "No research record: website, office, county and TN license lookup were never pulled.",
+      "No auction history: number of sales, dates and years active.",
+      "No published results or sale prices.",
+      "No clearance data (sold vs. no sale, reserves met).",
+      "No asset mix or counties served.",
+      "No buyer's premium terms.",
+      "No deed checks against county records.",
+    ],
+  },
+  {
+    slug: "comas-montgomery",
+    name: "Comas Montgomery",
+    contact: { name: "John Montgomery", phone: "(615) 631-3468" },
+    research: { source: "auction_research", source_ref: "comas montgomery realty & auction / montgomery auction group / bid2buy" },
+    sales: null,
+    findings: [
+      {
+        text: "Co-brokered at least one court-ordered sale with Parks (Comas Montgomery Realty & Auction Co., 3460 Bradyville Rd, Readyville).",
+        source_url: "https://www.parksauction.com/auctions/detail/bw110832",
+        found_on: "2026-11-11",
+      },
+    ],
+    missing: [
+      "No auction history pulled: count of sales by year and dates.",
+      "No published results or sale prices beyond the one Auburntown farm page.",
+      "No clearance data (sold vs. no sale, reserves met).",
+      "No asset mix by count or counties served beyond the Rutherford office.",
+      "No buyer's premium terms.",
+      "No deed checks against county records.",
+      "No email: staff emails on the firm's site are obfuscated.",
+    ],
+  },
+  {
+    slug: "mclemore",
+    name: "McLemore Auctions",
+    contact: { name: "Will McLemore", phone: "(615) 636-9602" },
+    research: { source: "auction_research", source_ref: "mclemore auction company, llc" },
+    sales: mclemoreSales,
+    findings: [],
+    missing: [
+      "No clearance rate: lots with no bids and reserves not met were not counted, so sold vs. offered is unknown.",
+      "Closings are not confirmed: results are public high bids, not paid sales. Only 4 of 60 real estate auctions were matched to a recorded deed.",
+      "County is unknown for 983 of 1,731 auctions in the pulled data.",
+    ],
+  },
+]
+
+export function findFirm(slug: string): AuctionFirm | null {
+  return AUCTION_FIRMS.find((f) => f.slug === slug) ?? null
+}
+
+export const telHref = (phone: string) => "tel:+1" + phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "")

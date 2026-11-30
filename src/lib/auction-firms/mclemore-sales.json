@@ -1,0 +1,501 @@
+{
+ "pulled_on": "2026-11-11",
+ "profile_built_on": "2026-11-12",
+ "workspace_files": [
+  "falco-workspace/partners/mclemore_raw.json",
+  "falco-workspace/partners/profiles.json",
+  "falco-workspace/partners/mclemore_deeds.json",
+  "falco-workspace/partners/state_licenses.json"
+ ],
+ "method": "Auction list from the firm's own AuctionMethod site (public JSON endpoints /api/auctions with past_sales + month date filters, and /api/getitems with show_closed) that power the public Past Sales page. robots.txt allows all except /admin and /myaccount. Results = sum of per-lot closing high bids (lots with >=1 bid, excluding lots where reserve was not met), EXCLUDING buyer's premium. These are hammer bids shown publicly, not confirmed closings/payments. asset_type is keyword-classified from titles; asset_tags lists all matched tags.",
+ "sources": [
+  "https://www.mclemoreauction.com/",
+  "https://www.mclemoreauction.com/robots.txt",
+  "https://www.mclemoreauction.com/auxiliary/sitemap_auctions.xml",
+  "https://www.mclemoreauction.com/pastauctions/",
+  "https://www.mclemoreauction.com/api/auctions (POST past_sales + filters[startDate]/[endDate]/[page], the endpoint behind the public Past Sales page)",
+  "https://www.mclemoreauction.com/api/getitems (POST auction_id, show_closed=1)",
+  "https://www.mclemoreauction.com/api/auctions/{id}",
+  "https://www.mclemoreauction.com/faq",
+  "https://sell.mclemoreauction.com/",
+  "https://www.bbb.org/us/tn/nashville/profile/real-estate-broker/mclemore-auction-company-llc-0573-37035674",
+  "https://beacontn.org/first-amendment-freedom",
+  "https://www.supremecourt.gov/search.aspx?filename=/docket/docketfiles/html/public/25-575.html",
+  "https://www.cato.org/legal-briefs/mclemore-v-gumucio",
+  "https://www.businesswire.com/news/home/20240507416308/en/Stoneybrook-Subdivision-sites-set-for-McLemore-auction",
+  "https://sheriff.nashville.gov/author/rscott/page/3",
+  "https://elk.rarebookhub.com/auction_houses/134?locid=154"
+ ],
+ "auctions": 1731,
+ "date_range": [
+  "2023-01-03",
+  "2026-12-03"
+ ],
+ "with_results": 1717,
+ "result_total": 62962737,
+ "result_median": 5871,
+ "by_year": [
+  {
+   "year": "2023",
+   "auctions": 523,
+   "gross_high_bids": 10162280,
+   "lots": 81942
+  },
+  {
+   "year": "2024",
+   "auctions": 470,
+   "gross_high_bids": 33721726,
+   "lots": 90967
+  },
+  {
+   "year": "2025",
+   "auctions": 387,
+   "gross_high_bids": 11720707,
+   "lots": 77570
+  },
+  {
+   "year": "2026",
+   "auctions": 351,
+   "gross_high_bids": 7358023,
+   "lots": 74308
+  }
+ ],
+ "asset_mix": [
+  {
+   "type": "wholesale_returns",
+   "auctions": 911,
+   "gross_high_bids": 4848567
+  },
+  {
+   "type": "vehicles",
+   "auctions": 188,
+   "gross_high_bids": 7550661
+  },
+  {
+   "type": "collectibles",
+   "auctions": 186,
+   "gross_high_bids": 1297308
+  },
+  {
+   "type": "equipment",
+   "auctions": 143,
+   "gross_high_bids": 5167203
+  },
+  {
+   "type": "restaurant_equipment",
+   "auctions": 81,
+   "gross_high_bids": 1691508
+  },
+  {
+   "type": "business_liquidation",
+   "auctions": 76,
+   "gross_high_bids": 1924281
+  },
+  {
+   "type": "real_estate",
+   "auctions": 60,
+   "gross_high_bids": 39653843
+  },
+  {
+   "type": "mixed",
+   "auctions": 37,
+   "gross_high_bids": 342526
+  },
+  {
+   "type": "jewelry_art",
+   "auctions": 32,
+   "gross_high_bids": 312133
+  },
+  {
+   "type": "estate_contents",
+   "auctions": 16,
+   "gross_high_bids": 161456
+  },
+  {
+   "type": "intellectual_property",
+   "auctions": 1,
+   "gross_high_bids": 13250
+  }
+ ],
+ "counties": [
+  {
+   "county": null,
+   "auctions": 983
+  },
+  {
+   "county": "Davidson",
+   "auctions": 718
+  },
+  {
+   "county": "Maury",
+   "auctions": 5
+  },
+  {
+   "county": "Henry",
+   "auctions": 3
+  },
+  {
+   "county": "Coffee",
+   "auctions": 2
+  },
+  {
+   "county": "Lewis",
+   "auctions": 2
+  },
+  {
+   "county": "Cheatham",
+   "auctions": 2
+  },
+  {
+   "county": "Hardeman",
+   "auctions": 2
+  },
+  {
+   "county": "Fentress",
+   "auctions": 2
+  },
+  {
+   "county": "Perry",
+   "auctions": 1
+  },
+  {
+   "county": "Lincoln",
+   "auctions": 1
+  },
+  {
+   "county": "Sumner",
+   "auctions": 1
+  },
+  {
+   "county": "Calloway",
+   "auctions": 1
+  },
+  {
+   "county": "McNairy",
+   "auctions": 1
+  },
+  {
+   "county": "Hardin",
+   "auctions": 1
+  }
+ ],
+ "states": [
+  {
+   "state": "TN",
+   "auctions": 1678
+  },
+  {
+   "state": "AL",
+   "auctions": 14
+  },
+  {
+   "state": "KY",
+   "auctions": 10
+  },
+  {
+   "state": "MS",
+   "auctions": 7
+  },
+  {
+   "state": "TX",
+   "auctions": 6
+  },
+  {
+   "state": "SC",
+   "auctions": 4
+  },
+  {
+   "state": "AR",
+   "auctions": 3
+  },
+  {
+   "state": "GA",
+   "auctions": 2
+  },
+  {
+   "state": "PA",
+   "auctions": 2
+  },
+  {
+   "state": "FL",
+   "auctions": 1
+  },
+  {
+   "state": "LA",
+   "auctions": 1
+  },
+  {
+   "state": "CT",
+   "auctions": 1
+  },
+  {
+   "state": "IA",
+   "auctions": 1
+  },
+  {
+   "state": "VA",
+   "auctions": 1
+  }
+ ],
+ "buyer_premium": [
+  {
+   "pct": 10.0,
+   "auctions": 1184
+  },
+  {
+   "pct": 15.0,
+   "auctions": 525
+  },
+  {
+   "pct": 12.0,
+   "auctions": 7
+  },
+  {
+   "pct": 0.0,
+   "auctions": 6
+  },
+  {
+   "pct": 5.0,
+   "auctions": 3
+  },
+  {
+   "pct": 8.0,
+   "auctions": 3
+  },
+  {
+   "pct": 6.0,
+   "auctions": 2
+  },
+  {
+   "pct": 9.0,
+   "auctions": 1
+  }
+ ],
+ "real_estate": {
+  "auctions": 60,
+  "gross_high_bids": 39653843,
+  "by_state": [
+   {
+    "state": "TN",
+    "auctions": 49
+   },
+   {
+    "state": "MS",
+    "auctions": 6
+   },
+   {
+    "state": "KY",
+    "auctions": 2
+   },
+   {
+    "state": "AR",
+    "auctions": 1
+   },
+   {
+    "state": "LA",
+    "auctions": 1
+   },
+   {
+    "state": "AL",
+    "auctions": 1
+   }
+  ],
+  "deed_checked": 60,
+  "deed_confirmed": 4,
+  "days_auction_to_deed": {
+   "median": 23.5,
+   "p90": 57
+  },
+  "deed_examples": [
+   {
+    "date": "2023-05-04",
+    "address": "2181 Forge Ridge Cir, Nashville, TN 37217",
+    "county": "Davidson",
+    "sale_price": 372000.0,
+    "county_value": 372800.0,
+    "ratio": 0.998,
+    "deed_date": "2023-06-30",
+    "source": "Davidson County parcel layer"
+   },
+   {
+    "date": "2024-09-03",
+    "address": "530 Donelson Pk, Nashville, TN 37214",
+    "county": "Davidson",
+    "sale_price": 12300000.0,
+    "county_value": 12208700.0,
+    "ratio": 1.007,
+    "deed_date": "2024-09-24",
+    "source": "Davidson County parcel layer"
+   },
+   {
+    "date": "2024-09-12",
+    "address": "250 Hamilton Rd, Springville, TN 38256",
+    "county": "Henry",
+    "sale_price": 74580.0,
+    "county_value": 35800.0,
+    "ratio": 2.083,
+    "deed_date": "2024-10-01",
+    "source": "TN Comptroller assessment data"
+   },
+   {
+    "date": "2024-11-07",
+    "address": "726 Kimmins St, Hohenwald, TN 38462",
+    "county": "Lewis",
+    "sale_price": 55001.0,
+    "county_value": 54200.0,
+    "ratio": 1.015,
+    "deed_date": "2024-12-03",
+    "source": "TN Comptroller assessment data"
+   }
+  ]
+ },
+ "notable_sales": [
+  {
+   "lot": "9.112± Acres Zoned CS at 530 Donelson Pk, Nashville, TN 37214",
+   "high_bid": 12300000.0,
+   "date": "2024-09-03",
+   "auction": "9.112± Acres Zoned CS at 530 Donelson Pk Near Nashville International Airport",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/9112-acres-zoned-cs-at-530-donelson-pk-near-nashville-international-airport-2727/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "21.09± Acres in Antioch (Nashville), TN - Stoneybrook Subdivision Phases 1 and 2",
+   "high_bid": 4200000.0,
+   "date": "2024-05-16",
+   "auction": "21.09± Acres in Antioch (Nashville), TN - Stoneybrook Subdivision Phases 1 and 2",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/2109-acres-in-antioch-nashville-tn-stoneybrook-subdivision-phases-1-and-2-2583/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "1,195.25± Acre Former Coal Mine with Merchantable Timber",
+   "high_bid": 1730000.0,
+   "date": "2024-01-17",
+   "auction": "1,195.25± Acre Former Coal Mine with Merchantable Timber near Crossville, TN",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/119525-acre-former-coal-mine-with-merchantable-timber-near-crossville-tn-2390/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "152,600± sf Industrial Campus on 19.39 Acres in Toney, Alabama",
+   "high_bid": 1550000.0,
+   "date": "2026-09-25",
+   "auction": "152,600± SF Industrial Campus on 19.39 Acres in Toney, Alabama",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/152600-sf-industrial-campus-on-1939-acres-in-toney-alabama-3547/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "3,422± sf 3-Bedroom Ranch with Den and 724± sf Shop on 1.02± Acres in Franklin's Grassland Commu",
+   "high_bid": 1085000.0,
+   "date": "2026-09-02",
+   "auction": "3,422± sf 3-Bedroom Ranch with Den and 724± sf Shop on 1.02± Acres in Franklin's Grassland Community",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/3422-sf-3-bedroom-ranch-with-den-and-724-sf-shop-on-102-acres-in-franklins-grassland-community-3568/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "4,000± sf Commercial Building on 2.65± Acres at 1284 Impact Dr, Columbia, TN 38401",
+   "high_bid": 860000.0,
+   "date": "2024-07-24",
+   "auction": "4,000± sf Commercial Building on 2.65± Acres in Columbia, TN",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/4000-sf-commercial-building-on-265-acres-in-columbia-tn-2676/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "3.90± Acres Zoned C-1 in the City of Madison, MS (Mannsdale Park - Lot 3).",
+   "high_bid": 860000.0,
+   "date": "2024-11-20",
+   "auction": "3.90± Acres Zoned C-1 in the City of Madison, MS (Mannsdale Park - Lot 3)",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/390-acres-zoned-c-1-in-the-city-of-madison-ms-mannsdale-park-lot-3-2847/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "Units A and B of Horizontal Property Regime \"Homes at 2701 Eden Street\" - No Certificates of",
+   "high_bid": 675000.0,
+   "date": "2024-07-18",
+   "auction": "Units A and B of HPR \"Homes at 2701 Eden Street\" and Units C and D of HPR \"Homes at 2416\" in Nashville, TN",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/units-a-and-b-of-hpr-homes-at-2701-eden-street-and-units-c-and-d-of-hpr-homes-at-2416-in-nashville-tn-2601/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "1405 & 1407 MEHARRY BLVD - 5 Unit Multi-Family Property - RESERVE MET, NOW SELLING ABSOLUTE",
+   "high_bid": 615000.0,
+   "date": "2025-02-27",
+   "auction": "9 Residential Properties in West Nashville, TN",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/9-residential-properties-in-west-nashville-tn-2899/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "90.96± Acre Farm on McBrides Branch Road near Beech Grove, Tennessee",
+   "high_bid": 610000.0,
+   "date": "2023-03-09",
+   "auction": "90.96± Acre Farm on McBrides Branch Road near Beechgrove, Tennessee (Coffee County)",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/9096-acre-farm-on-mcbrides-branch-road-near-beechgrove-tennessee-coffee-county-2014/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "4 Bedroom, 3 Bath, 2,804± sf Single Family Home on 1.88± Acres",
+   "high_bid": 586000.0,
+   "date": "2023-06-29",
+   "auction": "4 Bedroom, 3 Bath, 2,804± sf Single Family Home on 1.88± Acres in Nashville, TN",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/4-bedroom-3-bath-2804-sf-single-family-home-on-188-acres-in-nashville-tn-2187/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  },
+  {
+   "lot": "5302 Kentucky Ave - Single Family Home - RESERVE MET, NOW SELLING ABSOLUTE",
+   "high_bid": 515000.0,
+   "date": "2024-01-11",
+   "auction": "2 Duplexes and 6 Homes in West Nashville",
+   "asset_type": "real_estate",
+   "source_url": "https://www.mclemoreauction.com/auction/2-duplexes-and-6-homes-in-west-nashville-2404/",
+   "note": "closing high bid, excl. buyer premium; not confirmed closed"
+  }
+ ],
+ "license": {
+  "source": "Tennessee Department of Commerce & Insurance, Verify public search (search.cloud.commerce.tn.gov), retrieved 2026-11-11",
+  "real_estate_firm": {
+   "name": "MCLEMORE AUCTION COMPANY, LLC",
+   "license": "259577",
+   "status": "Active",
+   "expires": "12/12/2028",
+   "city": "Nashville 37210",
+   "first_licensed": "12/13/2006",
+   "principal_broker": "William T. McLemore (since 12/13/2006)"
+  },
+  "brokers": [
+   "William T. McLemore (broker 272767, principal auctioneer 5198)",
+   "Jennifer R. Wolff McLemore (broker since 2017)",
+   "Edward Dwayne Smith (broker since 2023)"
+  ],
+  "affiliates": [
+   "Wilson Land (since 2018)"
+  ]
+ },
+ "bbb": {
+  "rating": "A+",
+  "accredited": false,
+  "complaints_3yr": 1,
+  "complaints_note": "1 complaint in last 3 years, filed within last 12 months; details not retrieved",
+  "customer_reviews": 0,
+  "url": "https://www.bbb.org/us/tn/nashville/profile/real-estate-broker/mclemore-auction-company-llc-0573-37035674"
+ },
+ "gaps": [
+  "TN Secretary of State record (status, control number, registered agent) not retrieved: tnbear refused connection, tncab returned 402.",
+  "License status of auction managers (esp. Kimball, Brajkovich) not verified on TN Auctioneer Commission lookup; they were described as unlicensed in 2023 and still appear as managers in 2026 listings.",
+  "Google rating and review count not obtained.",
+  "BBB complaint text not retrieved.",
+  "TAA profile not re-fetched; relied on brief.",
+  "result_price is the public closing high bid sum (hammer, excl. BP). It does not prove closing or payment; real estate reserve/confirmation outcomes and failed closings are not public. Lots with bids where has_reserve=true and reserve_met=false are excluded and noted.",
+  "asset_type is keyword-classified from titles; 'mixed' covers general household/merchandise lots not caught by the rules.",
+  "AuctionZip: firm does not appear to use it; no McLemore /Listings/ pages found via search, so none fetched.",
+  "Auction 3203 (Sep 2025) bid on A.J. Willner platform: its results on McLemore's site may be incomplete."
+ ]
+}
