@@ -19,6 +19,7 @@ export default function HubContent() {
         <Hero />
         <WhyWeExist />
         <BestRoute />
+        <WaysIn />
         <Steps />
         <Incentive />
         <Founder />
@@ -200,6 +201,83 @@ function BestRoute() {
           Every sale we route adds to the record, so the match gets sharper
           with each one.
         </p>
+      </div>
+    </section>
+  )
+}
+
+/* Every way in, one card each, matching the "Who are you?" choices on
+   /start. Copy says only what each page actually offers today. */
+const WAYS_IN = [
+  {
+    href: "/start?r=owner",
+    img: "/media/homeowner.jpg",
+    h: "Owners and families",
+    p: "Something has to sell. Get the numbers before you sign anything. No cost to you.",
+    cta: "Get my numbers",
+  },
+  {
+    href: "/situations/estate",
+    img: "/media/close.jpg",
+    h: "Executors and heirs",
+    p: "The house, the vehicles, the collections. Each piece goes to the firm that sells it best.",
+    cta: "Settle an estate",
+  },
+  {
+    href: "/professionals",
+    img: "/media/hero.jpg",
+    h: "Attorneys, trustees and lenders",
+    p: "One contact for every asset in an estate, bankruptcy or receivership, and a sale record for the file.",
+    cta: "Send a file",
+  },
+  {
+    href: "/agents",
+    img: "/media/record.jpg",
+    h: "Real estate agents",
+    p: "Send the listings that won't sell. Your broker is paid 1% of the winning bid at closing.",
+    cta: "Send a listing",
+  },
+  {
+    href: "/partners",
+    img: "/media/partner.jpg",
+    h: "Auction firms",
+    p: "Tennessee assets that have to sell, sent to the firm whose buyers want them. You run the sale.",
+    cta: "Partner with us",
+  },
+  {
+    href: "/buyers",
+    img: "/media/house-white.jpg",
+    h: "Buyers",
+    p: "Homes, land, vehicles and equipment headed to open bidding. Tell us what you buy.",
+    cta: "Register to buy",
+  },
+]
+
+function WaysIn() {
+  return (
+    <section className="calm ways-in">
+      <div className="wrap">
+        <div className="head">
+          <div data-stagger="80">
+            <p className="lbl r">Who you are</p>
+            <h2 className="d2 r">Six ways in.</h2>
+          </div>
+        </div>
+        <div className="grid3" data-stagger="90">
+          {WAYS_IN.map((w) => (
+            <Link className="tile r" key={w.href} href={w.href}>
+              <span className="media">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={w.img} alt="" loading="lazy" decoding="async" />
+              </span>
+              <h3 className="d3">{w.h}</h3>
+              <p>{w.p}</p>
+              <span className="pill line">
+                {w.cta} <sub>→</sub>
+              </span>
+            </Link>
+          ))}
+        </div>
       </div>
     </section>
   )
