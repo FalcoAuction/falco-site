@@ -184,3 +184,16 @@
 }
 
 .gd-early{margin-top:22px}
+
+/* phones (audit, Nov 29): same rhythm as the rest of the site, columns
+   stack instead of swiping, and the sources list flows with the page
+   instead of being a box that traps the scroll */
+@media(max-width:640px){
+  .gd .gd-sec{padding-block:64px}
+  .gd .gd-sec h2,.gd .gd-sec h2.d2{font-size:1.65rem;line-height:1.14;margin-bottom:20px}
+  .gd .gd-cols{display:grid;grid-auto-flow:row;grid-template-columns:minmax(0,1fr);overflow:visible;
+    scroll-snap-type:none;overscroll-behavior:auto;margin-inline:0;padding:0;gap:12px}
+  .gd .gd-cols > div{scroll-snap-align:none}
+  .gd .gd-src{max-height:none;overflow:visible;border-block:0;padding-right:0}
+  .gd .gd-src li,.gd .gd-src li:first-child,.gd .gd-src li:last-child{border:0;padding-block:5px;font-size:.8rem;line-height:1.4}
+}
