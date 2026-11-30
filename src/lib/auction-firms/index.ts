@@ -11,8 +11,15 @@
 // pulled says so and lists what is missing.
 
 import mclemoreSales from "./mclemore-sales.json"
+import trackRecords from "./track-record.json"
 
 export type McLemoreSales = typeof mclemoreSales
+
+// Deed-checked track record, built 2026-11-30 from
+// falco-workspace/partners/track_record_sales.csv: each firm's auctions
+// matched to a recorded deed in county assessor records.
+export type TrackRecord = (typeof trackRecords.firms)["parks"]
+export const TRACK_RECORD_META = trackRecords.meta
 
 export type Finding = { text: string; source_url: string | null; found_on: string }
 
@@ -30,6 +37,7 @@ export type AuctionFirm = {
   // The earlier research row in outreach_contacts, if one exists.
   research: { source: string; source_ref: string } | null
   sales: McLemoreSales | null
+  trackRecord?: TrackRecord
   findings: Finding[]
   missing: string[]
 }
@@ -37,6 +45,38 @@ export type AuctionFirm = {
 export const PARTNER_CONTACT_SOURCE = "partner_contact"
 
 export const AUCTION_FIRMS: AuctionFirm[] = [
+  {
+    slug: "parks",
+    name: "Parks Auction & Realty",
+    // From the 11/8 research row; Patrick has not given a contact for Parks.
+    contact: { name: "Dale Nichols", phone: "(615) 896-4600" },
+    role: "Real estate",
+    research: { source: "auction_research", source_ref: "parks auction co. / bob parks auction" },
+    sales: null,
+    trackRecord: trackRecords.firms.parks,
+    findings: [],
+    missing: [
+      "Results archive covers about June 2025 to November 2026 in full; earlier auctions are a partial set found in search.",
+      "No clearance data (sold vs. no sale, reserves met).",
+      "Williamson County sales could not be deed-checked from free county data.",
+    ],
+  },
+  {
+    slug: "homes-by-huber",
+    name: "Homes by Huber",
+    // From the 11/8 research row; Patrick has not given a contact for Huber.
+    contact: { name: "Barry Huber", phone: "(615) 756-8717" },
+    role: "Real estate",
+    research: { source: "auction_research", source_ref: "homes by huber auction" },
+    sales: null,
+    trackRecord: trackRecords.firms["homes-by-huber"],
+    findings: [],
+    missing: [
+      "Most of the firm's auction history was not publicly retrievable (GoToAuction blocked, AuctionZip listings purged): 18 auctions found.",
+      "No published results for most auctions.",
+      "No clearance data (sold vs. no sale, reserves met).",
+    ],
+  },
   {
     slug: "james-r-cash",
     name: "James R. Cash Auctions",
@@ -83,10 +123,11 @@ export const AUCTION_FIRMS: AuctionFirm[] = [
     contact: { name: "Will McLemore", phone: "(615) 636-9602" },
     research: { source: "auction_research", source_ref: "mclemore auction company, llc" },
     sales: mclemoreSales,
+    trackRecord: trackRecords.firms.mclemore,
     findings: [],
     missing: [
       "No clearance rate: lots with no bids and reserves not met were not counted, so sold vs. offered is unknown.",
-      "Closings are not confirmed: results are public high bids, not paid sales. Only 4 of 60 real estate auctions were matched to a recorded deed.",
+      "Closings are not confirmed for most auctions: results are public high bids, not paid sales. The deed-checked track record covers the Tennessee real estate auctions that matched a recorded deed.",
       "County is unknown for 983 of 1,731 auctions in the pulled data.",
     ],
   },

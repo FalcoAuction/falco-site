@@ -15,6 +15,7 @@ type ContactRow = { person_name: string | null; phone: string | null; source_ref
 
 function dataStatus(f: AuctionFirm): { label: string; tone: string } {
   if (f.sales) return { label: `${f.sales.auctions.toLocaleString("en-US")} auctions pulled ${fullDate(f.sales.pulled_on)}`, tone: "green" }
+  if (f.trackRecord) return { label: `${f.trackRecord.sales_used} deed-checked sales`, tone: "green" }
   if (f.research) return { label: "Research note only", tone: "amber" }
   return { label: "No data pulled", tone: "red" }
 }
