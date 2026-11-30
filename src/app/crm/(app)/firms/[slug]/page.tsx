@@ -5,7 +5,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { findFirm, PARTNER_CONTACT_SOURCE, telHref, type McLemoreSales } from "@/lib/auction-firms"
+import { findFirm, PARTNER_CONTACT_SOURCE, telHref, TRACK_RECORD_META, type McLemoreSales, type TrackRecord } from "@/lib/auction-firms"
 import { Head, money, titleCase } from "@/app/crm/ui"
 import { Icon } from "@/app/crm/icons"
 
@@ -61,7 +61,8 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
               <span className="pill amber">No terms signed</span>
               {firm.followUp ? <span className="pill blue">{firm.followUp}</span> : null}
-              {s ? <span className="pill green">Sales data pulled</span> : firm.research ? <span className="pill amber">Research note only</span> : <span className="pill red">No data pulled</span>}
+              {firm.trackRecord ? <span className="pill green">{firm.trackRecord.sales_used} deed-checked sales</span> : null}
+              {s ? <span className="pill green">Sales data pulled</span> : firm.trackRecord ? null : firm.research ? <span className="pill amber">Research note only</span> : <span className="pill red">No data pulled</span>}
             </div>
           </div>
 
@@ -99,6 +100,7 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
         </aside>
 
         <div className="crm-record-main">
+          {firm.trackRecord ? <TrackRecordData t={firm.trackRecord} /> : null}
           {s ? <SalesData s={s} /> : null}
 
           {research ? <div>
@@ -127,7 +129,7 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
           </div> : null}
 
           <div>
-            <div className="crm-section-label">{s ? "Missing" : "No sales data pulled for this firm"}</div>
+            <div className="crm-section-label">{s || firm.trackRecord ? "Missing" : "No sales data pulled for this firm"}</div>
             <ul className="crm-list">
               {firm.missing.map((m) => <li key={m}><div className="row"><div className="grow title" style={{ fontWeight: 400 }}>{m}</div></div></li>)}
             </ul>
@@ -181,21 +183,7 @@ function SalesData({ s }: { s: McLemoreSales }) {
         <dl className="crm-props">
           <dt>Auctions</dt><dd>{n(re.auctions)} ({re.by_state.map((x) => `${x.state} ${x.auctions}`).join(", ")})</dd>
           <dt>High bids</dt><dd>{money(re.gross_high_bids)}</dd>
-          <dt>Deed matched</dt><dd>{re.deed_confirmed} of {re.deed_checked} checked against county records</dd>
-          <dt>Auction to deed</dt><dd>median {re.days_auction_to_deed.median} days, 90th percentile {re.days_auction_to_deed.p90} days (matched sales only)</dd>
         </dl>
-        <table className="crm-table" style={{ marginTop: 10 }}>
-          <thead><tr><th>Address</th><th className="num">High bid</th><th className="num hide-sm">County value</th><th className="hide-sm">Deed</th><th className="hide-sm">Source</th></tr></thead>
-          <tbody>{re.deed_examples.map((e) => (
-            <tr key={e.address} style={{ cursor: "default" }}>
-              <td><div className="primary-cell">{e.address}</div><div className="secondary">Auction {fullDate(e.date)}</div></td>
-              <td className="num">{money(e.sale_price)}</td>
-              <td className="num hide-sm">{money(e.county_value)}</td>
-              <td className="hide-sm crm-muted">{fullDate(e.deed_date)}</td>
-              <td className="hide-sm crm-faint">{e.source}</td>
-            </tr>
-          ))}</tbody>
-        </table>
       </div>
 
       <div>
@@ -259,6 +247,59 @@ function SalesData({ s }: { s: McLemoreSales }) {
           })}
           {s.workspace_files.map((f) => <li key={f}><div className="row"><div className="grow meta">{f}</div></div></li>)}
         </ul>
+      </div>
+    </>
+  )
+}
+
+const pct = (v: number | null) => (v == null ? "" : `${Math.round(v * 100)}%`)
+
+function TrackRecordData({ t }: { t: TrackRecord }) {
+  return (
+    <>
+      <div>
+        <div className="crm-section-label">Deed-checked track record</div>
+        <div className="crm-note">
+          {t.sales_used} of {t.auctions_checked} Tennessee real estate auctions matched to a recorded deed, built {fullDate(t.built_on)}. {t.matches_published_result} of those deed prices equal the firm&apos;s published result (or high bid plus premium). {TRACK_RECORD_META.method}{" "}
+          <a href={TRACK_RECORD_META.page_url} target="_blank" rel="noreferrer">One-page summary</a>; every row is in {TRACK_RECORD_META.csv_file}.
+        </div>
+        <table className="crm-table" style={{ marginTop: 10 }}>
+          <thead><tr><th>Type</th><th className="num">Sales</th><th className="num">Median deed price</th><th className="num hide-sm">Price vs. appraisal</th><th className="num hide-sm">Median days to deed</th><th className="hide-sm">Counties</th></tr></thead>
+          <tbody>{t.by_type.map((b) => (
+            <tr key={b.type} style={{ cursor: "default" }}>
+              <td>{label(b.type)}<div className="secondary">{fullDate(b.auction_dates[0])} to {fullDate(b.auction_dates[1])}</div></td>
+              <td className="num">{n(b.sales)}{b.sales < 10 ? <div className="secondary">too few to generalize</div> : null}</td>
+              <td className="num">{money(b.median_price)}<div className="secondary">{money(b.min_price)} to {money(b.max_price)}</div></td>
+              <td className="num hide-sm">{pct(b.median_price_to_appraisal)}<div className="secondary">{b.with_appraisal} with appraisal</div></td>
+              <td className="num hide-sm">{b.median_days_to_deed}</td>
+              <td className="hide-sm crm-muted">{b.counties.map((c) => `${c.county} ${c.sales}`).join(", ")}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+
+      <div>
+        <div className="crm-section-label">Auctions not counted</div>
+        <ul className="crm-list">
+          {t.left_out_low_confidence ? <li><div className="row"><div className="grow meta">{t.left_out_low_confidence}: deed found but left out (price more than 10% off the published result, or several parcels at the address)</div></div></li> : null}
+          {t.not_matched.map((x) => <li key={x.reason}><div className="row"><div className="grow meta">{x.auctions}: {x.reason}</div></div></li>)}
+        </ul>
+      </div>
+
+      <div>
+        <div className="crm-section-label">Deeds</div>
+        <table className="crm-table">
+          <thead><tr><th>Address</th><th className="num">Deed price</th><th className="num hide-sm">Published</th><th className="num hide-sm">County value</th><th className="hide-sm">Deed</th></tr></thead>
+          <tbody>{t.sales.map((x) => (
+            <tr key={x.address + x.auction_date} style={{ cursor: "default" }}>
+              <td><div className="primary-cell"><Source href={x.listing_url}>{x.address}</Source></div><div className="secondary">{x.county} · {label(x.type)} · auction {fullDate(x.auction_date)}</div></td>
+              <td className="num">{money(x.deed_price)}</td>
+              <td className="num hide-sm">{x.published_result == null ? "" : money(x.published_result)}</td>
+              <td className="num hide-sm">{x.appraised_value == null ? "" : money(x.appraised_value)}</td>
+              <td className="hide-sm crm-muted">{fullDate(x.deed_date)}, {x.days} days<div className="crm-faint">{x.deed_reference} · {x.source}</div></td>
+            </tr>
+          ))}</tbody>
+        </table>
       </div>
     </>
   )
