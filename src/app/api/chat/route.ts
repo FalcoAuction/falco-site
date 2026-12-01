@@ -68,7 +68,7 @@ function parseTurns(raw: unknown): Turn[] | null {
 }
 
 export async function POST(req: NextRequest) {
-  const guard = guardPublicForm(req, "chat", { maxPerWindow: MAX_REQUESTS_PER_WINDOW })
+  const guard = await guardPublicForm(req, "chat", { maxPerWindow: MAX_REQUESTS_PER_WINDOW })
   if (guard) return guard
 
   let body: { messages?: unknown; leadSaved?: unknown; mode?: unknown }

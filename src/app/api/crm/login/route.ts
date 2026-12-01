@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic"
 export async function POST(req: NextRequest) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ ok: false, error: "Forbidden — invalid origin." }, { status: 403 })
   // Same-site only, and at most 10 attempts per IP per 10 minutes.
-  const guard = guardPublicForm(req, "crm-login", { maxPerWindow: 10 })
+  const guard = await guardPublicForm(req, "crm-login", { maxPerWindow: 10 })
   if (guard) return guard
   let body: unknown
   try {

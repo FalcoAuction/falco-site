@@ -28,7 +28,7 @@ function toInt(v: number | string | null | undefined): number | null {
 }
 
 export async function POST(req: NextRequest) {
-  const guard = guardPublicForm(req, "buyer-register")
+  const guard = await guardPublicForm(req, "buyer-register")
   if (guard) return guard
   let body: Body
   try {

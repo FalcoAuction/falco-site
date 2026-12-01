@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { findApprovalByEmail } from "@/lib/access-workflow"
 import { sendVaultLoginLinkEmail } from "@/lib/partner-login-link"
-import { recordVaultActivity } from "@/lib/vault-activity"
-import {
-  clearVaultApprovalSession,
-  setVaultApprovalSession,
-} from "@/lib/vault-access-session"
+import { clearVaultApprovalSession } from "@/lib/vault-access-session"
+import { guardPublicForm } from "@/lib/public-form-guard"
 
 export async function POST(req: NextRequest) {
+  const guard = await guardPublicForm(req, "partner-login")
+  if (guard) return guard
   try {
     const body = await req.json()
     const email = String(body?.email ?? "").trim().toLowerCase()
@@ -23,7 +22,6 @@ export async function POST(req: NextRequest) {
     const origin = (process.env.FALCO_SITE_URL?.trim() || req.nextUrl.origin).replace(/\/+$/, "")
 
     if (!approval) {
-      console.warn("access_check denied_unapproved_email", { email })
       const res = NextResponse.json(
         {
           ok: true,
@@ -47,35 +45,13 @@ export async function POST(req: NextRequest) {
         sent: true,
         message: "If that email is approved for vault access, a secure login link has been sent.",
       })
-    } catch (mailError) {
-      console.error("access_check mail_send_failed", mailError)
-      const forwardedFor = req.headers.get("x-forwarded-for") ?? ""
-      const ipAddress = forwardedFor.split(",")[0]?.trim() || "unknown"
-      const userAgent = req.headers.get("user-agent") ?? "unknown"
-      const res = NextResponse.json({
-        ok: true,
-        approved: true,
-        email: approval.email,
-        approvedAt: approval.approvedAt,
-        fallbackDirectLogin: true,
-      })
-      setVaultApprovalSession(res, approval.approvalToken, approval.email)
-      await recordVaultActivity({
-        eventType: "vault_login_verified",
-        email: approval.email,
-        partnerName: approval.email,
-        detail: "Approved email verified through direct fallback login.",
-        ipAddress,
-        userAgent,
-        actedBy: approval.email,
-        context: {
-          method: "direct_fallback",
-        },
-      })
-      return res
+    } catch {
+      console.error("access_check mail_send_failed")
+      // Knowledge of an email address never proves control of its inbox.
+      return NextResponse.json({ ok: false, error: "Unable to send the login link. Try again shortly." }, { status: 503 })
     }
-  } catch (error) {
-    console.error("access_check error", error)
+  } catch {
+    console.error("access_check failed")
     return NextResponse.json(
       { ok: false, error: "Unable to send vault login link." },
       { status: 500 }

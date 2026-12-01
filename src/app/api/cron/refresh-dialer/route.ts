@@ -192,6 +192,15 @@ async function runRefresh(): Promise<RefreshResult> {
   if ((process.env.FALCO_PAID_DATA_ENABLED ?? "").trim() !== "1") {
     return { ...result, ok: true, reason: "paid data parked (FALCO_PAID_DATA_ENABLED != 1)" }
   }
+  const control = await supabaseAdmin.from("automation_controls").select("enabled").eq("name", "paid_data").maybeSingle()
+  if (control.error || control.data?.enabled !== true) return { ...result, ok: true, reason: "paid data parked by database control" }
+  const eligible = async (slug: string | null) => {
+    if (!slug) return false
+    try {
+      const { data, error } = await supabaseAdmin!.rpc("paid_trace_eligibility", { p_slug: slug })
+      return !error && data?.ok === true
+    } catch { return false }
+  }
   const apiKey = (process.env.FALCO_BATCHDATA_API_KEY ?? "").trim()
   const attomKey = (process.env.FALCO_ATTOM_API_KEY ?? "").trim()
   if (!apiKey && !attomKey) {
@@ -216,7 +225,7 @@ async function runRefresh(): Promise<RefreshResult> {
   // don't reset the staleness clock.
   const { data: skipCandidates, error: skipErr } = await supabaseAdmin
     .from("homeowner_requests")
-    .select("id, property_address, owner_name_records, full_name, phone, email, phone_refreshed_at")
+    .select("id, pipeline_lead_key, property_address, owner_name_records, full_name, phone, email, phone_refreshed_at")
     .eq("source", "bot")
     .or(`phone.is.null,phone.eq.,phone_refreshed_at.is.null,phone_refreshed_at.lt.${cutoff}`)
     .order("phone_refreshed_at", { ascending: true, nullsFirst: true })
@@ -234,6 +243,7 @@ async function runRefresh(): Promise<RefreshResult> {
     }
     const r = row as {
       id: string
+      pipeline_lead_key: string | null
       property_address: string | null
       owner_name_records: string | null
       full_name: string | null
@@ -245,6 +255,8 @@ async function runRefresh(): Promise<RefreshResult> {
       const ownerName = r.owner_name_records || r.full_name || null
       const requestBody: Record<string, unknown> = { propertyAddress: parts }
       if (ownerName) requestBody.ownerName = ownerName
+
+      if (!await eligible(r.pipeline_lead_key)) continue
 
       const res = await fetchWithTimeout(SKIP_TRACE_URL, {
         method: "POST",
@@ -330,7 +342,7 @@ async function runRefresh(): Promise<RefreshResult> {
   // --- Backfill AVM for any leads still missing it ---------------------
   const { data: avmCandidates, error: avmErr } = await supabaseAdmin
     .from("homeowner_requests")
-    .select("id, property_address")
+    .select("id, pipeline_lead_key, property_address")
     .eq("source", "bot")
     .is("property_value", null)
     .limit(20) // smaller cap — these are usually garbage addresses
@@ -340,7 +352,7 @@ async function runRefresh(): Promise<RefreshResult> {
   result.candidates_avm = avmCandidates?.length || 0
 
   for (const row of avmCandidates || []) {
-    const r = row as { id: string; property_address: string | null }
+    const r = row as { id: string; pipeline_lead_key: string | null; property_address: string | null }
     const parts = splitAddress(r.property_address)
     if (!parts) continue
 
@@ -349,6 +361,7 @@ async function runRefresh(): Promise<RefreshResult> {
 
     // ----- Pass 1: ATTOM (preferred when subscription active) -----
     if (attomKey) {
+      if (!await eligible(r.pipeline_lead_key)) continue
       avm = await lookupAttomAvm(parts, attomKey)
       result.budget_used_estimate_usd += 0.05 // ATTOM call cost is much lower than BatchData
       if (avm) source = "ATTOM_AVM"
@@ -357,6 +370,7 @@ async function runRefresh(): Promise<RefreshResult> {
     // ----- Pass 2: BatchData fallback -----
     if (!avm && apiKey) {
       try {
+        if (!await eligible(r.pipeline_lead_key)) continue
         const verifyRes = await fetchWithTimeout(VERIFY_URL, {
           method: "POST",
           headers: {
@@ -371,6 +385,7 @@ async function runRefresh(): Promise<RefreshResult> {
           const verifyData = await verifyRes.json()
           const hash = verifyData?.results?.addresses?.[0]?.hash
           if (hash) {
+            if (!await eligible(r.pipeline_lead_key)) continue
             const lookupRes = await fetchWithTimeout(LOOKUP_URL, {
               method: "POST",
               headers: {

@@ -1,7 +1,8 @@
 param(
     [string]$PgBin = 'C:/code/_share/falco-db-test-runtime/pg17/pgsql/bin',
     [string]$PgModule = 'C:/code/_share/falco-db-test-runtime/node_modules/pg',
-    [ValidateRange(1024, 65535)][int]$Port = 55439
+    [ValidateRange(1024, 65535)][int]$Port = 55439,
+    [ValidateSet('held-research-queue.cjs','execution-guards.cjs')][string]$TestScript = 'held-research-queue.cjs'
 )
 $ErrorActionPreference = 'Stop'
 # Fresh disposable cluster only. Never read application credentials or connect remotely.
@@ -15,7 +16,7 @@ try {
     & (Join-Path $PgBin 'pg_ctl.exe') -D $dataPath -l (Join-Path $testRoot 'server.log') -o "-h 127.0.0.1 -p $Port" -w start
     if ($LASTEXITCODE -ne 0) { throw "Test cluster failed to start; check $testRoot/server.log" }
     $started = $true
-    & node (Join-Path $PSScriptRoot 'held-research-queue.cjs') $Port $PgModule
+    & node (Join-Path $PSScriptRoot $TestScript) $Port $PgModule
     if ($LASTEXITCODE -ne 0) { throw 'Held research queue assertions failed' }
 } finally {
     if ($started) {
