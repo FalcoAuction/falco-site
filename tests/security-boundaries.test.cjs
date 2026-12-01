@@ -50,7 +50,9 @@ function request(path, { method = 'POST', body, headers = {}, origin = ORIGIN, c
 function auth(env = {}) {
   env = { FALCO_SESSION_SECRET: SECRET, ...env }
   const signing = load('src/lib/session-signing.ts', { env })
-  const guard = load('src/lib/public-form-guard.ts', { env })
+  const guard = load('src/lib/public-form-guard.ts', { env, stubs: {
+    '@/lib/supabase-admin': { supabaseAdmin: { rpc: async () => ({ data: { allowed: true, retry_after: 600 }, error: null }) } },
+  } })
   const admin = load('src/lib/admin-session.ts', { env, stubs: { '@/lib/session-signing': signing, '@/lib/public-form-guard': guard } })
   const dialer = load('src/lib/dialer-session.ts', { env, stubs: { '@/lib/session-signing': signing, '@/lib/public-form-guard': guard } })
   const token = (kind) => signing.signSessionPayload({ kind, nonce: 'synthetic', caller: 'test', exp: Math.floor(Date.now() / 1000) + 300 })
