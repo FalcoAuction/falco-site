@@ -5,6 +5,7 @@
 // compliance rails (quiet hours, DNC, A2P gate, STOP handling) hard.
 
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { outreachEnabled, OUTREACH_DISABLED } from "@/lib/message-guards"
 
 // ───────────────────────── Send windows ──────────────────────────────
 // TN is Central time. Crude CDT offset (UTC-5) — matches the existing
@@ -172,6 +173,7 @@ export async function sendTwilioSms(
   body: string,
   host?: string
 ): Promise<TwilioSendResult> {
+  if (!outreachEnabled()) return { ok: false, code: null, error: OUTREACH_DISABLED, optedOut: false }
   const sid = (process.env.TWILIO_ACCOUNT_SID || "").trim()
   const token = (process.env.TWILIO_AUTH_TOKEN || "").trim()
   const fromNumber = (process.env.TWILIO_FROM_NUMBER || "").trim()

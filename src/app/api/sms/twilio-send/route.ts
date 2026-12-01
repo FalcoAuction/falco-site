@@ -38,6 +38,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getDialerOrOperatorSession } from "@/lib/dialer-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { quietHours } from "@/lib/crm-calls"
+import { outreachEnabled, OUTREACH_DISABLED } from "@/lib/message-guards"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 })
   }
+  if (!outreachEnabled()) return NextResponse.json({ error: OUTREACH_DISABLED }, { status: 409 })
 
   let body: {
     slug?: string

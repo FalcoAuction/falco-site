@@ -13,6 +13,7 @@ function load(file, stubs = {}) {
   const mod = { exports: {} }
   const req = (id) => {
     if (id in stubs) return stubs[id]
+    if (id === '@/lib/message-guards') return { outreachEnabled: () => true }
     if (id.startsWith('@/')) throw new Error(`unstubbed import ${id}`)
     return require(id)
   }
@@ -20,7 +21,7 @@ function load(file, stubs = {}) {
   return mod.exports
 }
 const calls = load('src/lib/crm-calls.ts')
-const sms = load('src/lib/sms-outreach.ts', { '@/lib/supabase-admin': { supabaseAdmin: null } })
+const sms = load('src/lib/sms-outreach.ts', { '@/lib/supabase-admin': { supabaseAdmin: null }, '@/lib/message-guards': { outreachEnabled: () => false } })
 const approval = load('src/lib/sms-draft-approval.ts', { '@/lib/crm-calls': calls, '@/lib/sms-outreach': sms })
 
 const OWNER = '+16155550122'
@@ -91,7 +92,7 @@ test('the CRM route and the old route call the same functions; the send is sendT
   }
   assert.match(crm, /mode: "crm"/); assert.match(old, /mode: "legacy"/)
   // the CRM mode never relaxes a check
-  assert.match(server, /leadBlock: \(slug, toPhone\) => \(o\.mode === "crm" \? crmLeadBlock\(slug, toPhone\) : legacyLeadBlock\(slug\)\)/)
+  assert.match(server, /o\.mode === "crm" \? crmLeadBlock\(slug, toPhone\) : legacyLeadBlock\(slug\)/)
 })
 
 test('a do-not-call or opted-out lead blocks the send; nothing goes out, the draft stays pending', async () => {

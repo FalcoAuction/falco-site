@@ -23,6 +23,7 @@ function load(file, { env = {}, stubs = {}, effects = [], now, fetchImpl } = {})
     if (id === 'server-only') return {}
     if (id === 'next/server') return { NextRequest, NextResponse, after: blocked('after') }
     if (id === 'node:crypto') return crypto
+    if (id === '@/lib/message-guards') return load('src/lib/message-guards.ts', { env, stubs, effects, now, fetchImpl })
     if (id === '@/lib/supabase-admin') return { supabaseAdmin: { from: blocked('database read/write'), rpc: blocked('database RPC') } }
     if (id.startsWith('@/') || id === 'resend') return new Proxy({}, { get: (_, key) => blocked(`${id}.${String(key)}`) })
     throw new Error(`Unmocked import: ${id}`)
@@ -157,13 +158,13 @@ for (const name of ['twilio-webhook', 'twilio-status']) test(`${name}: no unsign
     assert.deepEqual(effects, [])
   }
   const route = load(`src/app/api/sms/${name}/route.ts`, { env: { TWILIO_AUTH_TOKEN: 'synthetic-twilio-token' }, stubs: { '@/lib/supabase-admin': { supabaseAdmin: null } } })
-  assert.equal((await route.POST(webhookRequest(`${path}?tag=1`, fields, { signed: true }))).status, name === 'twilio-webhook' ? 200 : 503)
+  assert.equal((await route.POST(webhookRequest(`${path}?tag=1`, fields, { signed: true }))).status, 503)
   assert.equal((await route.POST(webhookRequest(`${path}?tag=2`, fields, { signed: true, signPath: `${path}?tag=1` }))).status, 403)
 })
 
 test('legacy direct SMS cannot override the carrier registration gate', async () => {
   const effects = []
-  const route = load('src/app/api/sms/twilio-send/route.ts', { effects, env: { TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'synthetic', TWILIO_FROM_NUMBER: '+16155550100', TWILIO_A2P_REGISTERED: '0' }, stubs: { '@/lib/dialer-session': { getDialerOrOperatorSession: () => ({ caller: 'test' }) } } })
+  const route = load('src/app/api/sms/twilio-send/route.ts', { effects, env: { FALCO_OUTREACH_ENABLED: '1', TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'synthetic', TWILIO_FROM_NUMBER: '+16155550100', TWILIO_A2P_REGISTERED: '0' }, stubs: { '@/lib/dialer-session': { getDialerOrOperatorSession: () => ({ caller: 'test' }) } } })
   const r = await route.POST(request('/api/sms/twilio-send', { body: { slug: 'test', to_phone: PHONE, body: 'Synthetic', override_quiet_hours: true } }))
   assert.equal(r.status, 451)
   assert.deepEqual(effects, [])
@@ -193,7 +194,7 @@ test('outreach sends stop on suppression/history/count failures before claiming 
       const slot = table === 'outreach_suppressions' ? 'suppression' : filters.to_email ? 'recent' : 'today'
       return slot === failed ? { data: null, count: null, error: { message: 'Synthetic failure' } } : { data: table === 'outreach_suppressions' ? null : [], count: 0, error: null }
     }, effects)
-    const route = load(draft ? 'src/app/api/crm/outreach/drafts/[id]/send/route.ts' : 'src/app/api/crm/outreach/send/route.ts', { effects, env: { RESEND_API_KEY: 'synthetic' }, stubs: {
+    const route = load(draft ? 'src/app/api/crm/outreach/drafts/[id]/send/route.ts' : 'src/app/api/crm/outreach/send/route.ts', { effects, env: { FALCO_OUTREACH_ENABLED: '1', RESEND_API_KEY: 'synthetic' }, stubs: {
       '@/lib/admin-session': { getAdminSession: () => ({}) }, '@/lib/supabase-admin': { supabaseAdmin: db },
       '@/lib/estate-draft-review': { estateDraftBlock: async () => null },
       '@/lib/outreach': { sendGate: () => ({ send: true, reasons: [] }), remainingToday: () => 1, buildEmail: () => ({ subject: 'Test', text: 'Test' }) },
@@ -228,7 +229,7 @@ test('pipeline leads cannot use the inbox call path to skip research and logged 
   const effects = []
   const calls = load('src/lib/crm-calls.ts')
   const db = fakeDb((table, filters) => ({ data: filters.source === 'form' ? null : { phone: PHONE, full_name: 'Synthetic', source: 'bot', phone_metadata: {} }, error: null }), effects)
-  const route = load('src/app/api/crm/calls/route.ts', { effects, env: { TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'synthetic', TWILIO_FROM_NUMBER: '+16155550100', FALCO_OPERATOR_PHONE: '+16155550122' }, stubs: {
+  const route = load('src/app/api/crm/calls/route.ts', { effects, env: { FALCO_OUTREACH_ENABLED: '1', TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'synthetic', TWILIO_FROM_NUMBER: '+16155550100', FALCO_OPERATOR_PHONE: '+16155550122' }, stubs: {
     '@/lib/admin-session': { getAdminSession: () => ({}) }, '@/lib/supabase-admin': { supabaseAdmin: db }, '@/lib/crm-calls': { ...calls, quietHours: () => false },
     '@/lib/crm-calls-server': { ownerLabel: () => 'Synthetic', insertCall: async () => { effects.push('insert call'); return null } },
   } })
@@ -246,7 +247,7 @@ test('legitimate inbox calls still reach the mocked bridge after form-source and
       return { data: { phone: PHONE, full_name: 'Synthetic', phone_metadata: { dnc } }, error: null }
     }, effects)
     const a = auth()
-    const route = load('src/app/api/crm/calls/route.ts', { effects, env: { TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'synthetic', TWILIO_FROM_NUMBER: '+16155550100', FALCO_OPERATOR_PHONE: '+16155550122' }, stubs: {
+    const route = load('src/app/api/crm/calls/route.ts', { effects, env: { FALCO_OUTREACH_ENABLED: '1', TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'synthetic', TWILIO_FROM_NUMBER: '+16155550100', FALCO_OPERATOR_PHONE: '+16155550122' }, stubs: {
       '@/lib/admin-session': a.admin, '@/lib/supabase-admin': { supabaseAdmin: db }, '@/lib/crm-calls': { ...calls, quietHours: () => false },
       '@/lib/crm-calls-server': { ownerLabel: () => 'Synthetic', insertCall: async () => 'synthetic-call', siteBase: () => ORIGIN,
         placeBridgeCall: async (o) => { placed.push(o); return { ok: true, sid: 'CAsynthetic' } }, updateCall: async () => {} },
@@ -286,16 +287,16 @@ test('session verification rejects expired, forged and wrong-kind cookies', () =
   assert.ok(a.admin.getAdminSession(request('/api/crm/calls', { cookie: sessionCookie })))
 })
 
-const smsEnv = { TWILIO_AUTH_TOKEN: 'synthetic-twilio-token', TWILIO_ACCOUNT_SID: 'ACtest',
+const smsEnv = { FALCO_OUTREACH_ENABLED: '1', TWILIO_AUTH_TOKEN: 'synthetic-twilio-token', TWILIO_ACCOUNT_SID: 'ACtest',
   TWILIO_FROM_NUMBER: '+16155550100', TWILIO_A2P_REGISTERED: '1', FALCO_NOTIFY_PHONE: '+16155550199', OPENAI_API_KEY: 'synthetic' }
 const smsCalls = load('src/lib/crm-calls.ts')
 function inboundWorld(o = {}) {
   const w = { writes: [], settled: [], providers: [], effects: [], freshReads: 0 }
   const lead = { pipeline_lead_key: 'synthetic-lead', phone: PHONE, phone_metadata: o.metadata ?? {}, trustee_sale_date: null }
-  const db = { from(table) {
+  const db = { rpc: async () => ({ data: { ok: true } }), from(table) {
     let columns, write
     const q = {
-      select(c) { columns = c; return q }, eq() { return q }, or() { return q }, limit() { return q }, order() { return q }, maybeSingle() { return q },
+      in() { return q }, select(c) { columns = c; return q }, eq() { return q }, or() { return q }, limit() { return q }, order() { return q }, maybeSingle() { return q },
       insert(row) { write = { table, kind: 'insert', row }; return q }, update(row) { write = { table, kind: 'update', row }; return q },
       then(resolve, reject) {
         if (write) { w.writes.push(write); return Promise.resolve({ error: null }).then(resolve, reject) }
@@ -355,7 +356,8 @@ test('disabled outbound still records STOP and retires the drip without TwiML se
     const w = inboundWorld({ flag })
     assert.equal((await w.run('STOP')).includes('<Message>'), flag === '1')
     assert.deepEqual(w.providers, [])
-    assert.deepEqual(w.settled, [['synthetic-lead', 'opted_out']])
+    assert.deepEqual(w.settled, [])
+    assert.equal(w.writes.find((x) => x.table === 'sms_outreach_state').row.status, 'opted_out')
     assert.equal(w.writes.find((x) => x.kind === 'update').row.phone_metadata.dnc, true)
   }
 })

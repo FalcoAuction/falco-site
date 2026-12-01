@@ -21,6 +21,7 @@ import { getLead } from "@/lib/crm-data"
 import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
 import { contactHoldReason, leadPhones } from "@/lib/lead-contact"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { outreachEnabled, OUTREACH_DISABLED } from "@/lib/message-guards"
 import { callEnv, callRefusal, digits10, dncReason, envRefusal, pickLeadPhone, quietHours, toE164 } from "@/lib/crm-calls"
 import { dncInputs, insertCall, ownerLabel, placeBridgeCall, siteBase, updateCall } from "@/lib/crm-calls-server"
 
@@ -29,6 +30,7 @@ export const maxDuration = 30
 
 export async function POST(req: NextRequest) {
   if (!getAdminSession(req)) return NextResponse.json({ error: "Not authenticated." }, { status: 401 })
+  if (!outreachEnabled()) return NextResponse.json({ error: OUTREACH_DISABLED }, { status: 409 })
   let body: { id?: unknown; phone?: unknown; kind?: unknown; inboxId?: unknown }
   try { body = await req.json() } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }) }
 

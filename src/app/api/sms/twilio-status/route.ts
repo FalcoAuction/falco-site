@@ -19,6 +19,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { outreachEnabled, claimSmsWebhook } from "@/lib/message-guards"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -90,15 +91,19 @@ export async function POST(req: NextRequest) {
       .eq("twilio_sid", messageSid)
     if (error) {
       console.error("twilio-status update failed:", error.message)
+      return new NextResponse("Status storage unavailable", { status: 503 })
     }
   } catch (e) {
     console.error("twilio-status exception:", e)
+    return new NextResponse("Status storage unavailable", { status: 503 })
   }
 
   // For terminal failures, also notify Patrick (rare enough to warrant
   // attention — undelivered = carrier filtered, failed = bad number)
-  if (TERMINAL_FAILURES.has(status)) {
-    await notifyCarrierFailure(messageSid, status, to, errorCode, errorMessage)
+  if (TERMINAL_FAILURES.has(status) && outreachEnabled()) {
+    const claim = await claimSmsWebhook(messageSid, formParams)
+    if (!claim.ok && claim.reason === "unavailable") return new NextResponse("Webhook claim unavailable", { status: 503 })
+    if (claim.ok) await notifyCarrierFailure(messageSid, status, to, errorCode, errorMessage)
   }
 
   // Twilio doesn't care about response body; just 200.
@@ -112,6 +117,7 @@ async function notifyCarrierFailure(
   errorCode: string,
   errorMessage: string
 ): Promise<void> {
+  if (!outreachEnabled()) return
   const notifyPhone = (process.env.FALCO_NOTIFY_PHONE || "").trim()
   if (!notifyPhone) return
   const twSid = (process.env.TWILIO_ACCOUNT_SID || "").trim()

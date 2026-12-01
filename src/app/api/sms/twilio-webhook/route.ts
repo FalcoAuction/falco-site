@@ -38,6 +38,7 @@ import {
 import type { DialerLeadView } from "@/lib/dialer-types"
 import { settleSequenceOnInbound } from "@/lib/sms-outreach"
 import { dncReason, quietHours } from "@/lib/crm-calls"
+import { outreachEnabled, claimSmsWebhook } from "@/lib/message-guards"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -83,6 +84,7 @@ async function notifyPatrick(args: {
   botAction: "auto_sent" | "queued" | "no_draft" | "opted_out_lead"
   escalationReason: string | null
 }): Promise<void> {
+  if (!outreachEnabled()) return
   const notifyPhone = (process.env.FALCO_NOTIFY_PHONE || "").trim()
   if (!notifyPhone) return
   const sid = (process.env.TWILIO_ACCOUNT_SID || "").trim()
@@ -191,9 +193,10 @@ export async function POST(req: NextRequest) {
   const notifyPhone = (process.env.FALCO_NOTIFY_PHONE || "").trim()
   if (notifyPhone && digitsOnly(fromPhone) === digitsOnly(notifyPhone)) {
     console.info("Inbound from notify-phone (self) — logging only")
-    if (supabaseAdmin) {
+    if (!supabaseAdmin) return new NextResponse("Inbound storage unavailable", { status: 503 })
+    {
       try {
-        await supabaseAdmin.from("sms_messages").insert({
+        const { error } = await supabaseAdmin.from("sms_messages").insert({
           listing_slug: null,
           direction: "in",
           from_phone: fromPhone,
@@ -203,12 +206,15 @@ export async function POST(req: NextRequest) {
           received_at: new Date().toISOString(),
           status: "received",
         })
-      } catch {}
+        if (error) return new NextResponse("Inbound storage unavailable", { status: 503 })
+      } catch {
+        return new NextResponse("Inbound storage unavailable", { status: 503 })
+      }
     }
     return twimlResponse(EMPTY_TWIML)
   }
 
-  if (!supabaseAdmin) return twimlResponse(EMPTY_TWIML)
+  if (!supabaseAdmin) return new NextResponse("Inbound storage unavailable", { status: 503 })
 
   // ───── Look up the lead by from-phone ──────────────────────────────
   const fromDigits = fromPhone.replace(/\D/g, "")
@@ -229,7 +235,7 @@ export async function POST(req: NextRequest) {
     trustee_sale_date: string | null
     phone_metadata: Record<string, unknown> | null
   }
-  const { data: matched } = await supabaseAdmin
+  const { data: matched, error: matchError } = await supabaseAdmin
     .from("homeowner_requests")
     .select(
       "pipeline_lead_key, phone, full_name, owner_name_records, property_value, property_address, county, distress_type, trustee_sale_date, phone_metadata"
@@ -240,10 +246,12 @@ export async function POST(req: NextRequest) {
     .maybeSingle()
   const lead = matched as HR | null
   const leadSlug = lead?.pipeline_lead_key || null
+  if (matchError) return new NextResponse("Lead lookup unavailable", { status: 503 })
 
   // ───── Log inbound ───────────────────────────────────────────────
+  let loggingFailed = false
   try {
-    await supabaseAdmin.from("sms_messages").insert({
+    const { error } = await supabaseAdmin.from("sms_messages").insert({
       listing_slug: leadSlug,
       direction: "in",
       from_phone: fromPhone,
@@ -253,12 +261,14 @@ export async function POST(req: NextRequest) {
       received_at: new Date().toISOString(),
       status: "received",
     })
+    if (error) loggingFailed = true
   } catch (e) {
+    loggingFailed = true
     console.error("sms_messages inbound insert failed:", e)
   }
   if (leadSlug) {
     try {
-      await supabaseAdmin.from("dialer_activities").insert({
+      const { error } = await supabaseAdmin.from("dialer_activities").insert({
         listing_slug: leadSlug,
         channel: "text",
         outcome: "connected",
@@ -266,21 +276,23 @@ export async function POST(req: NextRequest) {
         created_by: "twilio_webhook",
         occurred_at: new Date().toISOString(),
       })
+      if (error) loggingFailed = true
     } catch (e) {
+      loggingFailed = true
       console.error("dialer_activities inbound insert failed:", e)
     }
   }
 
   // Any inbound retires the lead's campaign drip — a live conversation
   // must never receive another scheduled touch.
-  if (leadSlug) {
+  if (leadSlug && !OPTOUT_RE.test(messageBody)) {
     await settleSequenceOnInbound(
       leadSlug,
-      OPTOUT_RE.test(messageBody) ? "opted_out" : "replied"
+      "replied"
     )
   }
 
-  const autoSendEnabled = process.env.FALCO_SMS_AUTO_SEND === "1"
+  const autoSendEnabled = outreachEnabled() && process.env.FALCO_SMS_AUTO_SEND === "1"
 
   // ───── STOP keyword → flag DNC + confirm ────────────────────────────
   if (OPTOUT_RE.test(messageBody)) {
@@ -290,16 +302,27 @@ export async function POST(req: NextRequest) {
         pm["dnc"] = true
         pm["dnc_at"] = new Date().toISOString()
         pm["dnc_reason"] = "STOP keyword via SMS"
-        await supabaseAdmin
+        const { error } = await supabaseAdmin
           .from("homeowner_requests")
           .update({ phone_metadata: pm })
           .eq("source", "bot")
           .eq("pipeline_lead_key", leadSlug)
+        if (error) return new NextResponse("Opt-out storage unavailable", { status: 503 })
+        // Repeat these idempotent suppression writes before checking the
+        // delivery claim. A previous failed STOP must remain retryable.
+        const sequence = await supabaseAdmin.from("sms_outreach_state")
+          .update({ status: "opted_out", updated_at: new Date().toISOString() })
+          .eq("listing_slug", leadSlug).in("status", ["active", "paused", "exhausted", "replied"])
+        if (sequence.error) return new NextResponse("Opt-out storage unavailable", { status: 503 })
       } catch (e) {
         console.error("DNC flag write failed:", e)
+        return new NextResponse("Opt-out storage unavailable", { status: 503 })
       }
     }
-    return twimlResponse(autoSendEnabled ?
+    if (loggingFailed) return new NextResponse("Inbound storage unavailable", { status: 503 })
+    const claim = autoSendEnabled ? await claimSmsWebhook(messageSid, formParams) : null
+    if (claim && !claim.ok && claim.reason === "unavailable") return new NextResponse("Webhook claim unavailable", { status: 503 })
+    return twimlResponse(claim?.ok ?
       STOP_CONFIRMATION_TWIML(
         "Got it. You won't get any more texts from FALCO. If anything changes, reply START."
       ) : EMPTY_TWIML
@@ -308,7 +331,15 @@ export async function POST(req: NextRequest) {
 
   // Preserve inbound logging and opt-outs even while paid/outbound work
   // is parked. This also gates unknown-sender and held-lead notifications.
+  if (loggingFailed) return new NextResponse("Inbound storage unavailable", { status: 503 })
   if (!autoSendEnabled) return twimlResponse(EMPTY_TWIML)
+
+  // Logging and suppression above remain available while parked. A
+  // durable claim precedes every paid AI, outbound or notification effect.
+  // Claims are never released, including after provider timeouts/crashes.
+  const claim = await claimSmsWebhook(messageSid, formParams)
+  if (!claim.ok && claim.reason === "unavailable") return new NextResponse("Webhook claim unavailable", { status: 503 })
+  if (!claim.ok) return twimlResponse(EMPTY_TWIML)
 
   // If we couldn't match the lead, log + bail (no auto-respond without
   // context). Still notify Patrick — unknown senders are often leads
@@ -561,6 +592,7 @@ export async function POST(req: NextRequest) {
         alternatePhones: [], doNotCallLogged: false })) return twimlResponse(EMPTY_TWIML)
 
   // ───── Auto-send via Twilio ─────────────────────────────────────────
+  if (!outreachEnabled()) return twimlResponse(EMPTY_TWIML)
   const statusCallback = `https://${req.headers.get("host") || "falco.llc"}/api/sms/twilio-status`
   try {
     const tw = await fetch(

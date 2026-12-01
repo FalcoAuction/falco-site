@@ -16,6 +16,7 @@ import "server-only"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
 import { sendTwilioSms } from "@/lib/sms-outreach"
+import { outreachEnabled, OUTREACH_DISABLED } from "@/lib/message-guards"
 import { getLead } from "@/lib/crm-data"
 import { contactHoldReason } from "@/lib/lead-contact"
 import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
@@ -91,9 +92,13 @@ export function approvalDeps(o: { host: string; mode: "legacy" | "crm" }): Appro
       // The shared clock covers the rest of the night and the 08:00 opening.
       return quietHours(now) || (o.mode === "crm" && now.getUTCHours() === 2)
     },
-    leadBlock: (slug, toPhone) => (o.mode === "crm" ? crmLeadBlock(slug, toPhone) : legacyLeadBlock(slug)),
-    noLeadRefusal: () => (o.mode === "crm" ? { status: 409, error: "This draft is not tied to a lead, so do-not-call cannot be verified. Not sending." } : null),
+    leadBlock: async (slug, toPhone) => !outreachEnabled()
+      ? { status: 409, error: OUTREACH_DISABLED }
+      : (o.mode === "crm" ? crmLeadBlock(slug, toPhone) : legacyLeadBlock(slug)),
+    noLeadRefusal: () => !outreachEnabled() ? { status: 409, error: OUTREACH_DISABLED }
+      : (o.mode === "crm" ? { status: 409, error: "This draft is not tied to a lead, so do-not-call cannot be verified. Not sending." } : null),
     claim: async (id, body) => {
+      if (!outreachEnabled()) return false
       const { data, error } = await db.from("sms_messages")
         .update({ status: "manually_sent", twilio_status: "sending", sent_at: null, body })
         .eq("id", id).eq("status", "pending_approval").select("id")
