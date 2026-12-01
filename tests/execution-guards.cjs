@@ -1,6 +1,6 @@
 // Native PostgreSQL concurrency/permissions regression. No remote credentials.
 const {Client}=require(process.argv[3]);
-const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
+const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict'), {randomUUID}=require('node:crypto');
 const port=Number(process.argv[2]); assert(port>=1024 && port<=65535);
 const config={host:'127.0.0.1',port,user:'postgres',database:'postgres'};
 const c=new Client(config); let checks=0;
@@ -28,9 +28,11 @@ async function concurrent(sql,args){return Promise.all(args.map(async values=>{
  await c.query('set role service_role');
  const claimSQL='select claim_sms_webhook($1,$2) r', rateSQL='select consume_request_limit($1,$2,$3) r';
  const reserveSQL='select reserve_outreach_send($1,$2,$3,$4) r';
+ const smsBudgetSQL='select reserve_outbound_attempt($1,$2,$3) r';
  const sid='SM'+'a'.repeat(32), digest='c'.repeat(64);
  ok((await c.query(claimSQL,[sid,digest])).rows[0].r.reason==='outreach_disabled');
  ok((await c.query(reserveSQL,[null,null,'nobody@example.test',null])).rows[0].r.reason==='outreach_disabled');
+ ok((await c.query(smsBudgetSQL,['sms',randomUUID(),2])).rows[0].r.reason==='outreach_disabled');
  let denied=false;try{await c.query("update automation_controls set enabled=true")}catch(e){denied=e.code==='42501'}ok(denied);
  const rates=await concurrent(rateSQL,Array.from({length:8},()=>['a'.repeat(64),3,600]));
  ok(rates.filter(r=>r.allowed).length===3);ok(rates.every(r=>r.retry_after>0));
@@ -38,6 +40,12 @@ async function concurrent(sql,args){return Promise.all(args.map(async values=>{
  await c.query("update request_rate_buckets set expires_at=now()-interval '1 second'");
  ok((await c.query(rateSQL,['a'.repeat(64),3,600])).rows[0].r.allowed);
  await c.query("update automation_controls set enabled=true where name='outreach'");
+ const smsKeys=Array.from({length:8},()=>randomUUID());
+ const smsBudgets=await concurrent(smsBudgetSQL,smsKeys.map(key=>['sms',key,2]));
+ ok(smsBudgets.filter(r=>r.ok).length===2);ok(smsBudgets.filter(r=>r.reason==='daily_cap').length===6);
+ const reservedKey=smsKeys[smsBudgets.findIndex(r=>r.ok)];
+ ok(!(await c.query(smsBudgetSQL,['sms',reservedKey,3])).rows[0].r.ok);
+ ok((await c.query('select count(*)::int n from outbound_attempts')).rows[0].n===2);
  const claims=await concurrent(claimSQL,Array.from({length:8},()=>[sid,digest]));
  ok(claims.filter(r=>r.ok).length===1);ok(claims.filter(r=>r.reason==='duplicate').length===7);
  ok((await c.query(claimSQL,[sid,'d'.repeat(64)])).rows[0].r.reason==='payload_conflict');
@@ -59,7 +67,9 @@ async function concurrent(sql,args){return Promise.all(args.map(async values=>{
  const signal=(await c.query("update outreach_campaigns set status='active' where slug='estate-attorney-signal' returning id")).rows[0];
  ok((await c.query(reserveSQL,[signal.id,contacts[10].id,contacts[10].email,draft.id])).rows[0].r.reason==='draft_changed');
  await c.query("update outreach_drafts set status='approved' where id=$1",[draft.id]);
- ok((await c.query(reserveSQL,[signal.id,contacts[10].id,contacts[10].email,draft.id])).rows[0].r.ok);
+ const draftReservation=(await c.query(reserveSQL,[signal.id,contacts[10].id,contacts[10].email,draft.id])).rows[0].r;
+ ok(draftReservation.ok);ok(draftReservation.reserved_subject==='Test' && draftReservation.reserved_body_text==='Test');
+ ok((await c.query('select send_id from outreach_drafts where id=$1',[draft.id])).rows[0].send_id===draftReservation.id);
  ok(!(await c.query(reserveSQL,[signal.id,contacts[10].id,contacts[10].email,draft.id])).rows[0].r.ok);
  await c.query("update outreach_campaigns set status='paused' where id=$1",[campaigns[1].id]);
  ok((await c.query(reserveSQL,[campaigns[1].id,contacts[11].id,contacts[11].email,null])).rows[0].r.reason==='campaign_inactive');
@@ -92,7 +102,7 @@ async function concurrent(sql,args){return Promise.all(args.map(async values=>{
  ok((await c.query(paidSQL,['pilot-key'])).rows[0].r.reason==='missing_or_ambiguous_staging');
  for(const role of ['anon','authenticated']){
   await c.query('set role '+role);
-  for(const [sql,values] of [[rateSQL,['b'.repeat(64),2,600]],[claimSQL,[sid,digest]],[reserveSQL,[null,null,'x@example.test',null]],[paidSQL,['pilot-key']],['select * from automation_controls',[]],['select * from request_rate_buckets',[]],['select * from sms_webhook_claims',[]]]){
+  for(const [sql,values] of [[rateSQL,['b'.repeat(64),2,600]],[claimSQL,[sid,digest]],[reserveSQL,[null,null,'x@example.test',null]],[smsBudgetSQL,['sms',randomUUID(),2]],[paidSQL,['pilot-key']],['select * from automation_controls',[]],['select * from request_rate_buckets',[]],['select * from sms_webhook_claims',[]],['select * from outbound_attempts',[]]]){
    let forbidden=false;try{await c.query(sql,values)}catch(e){forbidden=e.code==='42501'}ok(forbidden);
   }
   await c.query('reset role');

@@ -14,6 +14,7 @@ function load(file, stubs = {}) {
   const req = (id) => {
     if (id in stubs) return stubs[id]
     if (id === '@/lib/message-guards') return { outreachEnabled: () => true }
+    if (id === '@/lib/paid-data') return { paidDataEnabled: async () => false }
     if (id.startsWith('@/')) throw new Error(`unstubbed import ${id}`)
     return require(id)
   }

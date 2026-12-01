@@ -16,6 +16,7 @@
 // The outbound bridge passes its own URLs when the call is placed.
 
 import { NextRequest, NextResponse, after } from "next/server"
+import { outreachEnabled } from "@/lib/message-guards"
 import {
   HANGUP_TWIML, RECORDING_NOTICE, bridgeTwiml, digits10, inboundTwiml, inboundWhisper, sayTwiml, toE164, voicemailTwiml,
   processRecording, processUnanswered,
@@ -34,6 +35,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ste
   const step = (await params).step
   const form = Object.fromEntries(new URLSearchParams(await req.text()))
   if (!verifyTwilio(req, form)) return new NextResponse("Forbidden", { status: 403 })
+  // No bridge leg, recording/AI work or paid forwarding while the release is parked.
+  // Continue accepting terminal status callbacks so existing call records settle.
+  if (!outreachEnabled() && step !== "status") return twiml(HANGUP_TWIML)
 
   const callId = req.nextUrl.searchParams.get("c") || ""
   const base = siteBase(req)

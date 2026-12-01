@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { submitGeneralInquiry } from "@/lib/inbound-forms"
 import { getClientIp, guardPublicForm } from "@/lib/public-form-guard"
 import { HUB_FAQ } from "@/app/v2/situations"
+import { paidDataEnabled } from "@/lib/paid-data"
 
 export const dynamic = "force-dynamic"
 
@@ -85,6 +86,9 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  if (!await paidDataEnabled()) {
+    return NextResponse.json({ ok: false, error: "Chat is unavailable. Please use the contact form." }, { status: 503 })
+  }
   const apiKey = (process.env.OPENAI_API_KEY || "").trim()
   if (!apiKey) {
     console.error("OPENAI_API_KEY not set; chat unavailable")

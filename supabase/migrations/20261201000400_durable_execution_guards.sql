@@ -91,7 +91,7 @@ begin
   end if;
   if p_draft_id is not null then
     select * into v_draft from public.outreach_drafts where id=p_draft_id for update;
-    if not found or v_draft.status <> 'approved' or v_draft.contact_id is distinct from p_contact_id
+    if not found or v_draft.status <> 'approved' or v_draft.send_id is not null or v_draft.contact_id is distinct from p_contact_id
        or v_draft.to_email is distinct from v_email
        or v_campaign.slug is distinct from (case v_draft.signal when 'probate_notice' then 'estate-attorney-signal'
           when 'trustee_case' then 'trustee-signal' else null end) then
@@ -115,12 +115,50 @@ begin
     values(p_campaign_id,p_contact_id,p_draft_id,'email',v_email,'queued')
     on conflict do nothing returning id into v_id;
   if v_id is null then return jsonb_build_object('ok',false,'reason','already_reserved'); end if;
+  if p_draft_id is not null then
+    update public.outreach_drafts set send_id=v_id,updated_at=clock_timestamp() where id=p_draft_id;
+  end if;
+  return jsonb_build_object('ok',true,'id',v_id,
+    'reserved_subject',case when p_draft_id is not null then v_draft.subject else v_campaign.subject end,
+    'reserved_body_text',case when p_draft_id is not null then v_draft.body_text else v_campaign.body_text end);
+end $$;
+
+create table public.outbound_attempts (
+  id uuid primary key default gen_random_uuid(),
+  channel text not null check(channel='sms'),
+  attempt_key uuid not null unique,
+  budget_day date not null,
+  reserved_at timestamptz not null default clock_timestamp()
+);
+create index outbound_attempts_budget on public.outbound_attempts(channel,budget_day);
+alter table public.outbound_attempts enable row level security;
+revoke all on public.outbound_attempts from public,anon,authenticated,service_role;
+grant select on public.outbound_attempts to service_role;
+create function public.reserve_outbound_attempt(p_channel text,p_key uuid,p_limit integer)
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare d date := (clock_timestamp() at time zone 'UTC')::date; n integer; v_id uuid;
+begin
+  if not coalesce((select enabled from public.automation_controls where name='outreach'),false) then
+    return jsonb_build_object('ok',false,'reason','outreach_disabled');
+  end if;
+  if p_channel is distinct from 'sms' or p_key is null or p_limit is null or p_limit not between 1 and 500 then
+    raise exception 'Invalid outbound reservation' using errcode='22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('outbound:'||p_channel||':'||d::text,0));
+  if exists(select 1 from public.outbound_attempts where attempt_key=p_key) then
+    return jsonb_build_object('ok',false,'reason','already_reserved');
+  end if;
+  select count(*) into n from public.outbound_attempts where channel=p_channel and budget_day=d;
+  if n>=p_limit then return jsonb_build_object('ok',false,'reason','daily_cap'); end if;
+  insert into public.outbound_attempts(channel,attempt_key,budget_day) values(p_channel,p_key,d) returning id into v_id;
   return jsonb_build_object('ok',true,'id',v_id);
 end $$;
 
 revoke all on function public.consume_request_limit(text,integer,integer),
-  public.claim_sms_webhook(text,text),public.reserve_outreach_send(uuid,uuid,text,uuid) from public,anon,authenticated;
+  public.claim_sms_webhook(text,text),public.reserve_outreach_send(uuid,uuid,text,uuid),
+  public.reserve_outbound_attempt(text,uuid,integer) from public,anon,authenticated;
 grant execute on function public.consume_request_limit(text,integer,integer),
-  public.claim_sms_webhook(text,text),public.reserve_outreach_send(uuid,uuid,text,uuid) to service_role;
+  public.claim_sms_webhook(text,text),public.reserve_outreach_send(uuid,uuid,text,uuid),
+  public.reserve_outbound_attempt(text,uuid,integer) to service_role;
 notify pgrst,'reload schema';
 commit;

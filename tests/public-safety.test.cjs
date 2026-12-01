@@ -4,11 +4,30 @@ const fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto'),
 const {NextRequest,NextResponse}=require('next/server');
 function load(file,stubs={},env={}){
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText;
- const mod={exports:{}};vm.runInNewContext(code,{module:mod,exports:mod.exports,process:{env},URL,console,
+ const mod={exports:{}};vm.runInNewContext(code,{module:mod,exports:mod.exports,process:{env},URL,URLSearchParams,console,
   require:id=>{if(id in stubs)return stubs[id];if(id==='next/server')return{NextRequest,NextResponse};if(id==='node:crypto')return crypto;throw Error('Unexpected dependency '+id)}}, {filename:file});return mod.exports;
 }
 const req=(origin='https://falco.llc')=>new NextRequest('https://falco.llc/api/crm/login',{method:'POST',headers:{origin,'x-forwarded-for':'192.0.2.10'},body:JSON.stringify({password:'synthetic'})});
 const env={FALCO_SESSION_SECRET:'synthetic-key-not-production',NODE_ENV:'production'};
+test('paid providers need both deployment and database permission and fail closed on outages',async()=>{
+ for(const flag of [undefined,'0','true','1'])for(const result of [{data:{enabled:true},error:null},{data:{enabled:false},error:null},{data:null,error:{}},null]){
+  let reads=0;const db={from(){reads++;return{select(){return this},eq(){return this},async maybeSingle(){if(!result)throw Error('down');return result}}}};
+  const guard=load('src/lib/paid-data.ts',{'server-only':{},'@/lib/supabase-admin':{supabaseAdmin:db}},{FALCO_PAID_DATA_ENABLED:flag});
+  assert.equal(await guard.paidDataEnabled(),flag==='1' && result?.data?.enabled===true && !result?.error);
+  assert.equal(reads,flag==='1'?1:0);
+ }
+});
+test('valid voice callbacks cannot forward or process recordings while outreach is off',async()=>{
+ const route=load('src/app/api/voice/[step]/route.ts',{
+  '@/lib/message-guards':{outreachEnabled:()=>false},
+  '@/lib/crm-calls':{HANGUP_TWIML:'<Response><Hangup/></Response>'},
+  '@/lib/crm-calls-server':new Proxy({verifyTwilio:()=>true},{get:(o,k)=>k in o?o[k]:()=>{throw Error('No call processing while off')}}),
+ });
+ for(const step of ['bridge','inbound','recording','dial-done']){
+  const res=await route.POST(new NextRequest('https://falco.llc/api/voice/'+step,{method:'POST',body:'CallSid=synthetic'}),{params:Promise.resolve({step})});
+  assert.equal(res.status,200);assert.match(await res.text(),/Hangup/);
+ }
+});
 test('rate limit is shared across new application instances and stores only a keyed hash',async()=>{
  let count=0;const keys=[];const db={rpc:async(name,args)=>{assert.equal(name,'consume_request_limit');keys.push(args.p_key);return{data:{allowed:++count<=1,retry_after:600},error:null}}};
  const one=load('src/lib/public-form-guard.ts',{'@/lib/supabase-admin':{supabaseAdmin:db}},env);
