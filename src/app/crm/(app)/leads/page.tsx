@@ -5,7 +5,7 @@
 
 import Link from "next/link"
 import {
-  BUCKETS, LAND_REVIEW_PAGE_SIZE, PP_LANE_LABEL, VIEWS, bucketCounts, latestOpportunityDay, listBucket, listLeads, viewCounts,
+  BUCKETS, FL_COUNTIES, LAND_REVIEW_PAGE_SIZE, PP_LANE_LABEL, VIEWS, bucketCounts, latestOpportunityDay, listBucket, listLeads, viewCounts,
   type BucketKey, type BucketRow, type GradeFilter, type LeadRow, type ViewKey,
 } from "@/lib/crm-data"
 import { Icon } from "@/app/crm/icons"
@@ -27,7 +27,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const bucket = BUCKETS.find((b) => b.key === sp.view)?.key as BucketKey | undefined
   const view = (VIEWS.some((v) => v.key === sp.view) ? sp.view : "all") as ViewKey
   const current = bucket ?? view
-  const county = sp.county && COUNTIES.includes(sp.county) ? sp.county : undefined
+  const counties = view === "florida" ? FL_COUNTIES : COUNTIES
+  const county = sp.county && counties.includes(sp.county) ? sp.county : undefined
   const q = sp.q?.trim().slice(0, 80) || undefined
   const grade = GRADES.some((g) => g.key === sp.grade) ? (sp.grade as GradeFilter) : undefined
 
@@ -76,6 +77,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             </Link>
           ))}
           <Link href="/crm/leads/research">Research</Link>
+          {view === "florida" && <Link href="/crm/leads/research/florida">Florida research</Link>}
         </nav>
       ) : null}
       {bucket === "land" && <nav className="crm-views" aria-label="Land qualification">
@@ -106,7 +108,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         </div>
         <select className="crm-select" name="county" defaultValue={county ?? ""}>
           <option value="">All counties</option>
-          {COUNTIES.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
+          {counties.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
         </select>
         {(bucket === "commercial" || bucket === "land") && bucketData ? (
           <select className="crm-select" name="type" defaultValue={typeKey ?? ""} aria-label="Distress type">

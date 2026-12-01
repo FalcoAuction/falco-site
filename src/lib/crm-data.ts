@@ -48,7 +48,7 @@ export type ViewKey = "all" | "soon" | "foreclosure" | "estate" | "tax" | "court
 // Florida counties the FL bots stage (lowercased as lead_opportunities
 // stores them). Florida leads get their own view and stay out of the
 // Tennessee views, so the Middle TN dial lists are unchanged.
-export const FL_COUNTIES = ["miami-dade", "broward", "palm beach", "hillsborough", "orange", "pinellas", "duval", "lee", "collier", "sarasota"]
+export const FL_COUNTIES = ["miami-dade", "broward", "palm beach", "hillsborough", "orange", "pinellas", "duval", "lee", "collier", "sarasota", "citrus"]
 const FL_IN = `(${FL_COUNTIES.map((c) => `"${c}"`).join(",")})`
 export type BucketKey = "commercial" | "land" | "assets"
 export const BUCKETS: { key: BucketKey; label: string }[] = [

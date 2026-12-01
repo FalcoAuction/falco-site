@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Head } from "@/app/crm/ui"
 
 const QUEUES: { href: string; title: string; what: string }[] = [
+  { href: "/crm/leads/research/florida", title: "Florida research", what: "Hillsborough, Pinellas and Citrus filings, plus historical Miami-Dade tax notices." },
   { href: "/crm/leads/research/church", title: "Church closure research", what: "Church closures from conference resolutions, not yet tied to a sale." },
   { href: "/crm/leads/research/receiver", title: "Shelby receiver eligibility", what: "County tax parcels matched to the court receiver roster." },
   { href: "/crm/leads/knoxville", title: "Knoxville hearing research", what: "Property hearing records waiting on a city document and parcel." },
