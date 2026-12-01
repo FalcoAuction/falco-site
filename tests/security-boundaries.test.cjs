@@ -295,7 +295,7 @@ const smsCalls = load('src/lib/crm-calls.ts')
 function inboundWorld(o = {}) {
   const w = { writes: [], settled: [], providers: [], effects: [], freshReads: 0 }
   const lead = { pipeline_lead_key: 'synthetic-lead', phone: PHONE, phone_metadata: o.metadata ?? {}, trustee_sale_date: null }
-  const db = { rpc: async () => ({ data: { ok: true } }), from(table) {
+  const db = { rpc: async () => ({ data: { ok: true, id: 'synthetic-reservation' } }), from(table) {
     let columns, write
     const q = {
       in() { return q }, select(c) { columns = c; return q }, eq() { return q }, or() { return q }, limit() { return q }, order() { return q }, maybeSingle() { return q },
@@ -319,6 +319,7 @@ function inboundWorld(o = {}) {
       '@/lib/supabase-admin': { supabaseAdmin: db }, '@/lib/crm-calls': smsCalls,
       '@/lib/trustee-notice': { trusteeNoticeHold: (pm) => pm?.hold || null },
       '@/lib/sms-outreach': { settleSequenceOnInbound: async (...args) => w.settled.push(args) },
+      '@/lib/paid-data': { paidDataEnabled: async () => true },
       '@/lib/falco-sales-brain': { FALCO_SALES_BRAIN_SYSTEM_PROMPT: 'Synthetic', buildLeadContext: () => ({}), buildComposeUserMessage: () => 'Synthetic' },
     },
     fetchImpl: async (url, init) => {

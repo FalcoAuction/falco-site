@@ -19,7 +19,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { outreachEnabled, claimSmsWebhook } from "@/lib/message-guards"
+import { outreachEnabled, claimSmsWebhook, reserveSmsAttempt } from "@/lib/message-guards"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -131,6 +131,8 @@ async function notifyCarrierFailure(
     `FALCO ${status} · ${to}\n` +
     `${errorCode ? `Code ${errorCode}: ` : ""}${errorMessage.slice(0, 120)}\n` +
     `SID ${sid.slice(0, 10)}…`
+  const reservation = await reserveSmsAttempt()
+  if (!reservation.ok) return
   try {
     await fetch(
       `https://api.twilio.com/2010-04-01/Accounts/${twSid}/Messages.json`,

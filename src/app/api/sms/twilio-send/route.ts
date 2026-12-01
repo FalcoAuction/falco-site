@@ -38,7 +38,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getDialerOrOperatorSession } from "@/lib/dialer-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { quietHours } from "@/lib/crm-calls"
-import { outreachEnabled, OUTREACH_DISABLED } from "@/lib/message-guards"
+import { outreachEnabled, OUTREACH_DISABLED, reserveSmsAttempt } from "@/lib/message-guards"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -174,6 +174,9 @@ export async function POST(req: NextRequest) {
   // (sent → delivered, or failed/undelivered) so we can track which
   // sends actually landed vs got carrier-filtered.
   const statusCallback = `https://${req.headers.get("host") || "falco.llc"}/api/sms/twilio-status`
+  const reservation = await reserveSmsAttempt()
+  if (!reservation.ok) return NextResponse.json({ error: `SMS reservation refused: ${reservation.reason}` },
+    { status: reservation.reason === "unavailable" ? 503 : 409 })
   const tw = await fetch(
     `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
     {

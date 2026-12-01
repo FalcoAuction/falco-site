@@ -108,6 +108,8 @@ export function approvalDeps(o: { host: string; mode: "legacy" | "crm" }): Appro
       await db.from("sms_messages").update({ status: "pending_approval", twilio_status: null, body: originalBody })
         .eq("id", id).eq("status", "manually_sent").eq("twilio_status", "sending")
     },
+    // The shared provider hook reserves one SMS slot per part. Do not
+    // reserve again here, or approvals would consume twice their budget.
     send: (toPhone, body) => sendTwilioSms(toPhone, body, o.host),
     pause: (ms) => new Promise((r) => setTimeout(r, ms)),
     markSent: async (id, patch) => { await db.from("sms_messages").update(patch).eq("id", id) },

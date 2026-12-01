@@ -38,7 +38,8 @@ import {
 import type { DialerLeadView } from "@/lib/dialer-types"
 import { settleSequenceOnInbound } from "@/lib/sms-outreach"
 import { dncReason, quietHours } from "@/lib/crm-calls"
-import { outreachEnabled, claimSmsWebhook } from "@/lib/message-guards"
+import { outreachEnabled, claimSmsWebhook, reserveSmsAttempt } from "@/lib/message-guards"
+import { paidDataEnabled } from "@/lib/paid-data"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -112,6 +113,8 @@ async function notifyPatrick(args: {
     `"${inboundSnip}"\n` +
     actionLine
 
+  const reservation = await reserveSmsAttempt()
+  if (!reservation.ok) return
   try {
     await fetch(
       `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
@@ -322,7 +325,10 @@ export async function POST(req: NextRequest) {
     if (loggingFailed) return new NextResponse("Inbound storage unavailable", { status: 503 })
     const claim = autoSendEnabled ? await claimSmsWebhook(messageSid, formParams) : null
     if (claim && !claim.ok && claim.reason === "unavailable") return new NextResponse("Webhook claim unavailable", { status: 503 })
-    return twimlResponse(claim?.ok ?
+    // TwiML confirmations are outbound attempts too. Suppression above
+    // succeeds even when no budget is available for a confirmation.
+    const confirmation = claim?.ok ? await reserveSmsAttempt() : null
+    return twimlResponse(confirmation?.ok ?
       STOP_CONFIRMATION_TWIML(
         "Got it. You won't get any more texts from FALCO. If anything changes, reply START."
       ) : EMPTY_TWIML
@@ -389,6 +395,7 @@ export async function POST(req: NextRequest) {
     console.error("OPENAI_API_KEY not set; cannot auto-draft")
     return twimlResponse(EMPTY_TWIML)
   }
+  if (!(await paidDataEnabled())) return twimlResponse(EMPTY_TWIML)
 
   // Build lead context
   const leadView = {
@@ -594,6 +601,8 @@ export async function POST(req: NextRequest) {
   // ───── Auto-send via Twilio ─────────────────────────────────────────
   if (!outreachEnabled()) return twimlResponse(EMPTY_TWIML)
   const statusCallback = `https://${req.headers.get("host") || "falco.llc"}/api/sms/twilio-status`
+  const reservation = await reserveSmsAttempt()
+  if (!reservation.ok) return twimlResponse(EMPTY_TWIML)
   try {
     const tw = await fetch(
       `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,

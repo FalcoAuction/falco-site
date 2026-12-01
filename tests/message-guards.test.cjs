@@ -65,6 +65,7 @@ test('global switch accepts only the exact string 1, before RPC/provider work', 
     const guard = load('src/lib/message-guards.ts', { env, db })
     assert.equal(guard.outreachEnabled(), false)
     assert.equal((await guard.claimSmsWebhook(SID, {})).reason, 'outreach_disabled')
+    assert.equal((await guard.reserveSmsAttempt()).reason, 'outreach_disabled')
     assert.equal((await guard.reserveOutreachSend({ campaignId: 'c', contactId: 'k', email: 'x@example.test' })).reason, 'outreach_disabled')
     assert.equal((await load('src/lib/sms-outreach.ts', { env, db }).sendTwilioSms(PHONE, 'Synthetic')).ok, false)
     for (const route of ['src/app/api/crm/calls/route.ts', 'src/app/api/sms/twilio-send/route.ts',
@@ -100,6 +101,7 @@ test('RPC errors, exceptions, missing or ambiguous payloads fail closed', async 
     { data: { ok: true }, error: { message: 'SQL failed' } }, new Error('transport')]) {
     const guard = load('src/lib/message-guards.ts', { env: ENV, db: { rpc: async () => { if (result instanceof Error) throw result; return result } } })
     assert.equal((await guard.claimSmsWebhook(SID, {})).ok, false)
+    assert.equal((await guard.reserveSmsAttempt()).ok, false)
     assert.equal((await guard.reserveOutreachSend({ campaignId: 'c', contactId: 'k', email: 'x@example.test' })).ok, false)
   }
   for (const data of [{ ok: true }, { ok: true, id: 'id' }, { ok: true, id: 'id', reserved_subject: 1, reserved_body_text: 'body' }]) {
@@ -183,17 +185,23 @@ test('email previews work when outreach is disabled and never reserve', async ()
   }
 })
 
-function webhookWorld({ enabled = '1', status = false, rpcResult, stopFailure = false, logFailure = false } = {}) {
-  const w = { providers: [], writes: [], claims: [], settled: [], stopFailure }
+function webhookWorld({ enabled = '1', status = false, rpcResult, stopFailure = false, logFailure = false, budgetResult, unknown = false, paid = true } = {}) {
+  const w = { providers: [], writes: [], claims: [], budgets: [], settled: [], stopFailure }
   const lead = { pipeline_lead_key: 'slug', phone: PHONE, phone_metadata: {}, trustee_sale_date: null }
   const claimed = new Set()
-  const db = queryDb((table) => ({ data: table === 'homeowner_requests' ? lead : [] }), (table, mutation) => {
+  const db = queryDb((table) => ({ data: table === 'homeowner_requests' ? (unknown ? null : lead) : [] }), (table, mutation) => {
     w.writes.push({ table, ...mutation })
     if (table === 'sms_messages' && logFailure) return { error: { message: 'temporary log failure' } }
     if (table === 'homeowner_requests' && w.stopFailure) { w.stopFailure = false; return { error: { message: 'temporary failure' } } }
     return { error: null }
   })
   db.rpc = async (name, args) => {
+    if (name === 'reserve_outbound_attempt') {
+      w.budgets.push(args)
+      if (budgetResult instanceof Error) throw budgetResult
+      if (typeof budgetResult === 'function') return budgetResult(w.budgets.length)
+      return budgetResult ?? { data: { ok: true, id: `reservation-${w.budgets.length}` } }
+    }
     w.claims.push({ name, args })
     if (rpcResult) { if (rpcResult instanceof Error) throw rpcResult; return rpcResult }
     if (claimed.has(args.p_sid)) return { data: { ok: false, reason: 'duplicate' } }
@@ -206,6 +214,7 @@ function webhookWorld({ enabled = '1', status = false, rpcResult, stopFailure = 
     const route = load(`src/app${path}/route.ts`, { env: { ...ENV, FALCO_OUTREACH_ENABLED: enabled }, db,
       stubs: {
         '@/lib/sms-outreach': { settleSequenceOnInbound: async (...args) => w.settled.push(args) },
+        '@/lib/paid-data': { paidDataEnabled: async () => paid },
         '@/lib/crm-calls': { dncReason: () => null, quietHours: () => false },
         '@/lib/trustee-notice': { trusteeNoticeHold: () => null },
         '@/lib/falco-sales-brain': { buildLeadContext: () => ({}), buildComposeUserMessage: () => 'Synthetic', FALCO_SALES_BRAIN_SYSTEM_PROMPT: 'Synthetic' },
@@ -225,6 +234,7 @@ test('webhook redeliveries across fresh handlers run AI and notifications only o
   assert.ok(responses.every((r) => r.status === 200))
   assert.deepEqual(w.providers, ['ai', PHONE, NOTIFY])
   assert.equal(w.claims.length, 3)
+  assert.equal(w.budgets.length, 2, 'owner reply and operator notification each consume one SMS attempt')
 })
 
 test('callback status remains logged while notifications are disabled or deduplicated', async () => {
@@ -233,6 +243,7 @@ test('callback status remains logged while notifications are disabled or dedupli
     await w.run(); await w.run(); await w.run('Thanks', { MessageStatus: 'undelivered' })
     assert.equal(w.writes.length, 3)
     assert.deepEqual(w.providers, enabled === '1' ? [NOTIFY] : [])
+    assert.equal(w.budgets.length, enabled === '1' ? 1 : 0)
   }
 })
 
@@ -283,4 +294,102 @@ test('reserved drafts cannot be edited and unclaimed edits use a conditional upd
     assert.equal(writes.length, reserved ? 0 : 1)
     if (!reserved) assert.equal(writes[0].filters.send_id, null)
   }
+})
+
+test('SMS cap uses the existing setting, defaults to 75 and clamps consistently to 1..500', async () => {
+  for (const [configured, expected] of [[undefined, 75], ['', 75], ['garbage', 75], ['Infinity', 75],
+    ['0', 1], ['-10', 1], ['0.5', 1], ['15', 15], [' 25 ', 25], ['30.8', 30], ['501', 500], ['10000', 500]]) {
+    const calls = []
+    const db = queryDb(() => ({ data: null, count: 0 }))
+    db.rpc = async (name, args) => { calls.push({ name, args }); return { data: { ok: true, id: 'reservation' } } }
+    const options = { env: { ...ENV, FALCO_SMS_DAILY_CAP: configured }, db }
+    const guard = load('src/lib/message-guards.ts', options)
+    assert.equal(guard.smsDailyCap(), expected)
+    const preview = await load('src/lib/sms-outreach.ts', options).dailyCapRemaining()
+    assert.equal(preview.cap, Math.min(15, expected), 'preview trust ramp keeps the same clamped ceiling')
+    await guard.reserveSmsAttempt(); await guard.reserveSmsAttempt()
+    assert.ok(calls.every((call) => call.name === 'reserve_outbound_attempt' && call.args.p_channel === 'sms' && call.args.p_limit === expected))
+    assert.notEqual(calls[0].args.p_key, calls[1].args.p_key)
+    assert.match(calls[0].args.p_key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    assert.deepEqual(Object.keys(calls[0].args).sort(), ['p_channel', 'p_key', 'p_limit'])
+  }
+})
+
+const deniedBudgets = [new Error('transport'), { error: { message: 'SQL failure' } }, { data: null },
+  { data: { ok: true } }, { data: { ok: true, id: 12 } }, { data: { ok: 'true', id: 'x' } },
+  { data: { ok: false, reason: 'daily_limit' } }, { data: { ok: false, reason: 'outreach_disabled' } }]
+
+test('SMS helper, approval provider hook and direct route never call Twilio on reservation failure or denial', async () => {
+  for (const result of deniedBudgets) for (const path of ['shared', 'approval', 'direct']) {
+    let reserved = 0
+    const db = queryDb(() => ({ data: { phone_metadata: {} } }))
+    db.rpc = async (name) => {
+      assert.equal(name, 'reserve_outbound_attempt'); reserved++
+      if (result instanceof Error) throw result
+      return result
+    }
+    const options = { env: ENV, db }
+    const shared = load('src/lib/sms-outreach.ts', options)
+    if (path === 'shared') assert.equal((await shared.sendTwilioSms(PHONE, 'Synthetic')).ok, false)
+    else if (path === 'approval') {
+      const deps = load('src/lib/sms-draft-approval-server.ts', { ...options, stubs: { '@/lib/sms-outreach': shared } }).approvalDeps({ host: 'falco.llc', mode: 'crm' })
+      assert.equal((await deps.send(PHONE, 'Synthetic')).ok, false)
+    } else {
+      const route = load('src/app/api/sms/twilio-send/route.ts', { ...options, stubs: {
+        '@/lib/trustee-notice': { trusteeNoticeHold: () => null }, '@/lib/crm-calls': { quietHours: () => false },
+      } })
+      const res = await route.POST(request('/api/sms/twilio-send', { slug: 'slug', to_phone: PHONE, body: 'Synthetic' }))
+      assert.ok([409, 503].includes(res.status))
+    }
+    assert.equal(reserved, 1, path)
+  }
+})
+
+test('webhook owner replies, notifications and STOP confirmations require SMS reservations', async () => {
+  for (const budgetResult of deniedBudgets) for (const kind of ['owner', 'unknown', 'status', 'stop']) {
+    const w = webhookWorld({ budgetResult, unknown: kind === 'unknown', status: kind === 'status' })
+    const res = await w.run(kind === 'stop' ? 'STOP' : 'Thanks')
+    assert.doesNotMatch(await res.text(), /<Message>/)
+    assert.deepEqual(w.providers, kind === 'owner' ? ['ai'] : [], kind)
+    assert.equal(w.budgets.length, 1, kind)
+    if (kind === 'stop') assert.equal(w.writes.filter((x) => x.table === 'homeowner_requests' && x.row.phone_metadata.dnc).length, 1)
+  }
+})
+
+test('owner SMS and operator notification share the same channel budget', async () => {
+  const w = webhookWorld({ budgetResult: (n) => ({ data: n === 1 ? { ok: true, id: 'one-slot' } : { ok: false, reason: 'daily_limit' } }) })
+  await w.run()
+  assert.deepEqual(w.providers, ['ai', PHONE])
+  assert.equal(w.budgets.length, 2)
+  assert.ok(w.budgets.every((b) => b.p_channel === 'sms' && b.p_limit === 75))
+})
+
+test('each provider attempt consumes one reservation even when Twilio fails; approval hook does not reserve twice', async () => {
+  for (const approved of [false, true]) for (const failure of ['http', 'timeout']) {
+    const calls = [], providers = []
+    const db = { rpc: async (name, args) => { calls.push({ name, args }); return { data: { ok: true, id: `attempt-${calls.length}` } } } }
+    const options = { env: ENV, db, fetchImpl: async (url) => {
+      assert.equal(calls.length, providers.length + 1, 'reservation exists before every provider call')
+      providers.push(url)
+      if (failure === 'timeout') throw new Error('Uncertain delivery')
+      return Response.json({ message: 'Failed' }, { status: 502 })
+    } }
+    const shared = load('src/lib/sms-outreach.ts', options)
+    const send = approved ? load('src/lib/sms-draft-approval-server.ts', { ...options, stubs: { '@/lib/sms-outreach': shared } })
+      .approvalDeps({ host: 'falco.llc', mode: 'crm' }).send : shared.sendTwilioSms
+    assert.equal((await send(PHONE, 'First part')).ok, false)
+    assert.equal((await send(PHONE, 'Second independent attempt')).ok, false)
+    assert.equal(calls.length, 2)
+    assert.equal(providers.length, 2)
+    assert.ok(calls.every((c) => c.name === 'reserve_outbound_attempt'), 'no release RPC')
+  }
+})
+
+test('disabled paid data blocks webhook AI even when outreach and delivery claim are enabled', async () => {
+  const w = webhookWorld({ paid: false })
+  assert.equal((await w.run()).status, 200)
+  assert.equal(w.claims.length, 1)
+  assert.deepEqual(w.providers, [])
+  assert.deepEqual(w.budgets, [])
+  assert.equal(w.writes.filter((x) => x.row.direction === 'out').length, 0)
 })

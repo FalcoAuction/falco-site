@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 
 /** A separate opt-in from carrier registration, campaign and licensing gates. */
@@ -11,6 +11,31 @@ export const OUTREACH_DISABLED = "Outreach is disabled. Nothing was sent."
 type Refused = { ok: false; reason: string }
 type Claim = { ok: true } | Refused
 type Reservation = { ok: true; id: string; reserved_subject: string | null; reserved_body_text: string } | Refused
+
+/** One shared UTC-day cap across replies, notifications, manual and campaign SMS. */
+export function smsDailyCap(): number {
+  const configured = (process.env.FALCO_SMS_DAILY_CAP ?? "").trim()
+  const value = configured ? Number(configured) : NaN
+  return Number.isFinite(value) ? Math.min(500, Math.max(1, Math.floor(value))) : 75
+}
+
+/** Reserve immediately before each provider attempt, including each multipart
+ * message and operator notification. Never release a failed/uncertain attempt. */
+export async function reserveSmsAttempt(): Promise<{ ok: true; id: string } | Refused> {
+  if (!outreachEnabled()) return { ok: false, reason: "outreach_disabled" }
+  if (!supabaseAdmin) return { ok: false, reason: "unavailable" }
+  try {
+    const { data, error } = await supabaseAdmin.rpc("reserve_outbound_attempt", {
+      p_channel: "sms", p_key: randomUUID(), p_limit: smsDailyCap(),
+    })
+    if (error || !data || typeof data.ok !== "boolean") return { ok: false, reason: "unavailable" }
+    if (data.ok !== true) return { ok: false, reason: typeof data.reason === "string" ? data.reason : "unavailable" }
+    if (typeof data.id !== "string" || !data.id) return { ok: false, reason: "unavailable" }
+    return { ok: true, id: data.id }
+  } catch {
+    return { ok: false, reason: "unavailable" }
+  }
+}
 
 /** Only a SID and digest enter the claim table, never the message or phone. */
 export async function claimSmsWebhook(sid: string, fields: Record<string, string>): Promise<Claim> {

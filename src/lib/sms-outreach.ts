@@ -5,7 +5,7 @@
 // compliance rails (quiet hours, DNC, A2P gate, STOP handling) hard.
 
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { outreachEnabled, OUTREACH_DISABLED } from "@/lib/message-guards"
+import { outreachEnabled, OUTREACH_DISABLED, reserveSmsAttempt, smsDailyCap } from "@/lib/message-guards"
 
 // ───────────────────────── Send windows ──────────────────────────────
 // TN is Central time. Crude CDT offset (UTC-5) — matches the existing
@@ -45,8 +45,7 @@ export async function dailyCapRemaining(): Promise<{
   sentToday: number
   remaining: number
 }> {
-  const envCap = parseInt(process.env.FALCO_SMS_DAILY_CAP || "", 10)
-  const ceiling = Number.isFinite(envCap) && envCap > 0 ? envCap : 75
+  const ceiling = smsDailyCap()
 
   let firstSend: string | null = null
   let sentToday = 0
@@ -61,16 +60,15 @@ export async function dailyCapRemaining(): Promise<{
       .maybeSingle()
     firstSend = first?.created_at ?? null
 
-    const midnightCt = new Date()
-    midnightCt.setUTCHours(5, 0, 0, 0) // midnight CT (UTC-5)
-    if (midnightCt.getTime() > Date.now()) {
-      midnightCt.setUTCDate(midnightCt.getUTCDate() - 1)
-    }
+    // Preview/ramp only. Every real attempt takes an atomic shared UTC-day
+    // reservation, including failed sends absent from this message log.
+    const midnightUtc = new Date()
+    midnightUtc.setUTCHours(0, 0, 0, 0)
     const { count } = await supabaseAdmin
       .from("sms_messages")
       .select("id", { count: "exact", head: true })
       .eq("direction", "out")
-      .gte("created_at", midnightCt.toISOString())
+      .gte("created_at", midnightUtc.toISOString())
     sentToday = count ?? 0
   }
 
@@ -181,6 +179,8 @@ export async function sendTwilioSms(
     return { ok: false, code: null, error: "twilio env missing", optedOut: false }
   }
   const statusCallback = `https://${host || "falco.llc"}/api/sms/twilio-status`
+  const reservation = await reserveSmsAttempt()
+  if (!reservation.ok) return { ok: false, code: null, error: `SMS reservation refused: ${reservation.reason}`, optedOut: false }
   try {
     const resp = await fetch(
       `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
