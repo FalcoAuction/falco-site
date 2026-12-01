@@ -5,8 +5,8 @@ import "server-only"
 //
 // Two reviewers, one path. "legacy" is /api/sms/approve-draft exactly as it
 // was. "crm" is the CRM review (lead page call card, /crm/drafts) and is
-// stricter, never looser: quiet hours by both the legacy clock and real
-// Central time, and the lead check reads every do-not-call signal the click
+// stricter, never looser: Central quiet hours plus its existing earlier
+// winter cutoff, and the lead check reads every do-not-call signal the click
 // to call reads (live and staging flags, registry flags on the number, a
 // logged do_not_call), the drip's opted_out state, trustee notice holds and
 // the lead page's owner-contact hold.
@@ -23,10 +23,9 @@ import { dncReason, quietHours } from "@/lib/crm-calls"
 import { dncInputs, isCallFollowUpDraft } from "@/lib/crm-calls-server"
 import type { ApprovalDeps, DraftRow, Refusal, SequenceRow } from "@/lib/sms-draft-approval"
 
-/** The legacy approve-draft clock: 9pm-8am at a fixed UTC-5. */
+/** The legacy approval route uses the same DST-aware Central window. */
 export function legacyQuietHourCT(now = new Date()): boolean {
-  const ctHour = (now.getUTCHours() - 5 + 24) % 24
-  return ctHour < 8 || ctHour >= 21
+  return quietHours(now)
 }
 
 /** The original approve-draft lead check, unchanged. */
@@ -86,7 +85,12 @@ export function approvalDeps(o: { host: string; mode: "legacy" | "crm" }): Appro
       return (data as DraftRow | null) ?? null
     },
     a2pRegistered: () => (process.env.TWILIO_A2P_REGISTERED || "").trim() === "1",
-    quietHours: () => (o.mode === "crm" ? legacyQuietHourCT() || quietHours(new Date()) : legacyQuietHourCT()),
+    quietHours: () => {
+      const now = new Date()
+      // Preserve CRM's existing 02:00 UTC cutoff (20:00 CST / 21:00 CDT).
+      // The shared clock covers the rest of the night and the 08:00 opening.
+      return quietHours(now) || (o.mode === "crm" && now.getUTCHours() === 2)
+    },
     leadBlock: (slug, toPhone) => (o.mode === "crm" ? crmLeadBlock(slug, toPhone) : legacyLeadBlock(slug)),
     noLeadRefusal: () => (o.mode === "crm" ? { status: 409, error: "This draft is not tied to a lead, so do-not-call cannot be verified. Not sending." } : null),
     claim: async (id, body) => {

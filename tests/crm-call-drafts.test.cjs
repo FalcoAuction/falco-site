@@ -91,7 +91,6 @@ test('the CRM route and the old route call the same functions; the send is sendT
   }
   assert.match(crm, /mode: "crm"/); assert.match(old, /mode: "legacy"/)
   // the CRM mode never relaxes a check
-  assert.match(server, /quietHours: \(\) => \(o\.mode === "crm" \? legacyQuietHourCT\(\) \|\| quietHours\(new Date\(\)\) : legacyQuietHourCT\(\)\)/)
   assert.match(server, /leadBlock: \(slug, toPhone\) => \(o\.mode === "crm" \? crmLeadBlock\(slug, toPhone\) : legacyLeadBlock\(slug\)\)/)
 })
 
@@ -126,11 +125,11 @@ test('quiet hours and the A2P gate block before any check or send', async () => 
   r = await approval.approveDraft(w.deps, { id: 7, actor: 'patrick' })
   assert.deepEqual([r.ok, r.status], [false, 451]); assert.equal(w.sent.length, 0)
   for (const e of [r.error, (await approval.approveDraft(world({ quiet: true }).deps, { id: 7, actor: 'p' })).error]) assert.doesNotMatch(e, /[—–]/)
-  // the clocks: legacy fixed UTC-5, and the real Central clock the CRM adds
+  // Both routes now block 7am CST; security-boundaries covers CRM's extra cutoff.
   const srv = load('src/lib/sms-draft-approval-server.ts', serverStubs({}))
   assert.equal(srv.legacyQuietHourCT(new Date('2026-11-30T12:59:00Z')), true)
-  assert.equal(srv.legacyQuietHourCT(new Date('2026-11-30T13:00:00Z')), false, '7am CST passes the legacy clock')
-  assert.equal(calls.quietHours(new Date('2026-11-30T13:00:00Z')), true, 'but not the Central clock, so the CRM blocks it')
+  assert.equal(srv.legacyQuietHourCT(new Date('2026-11-30T13:00:00Z')), true, '7am CST is quiet for legacy approval too')
+  assert.equal(srv.legacyQuietHourCT(new Date('2026-11-30T14:00:00Z')), false, '8am CST opens the window')
 })
 
 test('edit changes the text that is sent and stored', async () => {

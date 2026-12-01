@@ -4,7 +4,7 @@
 //
 // Flow on every inbound:
 //   1. Log inbound to sms_messages + dialer_activities
-//   2. STOP keyword → flag DNC, send TwiML confirmation, done
+//   2. STOP keyword → flag DNC, confirm only if outbound is enabled, done
 //   3. Quiet hours (9pm-8am CT) → queue draft for tomorrow, no auto-send
 //   4. Call AI brain to draft reply (mode='reply')
 //   5. Run escalation checks on inbound + draft:
@@ -21,7 +21,7 @@
 //
 // Env knobs:
 //   FALCO_SMS_AUTO_SEND_THRESHOLD  (default 0.7, 0.0-1.0)
-//   FALCO_SMS_AUTO_SEND            ("0" to disable auto-send entirely)
+//   FALCO_SMS_AUTO_SEND            (exactly "1" enables AI and outbound SMS)
 // Signature verification is always required, including in local tests.
 
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
@@ -37,6 +37,7 @@ import {
 } from "@/lib/falco-sales-brain"
 import type { DialerLeadView } from "@/lib/dialer-types"
 import { settleSequenceOnInbound } from "@/lib/sms-outreach"
+import { dncReason, quietHours } from "@/lib/crm-calls"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -143,12 +144,6 @@ function twimlResponse(xml: string): NextResponse {
     status: 200,
     headers: { "Content-Type": "text/xml" },
   })
-}
-
-function isQuietHourCT(): boolean {
-  const utcHour = new Date().getUTCHours()
-  const ctHour = (utcHour - 5 + 24) % 24
-  return ctHour < 8 || ctHour >= 21
 }
 
 function verifyTwilioSignature(
@@ -285,6 +280,8 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  const autoSendEnabled = process.env.FALCO_SMS_AUTO_SEND === "1"
+
   // ───── STOP keyword → flag DNC + confirm ────────────────────────────
   if (OPTOUT_RE.test(messageBody)) {
     if (leadSlug) {
@@ -302,12 +299,16 @@ export async function POST(req: NextRequest) {
         console.error("DNC flag write failed:", e)
       }
     }
-    return twimlResponse(
+    return twimlResponse(autoSendEnabled ?
       STOP_CONFIRMATION_TWIML(
         "Got it. You won't get any more texts from FALCO. If anything changes, reply START."
-      )
+      ) : EMPTY_TWIML
     )
   }
+
+  // Preserve inbound logging and opt-outs even while paid/outbound work
+  // is parked. This also gates unknown-sender and held-lead notifications.
+  if (!autoSendEnabled) return twimlResponse(EMPTY_TWIML)
 
   // If we couldn't match the lead, log + bail (no auto-respond without
   // context). Still notify Patrick — unknown senders are often leads
@@ -323,6 +324,9 @@ export async function POST(req: NextRequest) {
     })
     return twimlResponse(EMPTY_TWIML)
   }
+
+  if (dncReason({ dialed: fromPhone, primary: lead.phone, metadata: [lead.phone_metadata],
+    alternatePhones: [], doNotCallLogged: false })) return twimlResponse(EMPTY_TWIML)
 
   const ownerLabel = lead.owner_name_records || lead.full_name || "lead"
   const addrSnip = (lead.property_address || "").split(",")[0]?.trim() || ""
@@ -345,11 +349,6 @@ export async function POST(req: NextRequest) {
       botAction: "no_draft",
       escalationReason: `sale_status=${hold}`,
     })
-    return twimlResponse(EMPTY_TWIML)
-  }
-
-  // ───── Auto-respond is OFF? → log, no draft ─────────────────────────
-  if (process.env.FALCO_SMS_AUTO_SEND === "0") {
     return twimlResponse(EMPTY_TWIML)
   }
 
@@ -472,7 +471,7 @@ export async function POST(req: NextRequest) {
   let escalationReason: string | null = null
 
   // 1. Quiet hours
-  if (isQuietHourCT()) {
+  if (quietHours(new Date())) {
     escalationReason = "quiet_hours"
   }
 
@@ -554,11 +553,12 @@ export async function POST(req: NextRequest) {
     return twimlResponse(EMPTY_TWIML)
   }
 
-  const fresh = await supabaseAdmin.from("homeowner_requests").select("phone_metadata,trustee_sale_date")
+  const fresh = await supabaseAdmin.from("homeowner_requests").select("phone,phone_metadata,trustee_sale_date")
     .eq("source", "bot").eq("pipeline_lead_key", leadSlug).maybeSingle()
   if (fresh.error || !fresh.data || trusteeNoticeHold(fresh.data.phone_metadata)
-      || fresh.data.trustee_sale_date !== lead.trustee_sale_date || fresh.data.phone_metadata?.dnc === true
-      || fresh.data.phone_metadata?.dnc === "true") return twimlResponse(EMPTY_TWIML)
+      || fresh.data.trustee_sale_date !== lead.trustee_sale_date
+      || dncReason({ dialed: fromPhone, primary: fresh.data.phone, metadata: [fresh.data.phone_metadata],
+        alternatePhones: [], doNotCallLogged: false })) return twimlResponse(EMPTY_TWIML)
 
   // ───── Auto-send via Twilio ─────────────────────────────────────────
   const statusCallback = `https://${req.headers.get("host") || "falco.llc"}/api/sms/twilio-status`

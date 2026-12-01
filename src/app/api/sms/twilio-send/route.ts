@@ -17,8 +17,7 @@
 //
 // Compliance:
 //   - Pre-check: phone_metadata.dnc flag → 403 + skip.
-//   - Pre-check: 9pm-8am CT quiet hours → 403 (unless ?override=1 set
-//     by a real human who knows what they're doing).
+//   - Pre-check: 9pm-8am America/Chicago quiet hours → 403.
 //   - All sends logged to dialer_activities (channel=text,
 //     direction=out via notes prefix until migration ships).
 //   - All sends logged to sms_messages (new table — graceful skip if
@@ -38,22 +37,10 @@ import { trusteeNoticeHold } from "@/lib/trustee-notice"
 import { NextRequest, NextResponse } from "next/server"
 import { getDialerOrOperatorSession } from "@/lib/dialer-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { quietHours } from "@/lib/crm-calls"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
-
-// 9pm-8am CT quiet hours. TN is on Central time. Crude UTC offset
-// (CT is UTC-6 in CDT / UTC-5 in CST; Patrick's window is May 2026 so
-// CDT = UTC-5). We do quiet-hours check in approximate local CT time.
-function isQuietHourCT(): boolean {
-  const now = new Date()
-  // UTC hour
-  const utcHour = now.getUTCHours()
-  // CDT = UTC - 5; CT hour
-  const ctHour = (utcHour - 5 + 24) % 24
-  // Quiet: before 8am or at/after 9pm
-  return ctHour < 8 || ctHour >= 21
-}
 
 export async function POST(req: NextRequest) {
   const session = getDialerOrOperatorSession(req)
@@ -66,7 +53,6 @@ export async function POST(req: NextRequest) {
     to_phone?: string
     body?: string
     angle?: string | null
-    override_quiet_hours?: boolean
   }
   try {
     body = await req.json()
@@ -147,11 +133,11 @@ export async function POST(req: NextRequest) {
   }
 
   // Quiet-hours check
-  if (isQuietHourCT() && !body.override_quiet_hours) {
+  if (quietHours(new Date())) {
     return NextResponse.json(
       {
         error:
-          "Quiet hours (9pm-8am CT). Pass override_quiet_hours=true if this is a legit emergency (sale tomorrow morning, BK referral).",
+          "Quiet hours (9pm-8am America/Chicago). Not sending.",
       },
       { status: 403 }
     )
