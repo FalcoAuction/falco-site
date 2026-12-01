@@ -14,7 +14,7 @@
 // Twilio Messages.json call. Already wired in twilio-send + the
 // auto-respond branch of twilio-webhook.
 //
-// Auth: Twilio signature verified by default (TWILIO_VALIDATE_SIGNATURES=0 disables).
+// Auth: Twilio signature required for every callback, with no opt-out.
 
 import { NextRequest, NextResponse } from "next/server"
 import { createHmac, timingSafeEqual } from "node:crypto"
@@ -49,6 +49,12 @@ const TERMINAL_FAILURES = new Set(["failed", "undelivered"])
 export async function POST(req: NextRequest) {
   const formText = await req.text()
   const formParams = Object.fromEntries(new URLSearchParams(formText))
+  const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
+  const sig = req.headers.get("x-twilio-signature")
+  const url = `https://${req.headers.get("host") || "falco.llc"}${req.nextUrl.pathname}${req.nextUrl.search}`
+  if (!verifyTwilioSignature(authToken, sig, url, formParams)) {
+    return new NextResponse("Forbidden", { status: 403 })
+  }
   const messageSid = (formParams.MessageSid || "").trim()
   const status = (formParams.MessageStatus || "").trim()
   const errorCode = (formParams.ErrorCode || "").trim()
@@ -57,19 +63,6 @@ export async function POST(req: NextRequest) {
 
   if (!messageSid) {
     return NextResponse.json({ ok: false, error: "no sid" }, { status: 400 })
-  }
-
-  // Signature check
-  // Verified by default: an unsigned request could fake an inbound text (and
-  // trigger an AI call and a real SMS). TWILIO_VALIDATE_SIGNATURES=0 opts out
-  // for local testing only; with no auth token configured nothing verifies.
-  if (process.env.TWILIO_VALIDATE_SIGNATURES !== "0") {
-    const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
-    const sig = req.headers.get("x-twilio-signature")
-    const url = `https://${req.headers.get("host") || "falco.llc"}${req.nextUrl.pathname}`
-    if (!verifyTwilioSignature(authToken, sig, url, formParams)) {
-      return new NextResponse("Forbidden", { status: 403 })
-    }
   }
 
   if (!supabaseAdmin) {

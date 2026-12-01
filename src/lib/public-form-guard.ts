@@ -11,6 +11,19 @@
 
 import { NextRequest, NextResponse } from "next/server"
 
+/** Cookie-authenticated mutations require this exact origin, not a sibling
+ *  subdomain or an unrelated deployment that happens to share a hosting provider. */
+export function isSameOriginRequest(req: NextRequest): boolean {
+  const origin = req.headers.get("origin")
+  if (!origin) return false
+  try {
+    const target = new URL(req.url)
+    return (target.protocol === "https:" || target.protocol === "http:") && origin === target.origin
+  } catch {
+    return false
+  }
+}
+
 const ALLOWED_ORIGINS = new Set<string>([
   "https://falco.llc",
   "https://www.falco.llc",

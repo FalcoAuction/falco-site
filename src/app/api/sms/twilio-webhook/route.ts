@@ -22,7 +22,7 @@
 // Env knobs:
 //   FALCO_SMS_AUTO_SEND_THRESHOLD  (default 0.7, 0.0-1.0)
 //   FALCO_SMS_AUTO_SEND            ("0" to disable auto-send entirely)
-//   TWILIO_VALIDATE_SIGNATURES     (on by default; "0" disables for local testing)
+// Signature verification is always required, including in local tests.
 
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
 import { NextRequest, NextResponse } from "next/server"
@@ -172,6 +172,14 @@ function verifyTwilioSignature(
 export async function POST(req: NextRequest) {
   const formText = await req.text()
   const formParams = Object.fromEntries(new URLSearchParams(formText))
+  // Verify before every branch, including self-notify logging. A claimed
+  // sender number is untrusted until Twilio's full-URL signature verifies.
+  const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
+  const sig = req.headers.get("x-twilio-signature")
+  const url = `https://${req.headers.get("host") || "falco.llc"}${req.nextUrl.pathname}${req.nextUrl.search}`
+  if (!verifyTwilioSignature(authToken, sig, url, formParams)) {
+    return new NextResponse("Forbidden", { status: 403 })
+  }
   const fromPhone = (formParams.From || "").trim()
   const toPhone = (formParams.To || "").trim()
   const messageBody = (formParams.Body || "").trim()
@@ -187,7 +195,7 @@ export async function POST(req: NextRequest) {
   // notify SMS and we'd then try to draft a reply to him.
   const notifyPhone = (process.env.FALCO_NOTIFY_PHONE || "").trim()
   if (notifyPhone && digitsOnly(fromPhone) === digitsOnly(notifyPhone)) {
-    console.info("Inbound from notify-phone (self) — logging only:", fromPhone)
+    console.info("Inbound from notify-phone (self) — logging only")
     if (supabaseAdmin) {
       try {
         await supabaseAdmin.from("sms_messages").insert({
@@ -203,20 +211,6 @@ export async function POST(req: NextRequest) {
       } catch {}
     }
     return twimlResponse(EMPTY_TWIML)
-  }
-
-  // Signature verification (prod only)
-  // Verified by default: an unsigned request could fake an inbound text (and
-  // trigger an AI call and a real SMS). TWILIO_VALIDATE_SIGNATURES=0 opts out
-  // for local testing only; with no auth token configured nothing verifies.
-  if (process.env.TWILIO_VALIDATE_SIGNATURES !== "0") {
-    const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
-    const sig = req.headers.get("x-twilio-signature")
-    const url = `https://${req.headers.get("host") || "falco.llc"}${req.nextUrl.pathname}`
-    if (!verifyTwilioSignature(authToken, sig, url, formParams)) {
-      console.warn("Twilio webhook signature invalid", { url, fromPhone })
-      return new NextResponse("Forbidden", { status: 403 })
-    }
   }
 
   if (!supabaseAdmin) return twimlResponse(EMPTY_TWIML)

@@ -92,7 +92,10 @@ async function inboxTarget(kind: string, id: string): Promise<Target | Failure> 
   if (!table || !/^[0-9a-f-]{1,36}$/i.test(id)) return { error: "Inbox record not found.", status: 404 }
   if (!supabaseAdmin) return { error: "Database unavailable.", status: 503 }
   const cols = kind === "homeowner" ? "phone,full_name,phone_metadata" : "phone,full_name"
-  const { data, error } = await supabaseAdmin.from(table).select(cols).eq("id", id).maybeSingle()
+  const query = supabaseAdmin.from(table).select(cols).eq("id", id)
+  // Bot leads must go through leadTarget's research and call-history gates.
+  if (kind === "homeowner") query.eq("source", "form")
+  const { data, error } = await query.maybeSingle()
   if (error || !data) return { error: "Inbox record not found.", status: 404 }
   const row = data as unknown as { phone: string | null; full_name: string | null; phone_metadata?: unknown }
   const phone = row.phone ? digits10(row.phone) : null

@@ -432,16 +432,8 @@ async function runRefresh(): Promise<RefreshResult> {
 
 export async function GET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET?.trim()
-  if (cronSecret) {
-    const authHeader = req.headers.get("authorization") ?? ""
-    const expected = `Bearer ${cronSecret}`
-    const querySecret = req.nextUrl.searchParams.get("secret") ?? ""
-    if (authHeader !== expected && querySecret !== cronSecret) {
-      return NextResponse.json(
-        { ok: false, error: "unauthorized" },
-        { status: 401 }
-      )
-    }
+  if (!cronSecret || req.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+    return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
   }
 
   try {

@@ -1,20 +1,24 @@
 import { NextRequest, NextResponse } from "next/server"
 import { isValidAdminPassword, setAdminSession } from "@/lib/admin-session"
-import { guardPublicForm } from "@/lib/public-form-guard"
+import { guardPublicForm, isSameOriginRequest } from "@/lib/public-form-guard"
 
 export const dynamic = "force-dynamic"
 
 export async function POST(req: NextRequest) {
+  if (!isSameOriginRequest(req)) return NextResponse.json({ ok: false, error: "Forbidden — invalid origin." }, { status: 403 })
   // Same-site only, and at most 10 attempts per IP per 10 minutes.
   const guard = guardPublicForm(req, "crm-login", { maxPerWindow: 10 })
   if (guard) return guard
-  let body: { password?: string }
+  let body: unknown
   try {
     body = await req.json()
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid JSON." }, { status: 400 })
   }
-  const password = (body.password ?? "").trim()
+  if (!body || typeof body !== "object" || !("password" in body) || typeof body.password !== "string") {
+    return NextResponse.json({ ok: false, error: "Password required." }, { status: 400 })
+  }
+  const password = body.password.trim()
   if (!password) {
     return NextResponse.json({ ok: false, error: "Password required." }, { status: 400 })
   }

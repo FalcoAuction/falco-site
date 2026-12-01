@@ -41,6 +41,9 @@ export async function POST(req: NextRequest) {
   dayStart.setUTCHours(0, 0, 0, 0)
   const today = await db.from("outreach_sends").select("id", { count: "exact", head: true })
     .eq("campaign_id", campaign.id).eq("status", "sent").gte("created_at", dayStart.toISOString())
+  if (today.error || typeof today.count !== "number") {
+    return NextResponse.json({ error: "Could not verify daily send limit." }, { status: 503 })
+  }
   const requested = Math.max(1, Math.min(Number(body.limit) || campaign.daily_cap, 500))
   const budget = remainingToday(campaign, today.count ?? 0, requested)
 

@@ -1,6 +1,7 @@
 import crypto from "node:crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { signSessionPayload, verifySessionPayload } from "@/lib/session-signing"
+import { isSameOriginRequest } from "@/lib/public-form-guard"
 
 const COOKIE_IS_SECURE = process.env.NODE_ENV === "production"
 export const ADMIN_SESSION_COOKIE = "falco_admin_session"
@@ -38,6 +39,7 @@ export function clearAdminSession(res: NextResponse) {
 }
 
 export function getAdminSession(req: NextRequest): AdminSessionPayload | null {
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !isSameOriginRequest(req)) return null
   const v = req.cookies.get(ADMIN_SESSION_COOKIE)?.value?.trim()
   if (!v) return null
   const p = verifySessionPayload<AdminSessionPayload>(v)

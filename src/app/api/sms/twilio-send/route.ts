@@ -135,11 +135,11 @@ export async function POST(req: NextRequest) {
   //   4. Wait for carrier approval (5–15 business days typical)
   //   5. Set TWILIO_A2P_REGISTERED=1 in Vercel prod env, redeploy.
   const a2pOk = (process.env.TWILIO_A2P_REGISTERED || "").trim() === "1"
-  if (!a2pOk && !body.override_quiet_hours) {
+  if (!a2pOk) {
     return NextResponse.json(
       {
         error:
-          "BLOCKED: A2P 10DLC not registered. US carriers will drop every message (error 30034) until the FALCO outreach number is registered. Submit at https://console.twilio.com/us1/develop/sms/regulatory-compliance/a2p-10dlc and set TWILIO_A2P_REGISTERED=1 once approved. (Pass override_quiet_hours=true to force-send anyway — burns money, no recipient gets it.)",
+          "BLOCKED: A2P 10DLC not registered. US carriers will drop every message (error 30034) until the FALCO outreach number is registered. Submit at https://console.twilio.com/us1/develop/sms/regulatory-compliance/a2p-10dlc and set TWILIO_A2P_REGISTERED=1 once approved.",
         code: 30034,
       },
       { status: 451 }

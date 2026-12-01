@@ -57,6 +57,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     db.from("outreach_sends").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id)
       .eq("status", "sent").gte("created_at", dayStart.toISOString()),
   ])
+  // An unavailable suppression/history check is not permission to send.
+  if (sup.error || recent.error || today.error || typeof recent.count !== "number" || typeof today.count !== "number") {
+    return NextResponse.json({ error: "Could not verify outreach suppression and send limits." }, { status: 503 })
+  }
   if (sup.data) reasons.push(`Address is suppressed (${(sup.data as { reason: string }).reason}).`)
   if ((recent.count ?? 0) > 0) reasons.push(`Already emailed this address in the last ${PER_ADDRESS_DAYS} days.`)
   if (remainingToday(campaign, today.count ?? 0, 1) < 1) reasons.push("Daily cap for this campaign reached.")
