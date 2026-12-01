@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -281,7 +281,7 @@ export default function MathSheetContent({
     constructionCarryPerMonth:
       demoDefaults?.constructionCarryPerMonth ?? seed.constructionCarryPerMonth,
   }
-  const out = useMemo(() => computeMath(inputs), [inputs])
+  const out = computeMath(inputs)
   const arvNeedsVerification = !hasPipelineArv && !arvManuallyEdited
   // Simple sheet: a wrong home value sinks the whole page, so every send
   // needs an explicit check (or a hand-typed value) first.

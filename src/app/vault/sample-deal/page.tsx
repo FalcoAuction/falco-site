@@ -41,9 +41,9 @@ export default function SampleDealPage() {
   const [success, setSuccess] = useState("")
 
   useEffect(() => {
-    setAccepted(hasAgreementCookie())
     void loadApprovalSession().then((session) => {
       if (!session?.email) return
+      setAccepted(hasAgreementCookie())
       setApproved(true)
       setApprovedEmail(session.email)
       setEmail(session.email)

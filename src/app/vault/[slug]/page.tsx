@@ -1,6 +1,7 @@
 'use client'
 
 import Link from "next/link"
+import { useParams, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
 type VaultListingStatus = "active" | "claimed" | "expired"
@@ -450,7 +451,12 @@ function formatMoney(value?: number | null) {
 }
 
 export default function VaultListingPage() {
-  const [slug, setSlug] = useState("")
+  const { slug } = useParams<{ slug: string }>()
+  return <VaultListingContent key={slug} slug={slug} />
+}
+
+function VaultListingContent({ slug }: { slug: string }) {
+  const router = useRouter()
   const [listing, setListing] = useState<VaultListing | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
@@ -497,7 +503,8 @@ export default function VaultListingPage() {
     try {
       await fetch("/api/access/logout", { method: "POST" })
     } finally {
-      window.location.href = "/partner-login"
+      router.replace("/partner-login")
+      router.refresh()
     }
   }
 
@@ -701,9 +708,6 @@ export default function VaultListingPage() {
   }
 
   useEffect(() => {
-    const pathParts = window.location.pathname.split("/").filter(Boolean)
-    const currentSlug = pathParts[pathParts.length - 1] || ""
-    setSlug(currentSlug)
     void loadApprovalSession().then((session) => {
       if (!session?.email) {
         setLoading(false)
