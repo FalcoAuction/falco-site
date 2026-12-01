@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useState } from "react"
 
 type VaultListingStatus = "active" | "claimed" | "expired"
 type VaultRoutingState = "open" | "in_discussion" | "reserved" | "closed"
@@ -149,16 +149,62 @@ const FEEDBACK_SIGNAL_OPTIONS: VaultOperatorFeedbackSignal[] = [
   "not_auction_lane",
 ]
 
-async function loadApprovalSession() {
-  const res = await fetch("/api/access/session", { cache: "no-store" })
-  const data = await res.json()
+type VaultPayload = {
+  ok?: boolean; error?: string; approved?: boolean; email?: string; sent?: boolean; message?: string
+  listing?: VaultListing | null; accepted?: boolean
+  routingState?: VaultRoutingState; requestCount?: number; reservedByCurrentUser?: boolean; hasRequestedByCurrentUser?: boolean
+  record?: PartnerFeedbackRecord | null; summary?: PartnerFeedbackSummary | null
+}
+type VaultResponse = { ok: boolean; status: number; data: VaultPayload }
 
-  if (!res.ok || !data?.ok || !data?.approved) {
-    return null
-  }
-
+// One current request per resource. Checking identity after JSON parsing also
+// rejects late responses from transports that ignore AbortSignal.
+function createVaultRequests() {
+  const active = new Map<string, AbortController>()
+  const cancel = (key: string) => { active.get(key)?.abort(); active.delete(key) }
   return {
-    email: String(data.email || "").trim(),
+    cancel,
+    cancelAll() { for (const controller of active.values()) controller.abort(); active.clear() },
+    start(key: string, url: string, init: RequestInit = {}) {
+      cancel(key)
+      const controller = new AbortController()
+      active.set(key, controller)
+      const current = () => active.get(key) === controller && !controller.signal.aborted
+      const result = (async (): Promise<VaultResponse> => {
+        let status = 0
+        try {
+          const res = await fetch(url, { cache: "no-store", ...init, signal: controller.signal })
+          status = res.status
+          const data: unknown = await res.json()
+          return { ok: res.ok, status, data: data && typeof data === "object" && !Array.isArray(data) ? data as VaultPayload : {} }
+        } catch {
+          return { ok: false, status, data: {} }
+        }
+      })()
+      return { result, current, cancel: () => { if (current()) cancel(key) } }
+    },
+  }
+}
+
+function useVaultRead(requests: ReturnType<typeof createVaultRequests>, key: string, url: string, enabled: boolean, onResult: (res: VaultResponse) => void) {
+  const [version, setVersion] = useState(0)
+  const request = useMemo(() => ({ url, enabled, version }), [url, enabled, version])
+  const [settled, setSettled] = useState<typeof request | null>(null)
+  const receive = useEffectEvent(onResult)
+  useEffect(() => {
+    if (!request.enabled) return
+    const job = requests.start(key, request.url)
+    void job.result.then((res) => {
+      if (!job.current()) return
+      receive(res)
+      setSettled(request)
+    })
+    return job.cancel
+  }, [key, request, requests])
+  return {
+    loading: enabled && settled !== request,
+    reload() { requests.cancel(key); setVersion((v) => v + 1) },
+    cancel() { requests.cancel(key); setSettled(request) },
   }
 }
 
@@ -457,8 +503,10 @@ export default function VaultListingPage() {
 
 function VaultListingContent({ slug }: { slug: string }) {
   const router = useRouter()
+  const [requests] = useState(createVaultRequests)
+  useEffect(() => () => requests.cancelAll(), [requests])
+  const [loggingOut, setLoggingOut] = useState(false)
   const [listing, setListing] = useState<VaultListing | null>(null)
-  const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
 
   const [approved, setApproved] = useState(false)
@@ -478,7 +526,6 @@ function VaultListingContent({ slug }: { slug: string }) {
   const [success, setSuccess] = useState("")
 
   const [pursuitMessage, setPursuitMessage] = useState("")
-  const [pursuitLoading, setPursuitLoading] = useState(false)
   const [pursuitSubmitting, setPursuitSubmitting] = useState(false)
   const [pursuitError, setPursuitError] = useState("")
   const [pursuitSuccess, setPursuitSuccess] = useState("")
@@ -488,7 +535,6 @@ function VaultListingContent({ slug }: { slug: string }) {
     reservedByCurrentUser: false,
     hasRequestedByCurrentUser: false,
   })
-  const [feedbackLoading, setFeedbackLoading] = useState(false)
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false)
   const [feedbackError, setFeedbackError] = useState("")
   const [feedbackSuccess, setFeedbackSuccess] = useState("")
@@ -499,134 +545,84 @@ function VaultListingContent({ slug }: { slug: string }) {
   const [feedbackRecord, setFeedbackRecord] = useState<PartnerFeedbackRecord | null>(null)
   const [feedbackSummary, setFeedbackSummary] = useState<PartnerFeedbackSummary | null>(null)
 
-  const handleLogout = async () => {
-    try {
-      await fetch("/api/access/logout", { method: "POST" })
-    } finally {
-      router.replace("/partner-login")
-      router.refresh()
-    }
+  const revokeApproval = () => {
+    requests.cancelAll()
+    setApproved(false)
+    setApprovedEmail("")
+    setAccepted(false)
+    setListing(null)
+    setApprovalSubmitting(false)
+    setSubmitting(false)
+    setFeedbackSubmitting(false)
+    setPursuitSubmitting(false)
   }
 
-  const loadListing = async (listingSlug: string) => {
-    if (!listingSlug) return
-
-    try {
-      setLoading(true)
-      setLoadError("")
-
-      const res = await fetch(`/api/vault/listing?slug=${encodeURIComponent(listingSlug)}`, {
-        cache: "no-store",
-      })
-      const data = await res.json()
-
-      if (!res.ok || !data?.ok) {
-        if (res.status === 401) {
-          setApproved(false)
-          setApprovedEmail("")
-          setAccepted(false)
-          setLoading(false)
-          return
-        }
-        setLoadError(data?.error || "Unable to load vault listing.")
-        return
-      }
-
-      setListing((data.listing ?? null) as VaultListing | null)
-    } catch {
-      setLoadError("Unable to load vault listing.")
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const loadAcceptanceState = async (listingSlug: string) => {
-    if (!listingSlug) return
-
-    try {
-      const res = await fetch(`/api/vault/acceptance?slug=${encodeURIComponent(listingSlug)}`, {
-        cache: "no-store",
-      })
-      const data = await res.json()
-
-      if (!res.ok || !data?.ok) {
-        if (res.status === 401) {
-          setApproved(false)
-          setAccepted(false)
-          return
-        }
-        setAccepted(false)
-        return
-      }
-
-      setAccepted(Boolean(data.accepted))
-    } catch {
+  const sessionRead = useVaultRead(requests, "session", "/api/access/session", true, ({ ok, data }) => {
+    if (!ok || !data.ok || !data.approved || !data.email) return
+    const sessionEmail = data.email.trim()
+    if (!sessionEmail) return
+    setApproved(true)
+    setApprovedEmail(sessionEmail)
+    setEmail(sessionEmail)
+    setEmailCheck(sessionEmail)
+  })
+  const listingRead = useVaultRead(requests, "listing", `/api/vault/listing?slug=${encodeURIComponent(slug)}`, approved, ({ ok, status, data }) => {
+    if (status === 401) { revokeApproval(); return }
+    setListing(ok && data.ok ? data.listing ?? null : null)
+    setLoadError(ok && data.ok ? "" : data.error || "Unable to load vault listing.")
+  })
+  const pursuitRead = useVaultRead(requests, "pursuit", `/api/vault/pursuit?slug=${encodeURIComponent(slug)}`, approved, ({ ok, status, data }) => {
+    if (status === 401) { revokeApproval(); return }
+    if (!ok || !data.ok) { setPursuitError(data.error || "Unable to load review routing."); return }
+    setPursuitError("")
+    setPursuitState({
+      routingState: data.routingState || "open",
+      requestCount: Number(data.requestCount || 0),
+      reservedByCurrentUser: Boolean(data.reservedByCurrentUser),
+      hasRequestedByCurrentUser: Boolean(data.hasRequestedByCurrentUser),
+    })
+  })
+  const feedbackRead = useVaultRead(requests, "feedback", `/api/vault/feedback?slug=${encodeURIComponent(slug)}`, approved && accepted, ({ ok, status, data }) => {
+    if (status === 401) { revokeApproval(); return }
+    if (status === 403) {
+      requests.cancel("acceptance")
       setAccepted(false)
+      return
     }
-  }
-
-  const loadPursuitState = async (listingSlug: string) => {
-    if (!listingSlug) return
-
-    try {
-      setPursuitLoading(true)
-      const res = await fetch(`/api/vault/pursuit?slug=${encodeURIComponent(listingSlug)}`, {
-        cache: "no-store",
-      })
-      const data = await res.json()
-
-      if (!res.ok || !data?.ok) {
-        if (res.status === 401) {
-          setApproved(false)
-          setAccepted(false)
-        }
-        return
-      }
-
-      setPursuitState({
-        routingState: data.routingState || "open",
-        requestCount: Number(data.requestCount || 0),
-        reservedByCurrentUser: Boolean(data.reservedByCurrentUser),
-        hasRequestedByCurrentUser: Boolean(data.hasRequestedByCurrentUser),
-      })
-    } finally {
-      setPursuitLoading(false)
+    if (!ok || !data.ok) { setFeedbackError(data.error || "Unable to load partner feedback."); return }
+    const record = data.record ?? null
+    setFeedbackError("")
+    setFeedbackRecord(record)
+    setFeedbackSummary(data.summary ?? null)
+    setFeedbackNote(record?.note ?? "")
+    setFeedbackLane(record?.executionLane ?? listing?.executionLane ?? "unclear")
+    setFeedbackSignals(record?.feedbackSignals ?? [])
+    setFeedbackContactAttempted(record?.contactAttempted === true)
+  })
+  const acceptanceRead = useVaultRead(requests, "acceptance", `/api/vault/acceptance?slug=${encodeURIComponent(slug)}`, approved, ({ ok, status, data }) => {
+    if (status === 401) { revokeApproval(); return }
+    if (!ok || !data.ok || !data.accepted) {
+      requests.cancel("feedback")
+      setAccepted(false)
+      return
     }
-  }
+    setAccepted(true)
+    feedbackRead.reload()
+  })
+  const loading = sessionRead.loading || listingRead.loading || loggingOut
+  const pursuitLoading = pursuitRead.loading
+  const feedbackLoading = feedbackRead.loading
 
-  const loadFeedbackState = async (listingSlug: string) => {
-    if (!listingSlug) return
-
-    try {
-      setFeedbackLoading(true)
-      setFeedbackError("")
-
-      const res = await fetch(`/api/vault/feedback?slug=${encodeURIComponent(listingSlug)}`, {
-        cache: "no-store",
-      })
-      const data = await res.json()
-
-      if (!res.ok || !data?.ok) {
-        if (res.status === 401 || res.status === 403) {
-          setAccepted(false)
-          return
-        }
-        setFeedbackError(data?.error || "Unable to load partner feedback.")
-        return
-      }
-
-      const record = (data.record ?? null) as PartnerFeedbackRecord | null
-      setFeedbackRecord(record)
-      setFeedbackSummary((data.summary ?? null) as PartnerFeedbackSummary | null)
-      setFeedbackNote(record?.note ?? "")
-      setFeedbackLane(record?.executionLane ?? listing?.executionLane ?? "unclear")
-      setFeedbackSignals(record?.feedbackSignals ?? [])
-      setFeedbackContactAttempted(record?.contactAttempted === true)
-    } catch {
-      setFeedbackError("Unable to load partner feedback.")
-    } finally {
-      setFeedbackLoading(false)
-    }
+  const handleLogout = async () => {
+    // Revoke locally before the logout request; in-flight reads cannot restore access.
+    setLoggingOut(true)
+    sessionRead.cancel()
+    revokeApproval()
+    const job = requests.start("logout", "/api/access/logout", { method: "POST" })
+    await job.result
+    if (!job.current()) return
+    router.replace("/partner-login")
+    router.refresh()
   }
 
   const toggleFeedbackSignal = (signal: VaultOperatorFeedbackSignal) => {
@@ -643,10 +639,12 @@ function VaultListingContent({ slug }: { slug: string }) {
     setFeedbackError("")
     setFeedbackSuccess("")
 
+    feedbackRead.cancel()
+    let current = () => true
     try {
       setFeedbackSubmitting(true)
 
-      const res = await fetch("/api/vault/feedback", {
+      const job = requests.start("feedback-action", "/api/vault/feedback", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -676,7 +674,11 @@ function VaultListingContent({ slug }: { slug: string }) {
         }),
       })
 
-      const data = await res.json()
+      current = job.current
+      const res = await job.result
+      if (!current()) return
+      const data = res.data
+      if (res.status === 401) { revokeApproval(); return }
 
       if (!res.ok || !data?.ok) {
         setFeedbackError(data?.error || "Unable to save partner feedback.")
@@ -701,36 +703,12 @@ function VaultListingContent({ slug }: { slug: string }) {
         setFeedbackSuccess("Partner feedback recorded.")
       }
     } catch {
+      if (!current()) return
       setFeedbackError("Unable to save partner feedback.")
     } finally {
-      setFeedbackSubmitting(false)
+      if (current()) setFeedbackSubmitting(false)
     }
   }
-
-  useEffect(() => {
-    void loadApprovalSession().then((session) => {
-      if (!session?.email) {
-        setLoading(false)
-        return
-      }
-      setApproved(true)
-      setApprovedEmail(session.email)
-      setEmail(session.email)
-      setEmailCheck(session.email)
-    })
-  }, [])
-
-  useEffect(() => {
-    if (!slug || !approved) return
-    void loadListing(slug)
-    void loadPursuitState(slug)
-    void loadAcceptanceState(slug)
-  }, [approved, slug])
-
-  useEffect(() => {
-    if (!slug || !approved || !accepted) return
-    void loadFeedbackState(slug)
-  }, [accepted, approved, slug])
 
   const handleApprovalCheck = async () => {
     setApprovalError("")
@@ -741,10 +719,12 @@ function VaultListingContent({ slug }: { slug: string }) {
       return
     }
 
+    sessionRead.cancel()
+    let current = () => true
     try {
       setApprovalSubmitting(true)
 
-      const res = await fetch("/api/access/check", {
+      const job = requests.start("approval", "/api/access/check", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -754,7 +734,11 @@ function VaultListingContent({ slug }: { slug: string }) {
         }),
       })
 
-      const data = await res.json()
+      current = job.current
+      const res = await job.result
+      if (!current()) return
+      const data = res.data
+      if (res.status === 401) { revokeApproval(); return }
 
       if (!res.ok || !data?.ok) {
         setApprovalError(data?.error || "Unable to send vault login link.")
@@ -767,9 +751,9 @@ function VaultListingContent({ slug }: { slug: string }) {
         setEmail(data.email || emailCheck)
         setApprovalNotice("")
         setSuccess("")
-        await loadListing(slug)
-        await loadPursuitState(slug)
-        await loadAcceptanceState(slug)
+        listingRead.reload()
+        pursuitRead.reload()
+        acceptanceRead.reload()
         return
       }
 
@@ -783,9 +767,10 @@ function VaultListingContent({ slug }: { slug: string }) {
           "If that email is approved for vault access, a secure login link has been sent."
       )
     } catch {
+      if (!current()) return
       setApprovalError("Unable to send vault login link.")
     } finally {
-      setApprovalSubmitting(false)
+      if (current()) setApprovalSubmitting(false)
     }
   }
 
@@ -803,10 +788,13 @@ function VaultListingContent({ slug }: { slug: string }) {
       return
     }
 
+    acceptanceRead.cancel()
+    feedbackRead.cancel()
+    let current = () => true
     try {
       setSubmitting(true)
 
-      const res = await fetch("/api/vault/accept", {
+      const job = requests.start("accept", "/api/vault/accept", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -820,7 +808,11 @@ function VaultListingContent({ slug }: { slug: string }) {
         }),
       })
 
-      const data = await res.json()
+      current = job.current
+      const res = await job.result
+      if (!current()) return
+      const data = res.data
+      if (res.status === 401) { revokeApproval(); return }
 
       if (!res.ok || !data?.ok) {
         setError(data?.error || "Unable to record acceptance.")
@@ -828,13 +820,13 @@ function VaultListingContent({ slug }: { slug: string }) {
       }
 
       setSuccess("Acceptance recorded.")
-      await loadAcceptanceState(slug)
-      await loadPursuitState(slug)
-      await loadFeedbackState(slug)
+      acceptanceRead.reload()
+      pursuitRead.reload()
     } catch {
+      if (!current()) return
       setError("Unable to record acceptance.")
     } finally {
-      setSubmitting(false)
+      if (current()) setSubmitting(false)
     }
   }
 
@@ -842,10 +834,12 @@ function VaultListingContent({ slug }: { slug: string }) {
     setPursuitError("")
     setPursuitSuccess("")
 
+    pursuitRead.cancel()
+    let current = () => true
     try {
       setPursuitSubmitting(true)
 
-      const res = await fetch("/api/vault/pursuit", {
+      const job = requests.start("pursuit-action", "/api/vault/pursuit", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -857,7 +851,11 @@ function VaultListingContent({ slug }: { slug: string }) {
         }),
       })
 
-      const data = await res.json()
+      current = job.current
+      const res = await job.result
+      if (!current()) return
+      const data = res.data
+      if (res.status === 401) { revokeApproval(); return }
 
       if (!res.ok || !data?.ok) {
         setPursuitError(data?.error || "Unable to submit pursuit request.")
@@ -865,11 +863,12 @@ function VaultListingContent({ slug }: { slug: string }) {
       }
 
       setPursuitSuccess("Pursuit request submitted. FALCO will control routing from here.")
-      await loadPursuitState(slug)
+      pursuitRead.reload()
     } catch {
+      if (!current()) return
       setPursuitError("Unable to submit pursuit request.")
     } finally {
-      setPursuitSubmitting(false)
+      if (current()) setPursuitSubmitting(false)
     }
   }
 
