@@ -19,7 +19,7 @@ type Body = {
 }
 
 export async function POST(req: NextRequest) {
-  const guard = guardPublicForm(req, "professional-file")
+  const guard = await guardPublicForm(req, "professional-file")
   if (guard) return guard
   let body: Body
   try {

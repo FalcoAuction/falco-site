@@ -1,18 +1,29 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useState } from "react"
 
 export default function PartnerLoginPage() {
+  return <Suspense fallback={<main>Loading partner login...</main>}><PartnerLoginForm /></Suspense>
+}
+
+function PartnerLoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [email, setEmail] = useState("")
   const [loadingSession, setLoadingSession] = useState(true)
   const [approved, setApproved] = useState(false)
   const [approvedEmail, setApprovedEmail] = useState("")
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState("")
+  const [formError, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState("")
+  const errorValue = (searchParams.get("error") ?? "").trim()
+  const error = formError ?? (errorValue === "expired-link"
+    ? "That login link has expired. Request a new one below."
+    : errorValue === "approval-invalid" || errorValue === "missing-link"
+      ? "Unable to verify that login link. Request a new one below."
+      : "")
 
   useEffect(() => {
     const loadSession = async () => {
@@ -32,17 +43,6 @@ export default function PartnerLoginPage() {
     }
 
     void loadSession()
-  }, [])
-
-  useEffect(() => {
-    const errorValue = String(new URLSearchParams(window.location.search).get("error") ?? "").trim()
-    if (errorValue === "expired-link") {
-      setError("That login link has expired. Request a new one below.")
-      return
-    }
-    if (errorValue === "approval-invalid" || errorValue === "missing-link") {
-      setError("Unable to verify that login link. Request a new one below.")
-    }
   }, [])
 
   const handleLogout = async () => {

@@ -1,6 +1,7 @@
 import crypto from "node:crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { signSessionPayload, verifySessionPayload } from "@/lib/session-signing"
+import { isSameOriginRequest } from "@/lib/public-form-guard"
 
 const COOKIE_IS_SECURE = process.env.NODE_ENV === "production"
 
@@ -47,6 +48,7 @@ export function clearDialerSession(res: NextResponse) {
 }
 
 export function getDialerSession(req: NextRequest) {
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !isSameOriginRequest(req)) return null
   const sessionValue = req.cookies.get(DIALER_SESSION_COOKIE)?.value?.trim()
   if (!sessionValue) return null
 
@@ -72,6 +74,7 @@ export async function readDialerSessionFromCookies(): Promise<DialerSessionPaylo
 
 /** Get either a dialer or operator session as a dialer-shaped session. */
 export function getDialerOrOperatorSession(req: NextRequest): DialerSessionPayload | null {
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !isSameOriginRequest(req)) return null
   const dialer = getDialerSession(req)
   if (dialer) return dialer
   // fall back to operator cookie

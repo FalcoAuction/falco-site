@@ -12,6 +12,7 @@ import { Resend } from "resend"
 import { getAdminSession } from "@/lib/admin-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { buildEmail, remainingToday, sendGate, type Campaign, type Contact } from "@/lib/outreach"
+import { outreachEnabled, OUTREACH_DISABLED, reserveOutreachSend } from "@/lib/message-guards"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -28,19 +29,24 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "bad json" }, { status: 400 })
   }
+  const dryRun = body.dry_run !== false
+  if (!dryRun && !outreachEnabled()) return NextResponse.json({ error: OUTREACH_DISABLED }, { status: 409 })
   const { data: campaign, error: cErr } = await db.from("outreach_campaigns").select("*")
     .eq("slug", String(body.campaign_slug ?? "")).maybeSingle<Campaign>()
   if (cErr) return NextResponse.json({ error: cErr.message }, { status: 500 })
   if (!campaign) return NextResponse.json({ error: "campaign not found" }, { status: 404 })
 
   const gate = sendGate(campaign, process.env)
-  const dryRun = body.dry_run !== false
+  if (!outreachEnabled()) { gate.send = false; gate.reasons.push(OUTREACH_DISABLED) }
   if (!dryRun && !gate.send) return NextResponse.json({ error: "send blocked", reasons: gate.reasons }, { status: 409 })
 
   const dayStart = new Date()
   dayStart.setUTCHours(0, 0, 0, 0)
   const today = await db.from("outreach_sends").select("id", { count: "exact", head: true })
     .eq("campaign_id", campaign.id).eq("status", "sent").gte("created_at", dayStart.toISOString())
+  if (today.error || typeof today.count !== "number") {
+    return NextResponse.json({ error: "Could not verify daily send limit." }, { status: 503 })
+  }
   const requested = Math.max(1, Math.min(Number(body.limit) || campaign.daily_cap, 500))
   const budget = remainingToday(campaign, today.count ?? 0, requested)
 
@@ -82,23 +88,32 @@ export async function POST(req: NextRequest) {
       sent += 1
       continue
     }
-    // Claim the row first: the unique key stops a parallel run double-sending.
-    const claim = await db.from("outreach_sends")
-      .insert({ campaign_id: campaign.id, contact_id: c.id, channel: "email", to_email: email, status: "queued" })
-      .select("id").single<{ id: string }>()
-    if (claim.error) {
-      results.push({ contact_id: c.id, email, status: "skipped", error: claim.error.message })
+    // Counts above are previews. Only the locked database reservation
+    // authorizes a provider attempt, including concurrent bulk/draft sends.
+    const claim = await reserveOutreachSend({ campaignId: campaign.id, contactId: c.id, email: email! })
+    if (!claim.ok) {
+      if (claim.reason === "unavailable") return NextResponse.json({ error: "Could not reserve outreach send.", results }, { status: 503 })
+      results.push({ contact_id: c.id, email, status: "skipped", error: claim.reason })
       continue
     }
-    const res = await resend!.emails.send({
-      from: fromAddress(), to: [email!], subject: msg.subject, text: msg.text, html: msg.html, headers: msg.headers,
-    })
+    if (claim.reserved_subject !== campaign.subject || claim.reserved_body_text !== campaign.body_text || !outreachEnabled()) {
+      results.push({ contact_id: c.id, email, status: "skipped", error: "Campaign changed or outreach disabled; reservation retained for review." })
+      continue
+    }
+    let res
+    try {
+      res = await resend!.emails.send({
+        from: fromAddress(), to: [email!], subject: msg.subject, text: msg.text, html: msg.html, headers: msg.headers,
+      }, { idempotencyKey: `outreach/${claim.id}` })
+    } catch {
+      return NextResponse.json({ error: "Delivery result unknown; reservation retained for review.", results }, { status: 502 })
+    }
     if (res.error) {
-      await db.from("outreach_sends").update({ status: "failed", error: res.error.message }).eq("id", claim.data.id)
+      await db.from("outreach_sends").update({ status: "failed", error: res.error.message }).eq("id", claim.id)
       results.push({ contact_id: c.id, email, status: "failed", error: res.error.message })
     } else {
       await db.from("outreach_sends").update({ status: "sent", provider_id: res.data?.id ?? null, sent_at: new Date().toISOString() })
-        .eq("id", claim.data.id)
+        .eq("id", claim.id)
       results.push({ contact_id: c.id, email, status: "sent" })
     }
     sent += 1

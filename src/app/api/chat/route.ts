@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { submitGeneralInquiry } from "@/lib/inbound-forms"
 import { getClientIp, guardPublicForm } from "@/lib/public-form-guard"
 import { HUB_FAQ } from "@/app/v2/situations"
+import { paidDataEnabled } from "@/lib/paid-data"
 
 export const dynamic = "force-dynamic"
 
@@ -68,7 +69,7 @@ function parseTurns(raw: unknown): Turn[] | null {
 }
 
 export async function POST(req: NextRequest) {
-  const guard = guardPublicForm(req, "chat", { maxPerWindow: MAX_REQUESTS_PER_WINDOW })
+  const guard = await guardPublicForm(req, "chat", { maxPerWindow: MAX_REQUESTS_PER_WINDOW })
   if (guard) return guard
 
   let body: { messages?: unknown; leadSaved?: unknown; mode?: unknown }
@@ -85,6 +86,9 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  if (!await paidDataEnabled()) {
+    return NextResponse.json({ ok: false, error: "Chat is unavailable. Please use the contact form." }, { status: 503 })
+  }
   const apiKey = (process.env.OPENAI_API_KEY || "").trim()
   if (!apiKey) {
     console.error("OPENAI_API_KEY not set; chat unavailable")

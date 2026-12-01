@@ -11,6 +11,7 @@ import { Resend } from "resend"
 import { getAdminSession } from "@/lib/admin-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { buildEmail, remainingToday, sendGate, type Campaign, type Contact } from "@/lib/outreach"
+import { outreachEnabled, OUTREACH_DISABLED, reserveOutreachSend } from "@/lib/message-guards"
 
 export const dynamic = "force-dynamic"
 
@@ -32,6 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     /* empty body: dry run */
   }
   const dryRun = body.dry_run !== false
+  if (!dryRun && !outreachEnabled()) return NextResponse.json({ error: OUTREACH_DISABLED }, { status: 409 })
 
   const { data: draft } = await db.from("outreach_drafts").select("*").eq("id", id).maybeSingle<Draft>()
   if (!draft) return NextResponse.json({ error: "draft not found" }, { status: 404 })
@@ -42,6 +44,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!draft.to_email || !draft.contact_id) return NextResponse.json({ error: "no email on this draft" }, { status: 400 })
 
   const reasons: string[] = []
+  if (!outreachEnabled()) reasons.push(OUTREACH_DISABLED)
   if (draft.status !== "approved") reasons.push("Approve the draft first.")
   const estateBlock = await estateDraftBlock(draft)
   if (estateBlock) reasons.push(estateBlock)
@@ -57,6 +60,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     db.from("outreach_sends").select("id", { count: "exact", head: true }).eq("campaign_id", campaign.id)
       .eq("status", "sent").gte("created_at", dayStart.toISOString()),
   ])
+  // An unavailable suppression/history check is not permission to send.
+  if (sup.error || recent.error || today.error || typeof recent.count !== "number" || typeof today.count !== "number") {
+    return NextResponse.json({ error: "Could not verify outreach suppression and send limits." }, { status: 503 })
+  }
   if (sup.data) reasons.push(`Address is suppressed (${(sup.data as { reason: string }).reason}).`)
   if ((recent.count ?? 0) > 0) reasons.push(`Already emailed this address in the last ${PER_ADDRESS_DAYS} days.`)
   if (remainingToday(campaign, today.count ?? 0, 1) < 1) reasons.push("Daily cap for this campaign reached.")
@@ -78,17 +85,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const resend = process.env.RESEND_API_KEY?.trim() ? new Resend(process.env.RESEND_API_KEY.trim()) : null
   if (!resend) return NextResponse.json({ error: "RESEND_API_KEY not set" }, { status: 500 })
-  const claim = await db.from("outreach_sends").insert({
-    campaign_id: campaign.id, contact_id: draft.contact_id, draft_id: draft.id, channel: "email", to_email: draft.to_email, status: "queued",
-  }).select("id").single<{ id: string }>()
-  if (claim.error) return NextResponse.json({ error: claim.error.message }, { status: 409 })
-  const res = await resend.emails.send({ from: fromAddress(), to: [draft.to_email], subject: msg!.subject, text: msg!.text, html: msg!.html, headers: msg!.headers })
+  const claim = await reserveOutreachSend({ campaignId: campaign.id, contactId: draft.contact_id, draftId: draft.id, email: draft.to_email })
+  if (!claim.ok) return NextResponse.json({ error: claim.reason }, { status: claim.reason === "unavailable" ? 503 : 409 })
+  if (claim.reserved_subject !== draft.subject || claim.reserved_body_text !== draft.body_text || !outreachEnabled()) {
+    return NextResponse.json({ error: "Draft changed or outreach disabled; reservation retained for review." }, { status: 409 })
+  }
+  let res
+  try {
+    res = await resend.emails.send({ from: fromAddress(), to: [draft.to_email], subject: msg!.subject, text: msg!.text, html: msg!.html, headers: msg!.headers },
+      { idempotencyKey: `outreach/${claim.id}` })
+  } catch {
+    return NextResponse.json({ error: "Delivery result unknown; reservation retained for review." }, { status: 502 })
+  }
   if (res.error) {
-    await db.from("outreach_sends").update({ status: "failed", error: res.error.message }).eq("id", claim.data.id)
+    await db.from("outreach_sends").update({ status: "failed", error: res.error.message }).eq("id", claim.id)
     return NextResponse.json({ error: res.error.message }, { status: 502 })
   }
   const now = new Date().toISOString()
-  await db.from("outreach_sends").update({ status: "sent", provider_id: res.data?.id ?? null, sent_at: now }).eq("id", claim.data.id)
-  await db.from("outreach_drafts").update({ status: "sent", send_id: claim.data.id, updated_at: now }).eq("id", draft.id)
+  await db.from("outreach_sends").update({ status: "sent", provider_id: res.data?.id ?? null, sent_at: now }).eq("id", claim.id)
+  await db.from("outreach_drafts").update({ status: "sent", send_id: claim.id, updated_at: now }).eq("id", draft.id)
   return NextResponse.json({ ok: true, sent: true })
 }

@@ -14,11 +14,12 @@
 // Twilio Messages.json call. Already wired in twilio-send + the
 // auto-respond branch of twilio-webhook.
 //
-// Auth: Twilio signature verified by default (TWILIO_VALIDATE_SIGNATURES=0 disables).
+// Auth: Twilio signature required for every callback, with no opt-out.
 
 import { NextRequest, NextResponse } from "next/server"
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { outreachEnabled, claimSmsWebhook, reserveSmsAttempt } from "@/lib/message-guards"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -49,6 +50,12 @@ const TERMINAL_FAILURES = new Set(["failed", "undelivered"])
 export async function POST(req: NextRequest) {
   const formText = await req.text()
   const formParams = Object.fromEntries(new URLSearchParams(formText))
+  const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
+  const sig = req.headers.get("x-twilio-signature")
+  const url = `https://${req.headers.get("host") || "falco.llc"}${req.nextUrl.pathname}${req.nextUrl.search}`
+  if (!verifyTwilioSignature(authToken, sig, url, formParams)) {
+    return new NextResponse("Forbidden", { status: 403 })
+  }
   const messageSid = (formParams.MessageSid || "").trim()
   const status = (formParams.MessageStatus || "").trim()
   const errorCode = (formParams.ErrorCode || "").trim()
@@ -57,19 +64,6 @@ export async function POST(req: NextRequest) {
 
   if (!messageSid) {
     return NextResponse.json({ ok: false, error: "no sid" }, { status: 400 })
-  }
-
-  // Signature check
-  // Verified by default: an unsigned request could fake an inbound text (and
-  // trigger an AI call and a real SMS). TWILIO_VALIDATE_SIGNATURES=0 opts out
-  // for local testing only; with no auth token configured nothing verifies.
-  if (process.env.TWILIO_VALIDATE_SIGNATURES !== "0") {
-    const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
-    const sig = req.headers.get("x-twilio-signature")
-    const url = `https://${req.headers.get("host") || "falco.llc"}${req.nextUrl.pathname}`
-    if (!verifyTwilioSignature(authToken, sig, url, formParams)) {
-      return new NextResponse("Forbidden", { status: 403 })
-    }
   }
 
   if (!supabaseAdmin) {
@@ -97,15 +91,19 @@ export async function POST(req: NextRequest) {
       .eq("twilio_sid", messageSid)
     if (error) {
       console.error("twilio-status update failed:", error.message)
+      return new NextResponse("Status storage unavailable", { status: 503 })
     }
   } catch (e) {
     console.error("twilio-status exception:", e)
+    return new NextResponse("Status storage unavailable", { status: 503 })
   }
 
   // For terminal failures, also notify Patrick (rare enough to warrant
   // attention — undelivered = carrier filtered, failed = bad number)
-  if (TERMINAL_FAILURES.has(status)) {
-    await notifyCarrierFailure(messageSid, status, to, errorCode, errorMessage)
+  if (TERMINAL_FAILURES.has(status) && outreachEnabled()) {
+    const claim = await claimSmsWebhook(messageSid, formParams)
+    if (!claim.ok && claim.reason === "unavailable") return new NextResponse("Webhook claim unavailable", { status: 503 })
+    if (claim.ok) await notifyCarrierFailure(messageSid, status, to, errorCode, errorMessage)
   }
 
   // Twilio doesn't care about response body; just 200.
@@ -119,6 +117,7 @@ async function notifyCarrierFailure(
   errorCode: string,
   errorMessage: string
 ): Promise<void> {
+  if (!outreachEnabled()) return
   const notifyPhone = (process.env.FALCO_NOTIFY_PHONE || "").trim()
   if (!notifyPhone) return
   const twSid = (process.env.TWILIO_ACCOUNT_SID || "").trim()
@@ -132,6 +131,8 @@ async function notifyCarrierFailure(
     `FALCO ${status} · ${to}\n` +
     `${errorCode ? `Code ${errorCode}: ` : ""}${errorMessage.slice(0, 120)}\n` +
     `SID ${sid.slice(0, 10)}…`
+  const reservation = await reserveSmsAttempt()
+  if (!reservation.ok) return
   try {
     await fetch(
       `https://api.twilio.com/2010-04-01/Accounts/${twSid}/Messages.json`,

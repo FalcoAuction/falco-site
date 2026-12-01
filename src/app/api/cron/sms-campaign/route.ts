@@ -30,6 +30,8 @@
 
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
 import { NextRequest, NextResponse } from "next/server"
+import { outreachEnabled } from "@/lib/message-guards"
+import { paidDataEnabled } from "@/lib/paid-data"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import {
   FALCO_SALES_BRAIN_SYSTEM_PROMPT,
@@ -147,6 +149,7 @@ function leadContextFromRow(r: LeadRow, step: number, maxSteps: number): string 
 async function composeDraft(
   req: ComposeRequest
 ): Promise<ComposeResult | { error: string }> {
+  if (!await paidDataEnabled()) return { error: "Paid APIs are disabled" }
   const apiKey = (process.env.OPENAI_API_KEY || "").trim()
   if (!apiKey) return { error: "OPENAI_API_KEY not set" }
   try {
@@ -181,12 +184,10 @@ async function composeDraft(
 
 export async function GET(req: NextRequest) {
   const cronSecret = (process.env.CRON_SECRET || "").trim()
-  if (cronSecret) {
-    const authHeader = req.headers.get("authorization") || ""
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+  if (!cronSecret || req.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
+  if (!outreachEnabled()) return NextResponse.json({ ok: true, mode: "off", reason: "outreach_disabled" })
   if (!supabaseAdmin) {
     return NextResponse.json({ error: "Supabase unavailable" }, { status: 503 })
   }
