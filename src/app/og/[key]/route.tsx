@@ -15,7 +15,7 @@ type Card = { kicker: string; title: string; sub: string }
 const PAGES: Record<string, Card> = {
   home: {
     kicker: "FALCO",
-    title: "Built to keep what's yours.",
+    title: "When it needs to sell, we route it.",
     sub: "Any distressed asset in Tennessee, routed to the licensed auction firm that sells it best. No cost to you.",
   },
   manifesto: {
