@@ -37,7 +37,7 @@ function Hero() {
     <section className="calm hero-chat hero-minimal" id="ask">
       <div className="wrap narrow">
         <Image className="hero-bird" src="/media/falco-bird-ink.png" alt="" width={28} height={34} preload />
-        <h1 className="d1">Built to keep what&apos;s yours.</h1>
+        <h1 className="d1">When it needs to sell, we route it.</h1>
         <p className="lede">What has to sell, matched to the right Tennessee auction firm. No seller commission.</p>
         <ChatBox quiet compact placeholder="What has to sell?" starters={[]} />
         <div className="hero-links">
