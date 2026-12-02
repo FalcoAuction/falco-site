@@ -10,9 +10,8 @@ function Typed({ text }: { text: string; onStep: () => void }) {
   return <span>{text}</span>
 }
 
-/** Example requests rolling up through the empty input, one line at a
- *  time, on an endless loop: the list ends with a copy of the first line,
- *  and on reaching it the track jumps back to the top with no slide. */
+/** Example requests slide down through the empty input. Reversed rows
+ *  preserve prompt order; duplicate first rows hide the loop reset. */
 function Marquee({ items }: { items: string[] }) {
   const [i, setI] = useState(0)
   const [snap, setSnap] = useState(false)
@@ -37,8 +36,8 @@ function Marquee({ items }: { items: string[] }) {
   }, [snap])
   return (
     <span className="cb-marquee" aria-hidden="true">
-      <span className={snap ? "cb-mq-track snap" : "cb-mq-track"} style={{ transform: `translateY(${-i * 1.5}em)` }}>
-        {[...items, items[0]].map((text, index) => <span key={index}>{text}</span>)}
+      <span className={snap ? "cb-mq-track snap" : "cb-mq-track"} style={{ transform: `translateY(${(i - items.length) * 1.5}em)` }}>
+        {[...items, items[0]].reverse().map((text, index) => <span key={index}>{text}</span>)}
       </span>
     </span>
   )
