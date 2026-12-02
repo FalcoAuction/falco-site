@@ -155,8 +155,7 @@ export function Count({ to, dur = 1100 }: { to: number; dur?: number }) {
   return <span ref={ref}>{n}</span>
 }
 
-/* Lazy video: mounts the source only near the viewport, and serves the
-   lighter mobile cut on narrow screens. */
+/* Muted inline loops load on visibility, with a persistent user pause. */
 export function LiteVideo({
   src,
   srcMob,
@@ -168,12 +167,53 @@ export function LiteVideo({
   poster: string
   className?: string
 }) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const userPaused = useRef(false)
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const source = srcMob && window.matchMedia("(max-width: 820px)").matches ? srcMob : src
+    let inView = false
+    const syncPlayback = () => {
+      if (!inView || document.hidden || userPaused.current) {
+        video.pause()
+        return
+      }
+      if (video.getAttribute("src") !== source) video.src = source
+      video.muted = true
+      // Browser autoplay restrictions leave the explicit Play button available.
+      void video.play().catch(() => {})
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting
+      syncPlayback()
+    }, { threshold: 0.1 })
+    observer.observe(video)
+    document.addEventListener("visibilitychange", syncPlayback)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener("visibilitychange", syncPlayback)
+      video.pause()
+    }
+  }, [src, srcMob])
+
   const optimizedPoster = getImageProps({ src: poster, alt: "", width: 414, height: 276, quality: 75 }).props.src
   return (
-    <video className={className} poster={optimizedPoster} controls muted loop playsInline preload="none" aria-label="FALCO auction introduction">
-      {srcMob && <source src={srcMob} media="(max-width: 820px)" type="video/mp4" />}
-      <source src={src} type="video/mp4" />
-    </video>
+    <div className="lite-video">
+      <video ref={videoRef} className={className} poster={optimizedPoster} autoPlay muted loop playsInline preload="none" aria-label="FALCO auction introduction" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+      <button type="button" className="video-toggle" aria-label={playing ? "Pause video" : "Play video"} onClick={() => {
+        const video = videoRef.current
+        if (!video) return
+        if (video.paused) {
+          userPaused.current = false
+          void video.play().catch(() => {})
+        } else {
+          userPaused.current = true
+          video.pause()
+        }
+      }}>{playing ? "Pause" : "Play"}</button>
+    </div>
   )
 }
 
