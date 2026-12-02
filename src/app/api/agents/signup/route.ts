@@ -17,7 +17,7 @@ type Body = {
 }
 
 export async function POST(req: NextRequest) {
-  const guard = guardPublicForm(req, "agent-signup")
+  const guard = await guardPublicForm(req, "agent-signup")
   if (guard) return guard
   let body: Body
   try {

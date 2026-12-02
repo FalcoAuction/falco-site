@@ -26,7 +26,7 @@ export default function PrivacyPage() {
         </h1>
         <p className="mt-6 text-[15px] md:text-[17px] leading-[1.65] text-[var(--ink-soft)]">
           Short version: we use the information you share to respond to you, and
-          we don't sell it. Last updated May 20, 2026.
+          we don&apos;t sell it. Last updated December 1, 2026.
         </p>
       </section>
 
@@ -37,7 +37,7 @@ export default function PrivacyPage() {
             <p>
               When you submit a form on this site (homeowner request, buyer
               registration, partner inquiry, or general inquiry), we collect
-              what you type into that form. Typically that's your name, email,
+              what you type into that form. Typically that&apos;s your name, email,
               phone, and a few details about your situation or company.
             </p>
             <p>
@@ -50,8 +50,7 @@ export default function PrivacyPage() {
               this site (pages viewed, approximate location, device type, and
               the search or link that brought you here). Google sets cookies
               to do this. We use it only to improve the site; we do not use it
-              to build advertising profiles, and we do not sell or share this
-              data. You can opt out with Google&apos;s{" "}
+              to build advertising profiles, and we do not sell this data. Google processes the analytics data as our service provider. You can opt out with Google&apos;s{" "}
               <a
                 href="https://tools.google.com/dlpage/gaoptout"
                 target="_blank"
@@ -66,6 +65,12 @@ export default function PrivacyPage() {
             </p>
           </Block>
 
+          <Block title="Chat and service providers">
+            <p>When you use the AI assistant, the messages in that conversation are sent to OpenAI to generate a response. If you provide a name and email for follow-up, FALCO may save the conversation and a summary with your inquiry. Avoid sending account numbers, Social Security numbers, privileged material or sensitive documents.</p>
+            <p>We use Vercel to host the site, Supabase to store requests, Resend to send service emails, and Google Analytics for site usage. Twilio processes consented text messages. These providers process information needed to deliver their services. OpenAI&apos;s processing and retention are governed by its API data policies.</p>
+            <p>We track successful form submissions by form type to understand whether the site works. Those analytics events do not include your name, email, phone number, asset details or message.</p>
+          </Block>
+
           <Block title="What we do with it">
             <p>
               We use what you share to respond to you, prepare the analysis you
@@ -75,19 +80,19 @@ export default function PrivacyPage() {
             </p>
             <p>
               We may share information with the licensed Tennessee auction firm
-              we'd partner with on your specific listing. That sharing is
-              limited to what's needed to do the work.
+              we&apos;d partner with on your specific listing. That sharing is
+              limited to what&apos;s needed to do the work.
             </p>
           </Block>
 
           <Block title="What we don't do">
             <p>
-              We don't sell, rent, or trade your personal information to data
+              We don&apos;t sell, rent, or trade your personal information to data
               brokers, lead aggregators, or marketers.
             </p>
             <p>
-              We don't add you to a marketing list because you sent us a form.
-              If we ever start a newsletter, it'll be opt-in only.
+              A seller or general inquiry does not enroll you in marketing. Buyer registration requests auction-match emails; you can ask us to stop them at any time.
+              If we ever start a newsletter, it&apos;ll be opt-in only.
             </p>
           </Block>
 
@@ -122,12 +127,11 @@ export default function PrivacyPage() {
               sharing:</strong> No mobile information will be shared with third
               parties or affiliates for marketing or promotional purposes. All
               of the categories above exclude text-messaging originator opt-in
-              data and consent; this information will not be shared with any
-              third parties.
+              data and consent; this information is not shared for marketing. Service providers such as Twilio may process it solely to deliver messages and maintain consent and opt-out records.
             </p>
             <p>
               <strong className="text-[var(--ink)]">Carrier costs:</strong> Message
-              and data rates may apply. FALCO does not control your carrier's
+              and data rates may apply. FALCO does not control your carrier&apos;s
               pricing.
             </p>
             <p>
@@ -140,7 +144,7 @@ export default function PrivacyPage() {
               <span className="text-[var(--mocha)]">QUIT</span>. You can also
               email{" "}
               <span className="text-[var(--mocha)]">help@falco.llc</span> with
-              the subject line "Stop SMS." Opt-out records are kept
+              the subject line &quot;Stop SMS.&quot; Opt-out records are kept
               indefinitely so we do not contact you again.
             </p>
             <p>
@@ -152,11 +156,11 @@ export default function PrivacyPage() {
 
           <Block title="How long we keep it">
             <p>
-              Form submissions and email correspondence are retained for our
+              Form submissions, saved chat inquiries and email correspondence are retained for our
               records and to maintain continuity if you reach out again. You
               can ask us to delete your information at any time by emailing{" "}
               <span className="text-[var(--mocha)]">help@falco.llc</span> with
-              the subject line "Delete my information."
+              the subject line &quot;Delete my information.&quot; We may retain records needed for legal obligations, disputes, security and suppression of unwanted contact. We will explain any applicable retention when responding.
             </p>
           </Block>
 
@@ -170,7 +174,7 @@ export default function PrivacyPage() {
 
           <Block title="Children">
             <p>
-              This site is not directed at children under 13, and we don't
+              This site is not directed at children under 13, and we don&apos;t
               knowingly collect information from them.
             </p>
           </Block>
@@ -178,7 +182,7 @@ export default function PrivacyPage() {
           <Block title="Changes">
             <p>
               If we make material changes to how we handle your information,
-              we'll update this page and revise the "Last updated" date above.
+              we&apos;ll update this page and revise the &quot;Last updated&quot; date above.
             </p>
           </Block>
 

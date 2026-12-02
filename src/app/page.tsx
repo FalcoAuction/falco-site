@@ -1,3 +1,4 @@
+import { PUBLIC_CONTACT } from "@/lib/public-contact"
 import HubContent from "./v2/hub-content"
 import { HUB_FAQ } from "./v2/situations"
 import { ogMeta } from "@/lib/og"
@@ -11,12 +12,12 @@ import { ogMeta } from "@/lib/og"
 export const metadata = {
   title: "Sell Distressed Assets at Auction in Tennessee | FALCO",
   description:
-    "A house, an estate, a business or anything that has to sell, routed to a licensed Tennessee auction firm so buyers compete. No cost to you.",
+    "A house, an estate, a business or anything that has to sell, routed to a licensed Tennessee auction firm so buyers compete. No FALCO fee or seller commission.",
   alternates: { canonical: "/" },
   ...ogMeta({
     key: "home",
     title: "Sell Distressed Assets at Auction in Tennessee | FALCO",
-    description: "A house, an estate, a business or anything that has to sell, routed to a licensed Tennessee auction firm so buyers compete. No cost to you.",
+    description: "A house, an estate, a business or anything that has to sell, routed to a licensed Tennessee auction firm so buyers compete. No FALCO fee or seller commission.",
     path: "/",
   }),
 }
@@ -28,6 +29,8 @@ export const metadata = {
 const JSON_LD = {
   "@context": "https://schema.org",
   "@type": "ProfessionalService",
+  "@id": "https://falco.llc/#organization",
+  telephone: PUBLIC_CONTACT.telephone,
   name: "FALCO",
   url: "https://falco.llc",
   logo: "https://falco.llc/falco-logo-square.png",
@@ -70,6 +73,8 @@ const FAQ_JSON_LD = {
 const SITE_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "WebSite",
+  "@id": "https://falco.llc/#website",
+  publisher: { "@id": "https://falco.llc/#organization" },
   name: "FALCO",
   alternateName: "FALCO Tennessee",
   url: "https://falco.llc/",

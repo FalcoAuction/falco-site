@@ -36,24 +36,8 @@ export default function BuyerSignupForm() {
           kind: "fields",
           q: "What's your price range?",
           fields: [
-            { name: "priceMin", label: "From", inputMode: "numeric", placeholder: "150000" },
-            { name: "priceMax", label: "To", inputMode: "numeric", placeholder: "500000" },
-          ],
-        },
-        {
-          kind: "choice",
-          q: "Can you close in cash?",
-          name: "cashReady",
-          options: ["Yes", "No"],
-        },
-        {
-          kind: "fields",
-          q: "How do you buy?",
-          sub: "All optional.",
-          fields: [
-            { name: "strategies", label: "Strategy", placeholder: "Flip, hold, resell, use..." },
-            { name: "fundingSource", label: "Funding", placeholder: "Cash, lender, HELOC..." },
-            { name: "closeSpeedDays", label: "Typical days to close", inputMode: "numeric", placeholder: "e.g. 14" },
+            { name: "priceMin", label: "From", format: "amount", inputMode: "numeric", placeholder: "150000" },
+            { name: "priceMax", label: "To", format: "amount", inputMode: "numeric", placeholder: "500000" },
           ],
         },
         {
@@ -82,7 +66,7 @@ export default function BuyerSignupForm() {
             counties: s(v, "counties"),
             propertyTypes: list(v, "propertyTypes").join(", "),
             strategies: s(v, "strategies"),
-            cashReady: s(v, "cashReady") === "Yes",
+            cashReady: null,
             fundingSource: s(v, "fundingSource"),
             closeSpeedDays: s(v, "closeSpeedDays") || null,
             notes: "",
@@ -92,8 +76,8 @@ export default function BuyerSignupForm() {
         )
       }
       done={{
-        title: "You're on the list.",
-        text: "We'll email you when something matching what you buy is headed to auction.",
+        title: "Registration received.",
+        text: "New registrations are saved. To change an existing profile, email help@falco.llc from your registered address; this form never overwrites an existing profile.",
       }}
     />
   )

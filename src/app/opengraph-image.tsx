@@ -6,7 +6,7 @@ import path from "node:path"
 export const runtime = "nodejs"
 
 export const alt =
-  "FALCO. Built to keep what's yours. Any distressed asset in Tennessee, routed to the licensed auction firm that sells it best. No cost to you."
+  "FALCO. When it needs to sell, we route it. Any distressed asset in Tennessee, routed to the licensed auction firm that sells it best. No cost to you."
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
@@ -43,7 +43,7 @@ export default function OpenGraphImage() {
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ display: "flex", fontSize: 92, fontWeight: 600, letterSpacing: -4, lineHeight: 1 }}>
-            Built to keep what&apos;s yours.
+            When it needs to sell, we route it.
           </div>
           <div style={{ display: "flex", marginTop: 28, fontSize: 32, color: "#6d6c66", lineHeight: 1.35, maxWidth: 940 }}>
             Any distressed asset in Tennessee, routed to the licensed auction firm that sells it best. No cost to you.

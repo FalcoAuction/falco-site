@@ -14,7 +14,8 @@ export function ogMeta({
   description: string
   path: string
 }) {
-  const image = { url: `/og/${key}`, width: 1200, height: 630, alt: title }
+  // Refresh cached homepage link previews after the tagline change.
+  const image = { url: `/og/${key}${key === "home" ? "?v=route-it" : ""}`, width: 1200, height: 630, alt: title }
   return {
     openGraph: {
       title,

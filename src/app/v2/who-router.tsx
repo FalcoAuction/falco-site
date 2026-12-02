@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import IntakeForm from "./intake-form"
 import ProfessionalForm from "./professional-form"
 import AgentForm from "../agents/agent-form"
@@ -60,14 +60,23 @@ export default function WhoRouter({
   heading?: "h1" | "h2"
 }) {
   const [who, setWho] = useState<Who | null>(r && R_TO_WHO[r] ? R_TO_WHO[r] : null)
+  const container = useRef<HTMLDivElement>(null)
+  const initialized = useRef(false)
+  useEffect(() => {
+    if (initialized.current) {
+      const question = container.current?.querySelector<HTMLElement>(".st-step .st-q")
+      if (question) { question.tabIndex = -1; question.focus({ preventScroll: true }); question.scrollIntoView({ block: "nearest" }) }
+    }
+    initialized.current = true
+  }, [who])
   const options = OPTIONS.filter((o) => audience === "all" || o.seller)
   const Q = heading
 
   if (!who) {
     return (
-      <div className="stf">
+      <div className="stf" ref={container}>
         <div className="st-top">
-          <div className="st-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={6}>
+          <div className="st-bar" role="progressbar" aria-label="Request progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={6}>
             <i style={{ width: "6%" }} />
           </div>
           <div className="st-meta">
@@ -106,7 +115,8 @@ export default function WhoRouter({
     )
 
   return (
-    <div key={who}>
+    <div key={who} ref={container}>
+      {heading === "h1" && <h1 className="st-q">Tell us what you need.</h1>}
       <button type="button" className="st-back" style={{ marginBottom: 18 }} onClick={() => setWho(null)}>
         ← {options.find((o) => o.id === who)?.label ?? "Change"}
       </button>

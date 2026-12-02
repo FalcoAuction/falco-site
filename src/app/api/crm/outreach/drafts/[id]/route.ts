@@ -13,7 +13,7 @@ import { normalizeEmail } from "@/lib/outreach"
 
 export const dynamic = "force-dynamic"
 
-type Draft = Parameters<typeof estateDraftBlock>[0] & { id: string; signal: string; status: string; recipient_name: string; recipient_firm: string | null; recipient_key: string; contact_id: string | null; to_email: string | null }
+type Draft = Parameters<typeof estateDraftBlock>[0] & { id: string; signal: string; status: string; send_id: string | null; recipient_name: string; recipient_firm: string | null; recipient_key: string; contact_id: string | null; to_email: string | null }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!getAdminSession(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
@@ -29,6 +29,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { data: draft } = await db.from("outreach_drafts").select("*").eq("id", id).maybeSingle<Draft>()
   if (!draft) return NextResponse.json({ error: "draft not found" }, { status: 404 })
   if (draft.status === "sent") return NextResponse.json({ error: "already sent" }, { status: 409 })
+  if (draft.send_id) return NextResponse.json({ error: "Draft is reserved for sending and cannot be edited." }, { status: 409 })
 
   if (body.status === "approved") {
     const reason = await estateDraftBlock(draft)
@@ -70,7 +71,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     upd.approved_at = body.status === "approved" ? new Date().toISOString() : null
   }
 
-  const r = await db.from("outreach_drafts").update(upd).eq("id", id).select("*").single()
+  const r = await db.from("outreach_drafts").update(upd).eq("id", id).is("send_id", null).select("*").single()
   if (r.error) return NextResponse.json({ error: r.error.message }, { status: 500 })
   return NextResponse.json({ ok: true, draft: r.data })
 }

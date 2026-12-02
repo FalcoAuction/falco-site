@@ -4,7 +4,7 @@
 //
 // Flow on every inbound:
 //   1. Log inbound to sms_messages + dialer_activities
-//   2. STOP keyword → flag DNC, send TwiML confirmation, done
+//   2. STOP keyword → flag DNC, confirm only if outbound is enabled, done
 //   3. Quiet hours (9pm-8am CT) → queue draft for tomorrow, no auto-send
 //   4. Call AI brain to draft reply (mode='reply')
 //   5. Run escalation checks on inbound + draft:
@@ -21,8 +21,8 @@
 //
 // Env knobs:
 //   FALCO_SMS_AUTO_SEND_THRESHOLD  (default 0.7, 0.0-1.0)
-//   FALCO_SMS_AUTO_SEND            ("0" to disable auto-send entirely)
-//   TWILIO_VALIDATE_SIGNATURES     (on by default; "0" disables for local testing)
+//   FALCO_SMS_AUTO_SEND            (exactly "1" enables AI and outbound SMS)
+// Signature verification is always required, including in local tests.
 
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
 import { NextRequest, NextResponse } from "next/server"
@@ -37,6 +37,9 @@ import {
 } from "@/lib/falco-sales-brain"
 import type { DialerLeadView } from "@/lib/dialer-types"
 import { settleSequenceOnInbound } from "@/lib/sms-outreach"
+import { dncReason, quietHours } from "@/lib/crm-calls"
+import { outreachEnabled, claimSmsWebhook, reserveSmsAttempt } from "@/lib/message-guards"
+import { paidDataEnabled } from "@/lib/paid-data"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -82,6 +85,7 @@ async function notifyPatrick(args: {
   botAction: "auto_sent" | "queued" | "no_draft" | "opted_out_lead"
   escalationReason: string | null
 }): Promise<void> {
+  if (!outreachEnabled()) return
   const notifyPhone = (process.env.FALCO_NOTIFY_PHONE || "").trim()
   if (!notifyPhone) return
   const sid = (process.env.TWILIO_ACCOUNT_SID || "").trim()
@@ -109,6 +113,8 @@ async function notifyPatrick(args: {
     `"${inboundSnip}"\n` +
     actionLine
 
+  const reservation = await reserveSmsAttempt()
+  if (!reservation.ok) return
   try {
     await fetch(
       `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
@@ -145,12 +151,6 @@ function twimlResponse(xml: string): NextResponse {
   })
 }
 
-function isQuietHourCT(): boolean {
-  const utcHour = new Date().getUTCHours()
-  const ctHour = (utcHour - 5 + 24) % 24
-  return ctHour < 8 || ctHour >= 21
-}
-
 function verifyTwilioSignature(
   authToken: string,
   signature: string | null,
@@ -172,6 +172,14 @@ function verifyTwilioSignature(
 export async function POST(req: NextRequest) {
   const formText = await req.text()
   const formParams = Object.fromEntries(new URLSearchParams(formText))
+  // Verify before every branch, including self-notify logging. A claimed
+  // sender number is untrusted until Twilio's full-URL signature verifies.
+  const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
+  const sig = req.headers.get("x-twilio-signature")
+  const url = `https://${req.headers.get("host") || "falco.llc"}${req.nextUrl.pathname}${req.nextUrl.search}`
+  if (!verifyTwilioSignature(authToken, sig, url, formParams)) {
+    return new NextResponse("Forbidden", { status: 403 })
+  }
   const fromPhone = (formParams.From || "").trim()
   const toPhone = (formParams.To || "").trim()
   const messageBody = (formParams.Body || "").trim()
@@ -187,10 +195,11 @@ export async function POST(req: NextRequest) {
   // notify SMS and we'd then try to draft a reply to him.
   const notifyPhone = (process.env.FALCO_NOTIFY_PHONE || "").trim()
   if (notifyPhone && digitsOnly(fromPhone) === digitsOnly(notifyPhone)) {
-    console.info("Inbound from notify-phone (self) — logging only:", fromPhone)
-    if (supabaseAdmin) {
+    console.info("Inbound from notify-phone (self) — logging only")
+    if (!supabaseAdmin) return new NextResponse("Inbound storage unavailable", { status: 503 })
+    {
       try {
-        await supabaseAdmin.from("sms_messages").insert({
+        const { error } = await supabaseAdmin.from("sms_messages").insert({
           listing_slug: null,
           direction: "in",
           from_phone: fromPhone,
@@ -200,26 +209,15 @@ export async function POST(req: NextRequest) {
           received_at: new Date().toISOString(),
           status: "received",
         })
-      } catch {}
+        if (error) return new NextResponse("Inbound storage unavailable", { status: 503 })
+      } catch {
+        return new NextResponse("Inbound storage unavailable", { status: 503 })
+      }
     }
     return twimlResponse(EMPTY_TWIML)
   }
 
-  // Signature verification (prod only)
-  // Verified by default: an unsigned request could fake an inbound text (and
-  // trigger an AI call and a real SMS). TWILIO_VALIDATE_SIGNATURES=0 opts out
-  // for local testing only; with no auth token configured nothing verifies.
-  if (process.env.TWILIO_VALIDATE_SIGNATURES !== "0") {
-    const authToken = (process.env.TWILIO_AUTH_TOKEN || "").trim()
-    const sig = req.headers.get("x-twilio-signature")
-    const url = `https://${req.headers.get("host") || "falco.llc"}${req.nextUrl.pathname}`
-    if (!verifyTwilioSignature(authToken, sig, url, formParams)) {
-      console.warn("Twilio webhook signature invalid", { url, fromPhone })
-      return new NextResponse("Forbidden", { status: 403 })
-    }
-  }
-
-  if (!supabaseAdmin) return twimlResponse(EMPTY_TWIML)
+  if (!supabaseAdmin) return new NextResponse("Inbound storage unavailable", { status: 503 })
 
   // ───── Look up the lead by from-phone ──────────────────────────────
   const fromDigits = fromPhone.replace(/\D/g, "")
@@ -240,7 +238,7 @@ export async function POST(req: NextRequest) {
     trustee_sale_date: string | null
     phone_metadata: Record<string, unknown> | null
   }
-  const { data: matched } = await supabaseAdmin
+  const { data: matched, error: matchError } = await supabaseAdmin
     .from("homeowner_requests")
     .select(
       "pipeline_lead_key, phone, full_name, owner_name_records, property_value, property_address, county, distress_type, trustee_sale_date, phone_metadata"
@@ -251,10 +249,12 @@ export async function POST(req: NextRequest) {
     .maybeSingle()
   const lead = matched as HR | null
   const leadSlug = lead?.pipeline_lead_key || null
+  if (matchError) return new NextResponse("Lead lookup unavailable", { status: 503 })
 
   // ───── Log inbound ───────────────────────────────────────────────
+  let loggingFailed = false
   try {
-    await supabaseAdmin.from("sms_messages").insert({
+    const { error } = await supabaseAdmin.from("sms_messages").insert({
       listing_slug: leadSlug,
       direction: "in",
       from_phone: fromPhone,
@@ -264,12 +264,14 @@ export async function POST(req: NextRequest) {
       received_at: new Date().toISOString(),
       status: "received",
     })
+    if (error) loggingFailed = true
   } catch (e) {
+    loggingFailed = true
     console.error("sms_messages inbound insert failed:", e)
   }
   if (leadSlug) {
     try {
-      await supabaseAdmin.from("dialer_activities").insert({
+      const { error } = await supabaseAdmin.from("dialer_activities").insert({
         listing_slug: leadSlug,
         channel: "text",
         outcome: "connected",
@@ -277,19 +279,23 @@ export async function POST(req: NextRequest) {
         created_by: "twilio_webhook",
         occurred_at: new Date().toISOString(),
       })
+      if (error) loggingFailed = true
     } catch (e) {
+      loggingFailed = true
       console.error("dialer_activities inbound insert failed:", e)
     }
   }
 
   // Any inbound retires the lead's campaign drip — a live conversation
   // must never receive another scheduled touch.
-  if (leadSlug) {
+  if (leadSlug && !OPTOUT_RE.test(messageBody)) {
     await settleSequenceOnInbound(
       leadSlug,
-      OPTOUT_RE.test(messageBody) ? "opted_out" : "replied"
+      "replied"
     )
   }
+
+  const autoSendEnabled = outreachEnabled() && process.env.FALCO_SMS_AUTO_SEND === "1"
 
   // ───── STOP keyword → flag DNC + confirm ────────────────────────────
   if (OPTOUT_RE.test(messageBody)) {
@@ -299,21 +305,47 @@ export async function POST(req: NextRequest) {
         pm["dnc"] = true
         pm["dnc_at"] = new Date().toISOString()
         pm["dnc_reason"] = "STOP keyword via SMS"
-        await supabaseAdmin
+        const { error } = await supabaseAdmin
           .from("homeowner_requests")
           .update({ phone_metadata: pm })
           .eq("source", "bot")
           .eq("pipeline_lead_key", leadSlug)
+        if (error) return new NextResponse("Opt-out storage unavailable", { status: 503 })
+        // Repeat these idempotent suppression writes before checking the
+        // delivery claim. A previous failed STOP must remain retryable.
+        const sequence = await supabaseAdmin.from("sms_outreach_state")
+          .update({ status: "opted_out", updated_at: new Date().toISOString() })
+          .eq("listing_slug", leadSlug).in("status", ["active", "paused", "exhausted", "replied"])
+        if (sequence.error) return new NextResponse("Opt-out storage unavailable", { status: 503 })
       } catch (e) {
         console.error("DNC flag write failed:", e)
+        return new NextResponse("Opt-out storage unavailable", { status: 503 })
       }
     }
-    return twimlResponse(
+    if (loggingFailed) return new NextResponse("Inbound storage unavailable", { status: 503 })
+    const claim = autoSendEnabled ? await claimSmsWebhook(messageSid, formParams) : null
+    if (claim && !claim.ok && claim.reason === "unavailable") return new NextResponse("Webhook claim unavailable", { status: 503 })
+    // TwiML confirmations are outbound attempts too. Suppression above
+    // succeeds even when no budget is available for a confirmation.
+    const confirmation = claim?.ok ? await reserveSmsAttempt() : null
+    return twimlResponse(confirmation?.ok ?
       STOP_CONFIRMATION_TWIML(
         "Got it. You won't get any more texts from FALCO. If anything changes, reply START."
-      )
+      ) : EMPTY_TWIML
     )
   }
+
+  // Preserve inbound logging and opt-outs even while paid/outbound work
+  // is parked. This also gates unknown-sender and held-lead notifications.
+  if (loggingFailed) return new NextResponse("Inbound storage unavailable", { status: 503 })
+  if (!autoSendEnabled) return twimlResponse(EMPTY_TWIML)
+
+  // Logging and suppression above remain available while parked. A
+  // durable claim precedes every paid AI, outbound or notification effect.
+  // Claims are never released, including after provider timeouts/crashes.
+  const claim = await claimSmsWebhook(messageSid, formParams)
+  if (!claim.ok && claim.reason === "unavailable") return new NextResponse("Webhook claim unavailable", { status: 503 })
+  if (!claim.ok) return twimlResponse(EMPTY_TWIML)
 
   // If we couldn't match the lead, log + bail (no auto-respond without
   // context). Still notify Patrick — unknown senders are often leads
@@ -329,6 +361,9 @@ export async function POST(req: NextRequest) {
     })
     return twimlResponse(EMPTY_TWIML)
   }
+
+  if (dncReason({ dialed: fromPhone, primary: lead.phone, metadata: [lead.phone_metadata],
+    alternatePhones: [], doNotCallLogged: false })) return twimlResponse(EMPTY_TWIML)
 
   const ownerLabel = lead.owner_name_records || lead.full_name || "lead"
   const addrSnip = (lead.property_address || "").split(",")[0]?.trim() || ""
@@ -354,17 +389,13 @@ export async function POST(req: NextRequest) {
     return twimlResponse(EMPTY_TWIML)
   }
 
-  // ───── Auto-respond is OFF? → log, no draft ─────────────────────────
-  if (process.env.FALCO_SMS_AUTO_SEND === "0") {
-    return twimlResponse(EMPTY_TWIML)
-  }
-
   // ───── Call AI brain to draft reply ─────────────────────────────────
   const apiKey = (process.env.OPENAI_API_KEY || "").trim()
   if (!apiKey) {
     console.error("OPENAI_API_KEY not set; cannot auto-draft")
     return twimlResponse(EMPTY_TWIML)
   }
+  if (!(await paidDataEnabled())) return twimlResponse(EMPTY_TWIML)
 
   // Build lead context
   const leadView = {
@@ -478,7 +509,7 @@ export async function POST(req: NextRequest) {
   let escalationReason: string | null = null
 
   // 1. Quiet hours
-  if (isQuietHourCT()) {
+  if (quietHours(new Date())) {
     escalationReason = "quiet_hours"
   }
 
@@ -560,14 +591,18 @@ export async function POST(req: NextRequest) {
     return twimlResponse(EMPTY_TWIML)
   }
 
-  const fresh = await supabaseAdmin.from("homeowner_requests").select("phone_metadata,trustee_sale_date")
+  const fresh = await supabaseAdmin.from("homeowner_requests").select("phone,phone_metadata,trustee_sale_date")
     .eq("source", "bot").eq("pipeline_lead_key", leadSlug).maybeSingle()
   if (fresh.error || !fresh.data || trusteeNoticeHold(fresh.data.phone_metadata)
-      || fresh.data.trustee_sale_date !== lead.trustee_sale_date || fresh.data.phone_metadata?.dnc === true
-      || fresh.data.phone_metadata?.dnc === "true") return twimlResponse(EMPTY_TWIML)
+      || fresh.data.trustee_sale_date !== lead.trustee_sale_date
+      || dncReason({ dialed: fromPhone, primary: fresh.data.phone, metadata: [fresh.data.phone_metadata],
+        alternatePhones: [], doNotCallLogged: false })) return twimlResponse(EMPTY_TWIML)
 
   // ───── Auto-send via Twilio ─────────────────────────────────────────
+  if (!outreachEnabled()) return twimlResponse(EMPTY_TWIML)
   const statusCallback = `https://${req.headers.get("host") || "falco.llc"}/api/sms/twilio-status`
+  const reservation = await reserveSmsAttempt()
+  if (!reservation.ok) return twimlResponse(EMPTY_TWIML)
   try {
     const tw = await fetch(
       `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,

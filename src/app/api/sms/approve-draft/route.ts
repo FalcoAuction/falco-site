@@ -26,6 +26,7 @@ import { getDialerOrOperatorSession } from "@/lib/dialer-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { approveDraft, rejectDraft } from "@/lib/sms-draft-approval"
 import { approvalDeps } from "@/lib/sms-draft-approval-server"
+import { outreachEnabled, OUTREACH_DISABLED } from "@/lib/message-guards"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -50,6 +51,8 @@ export async function POST(req: NextRequest) {
   if (!id || !["approve", "reject"].includes(action)) {
     return NextResponse.json({ error: "id + action (approve|reject) required." }, { status: 400 })
   }
+
+  if (action === "approve" && !outreachEnabled()) return NextResponse.json({ error: OUTREACH_DISABLED }, { status: 409 })
 
   const deps = approvalDeps({ host: req.headers.get("host") || "falco.llc", mode: "legacy" })
   const actor = session.caller || "reviewer"

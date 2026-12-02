@@ -20,7 +20,8 @@ export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
 function authorized(req: NextRequest): boolean {
-  if (getAdminSession(req)) return true
+  // GET is for bearer-authenticated cron only; browser mutations use POST.
+  if (req.method === "POST" && getAdminSession(req)) return true
   const secret = (process.env.CRON_SECRET || "").trim()
   return !!secret && req.headers.get("authorization") === `Bearer ${secret}`
 }

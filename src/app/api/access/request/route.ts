@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
 import { checkAccessRequestRateLimit, createAccessRequest } from "@/lib/access-workflow"
+import { guardPublicForm } from "@/lib/public-form-guard"
 
 export async function POST(req: NextRequest) {
+  const guard = await guardPublicForm(req, "access-request")
+  if (guard) return guard
   try {
     const body = await req.json()
 

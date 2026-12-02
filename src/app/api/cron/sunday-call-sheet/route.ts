@@ -90,11 +90,8 @@ function fmtPhone(raw: string): string {
 
 export async function GET(req: NextRequest) {
   const cronSecret = (process.env.CRON_SECRET || "").trim()
-  if (cronSecret) {
-    const authHeader = req.headers.get("authorization") || ""
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+  if (!cronSecret || req.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
   if (!supabaseAdmin) {

@@ -1,3 +1,4 @@
+import { parseAmount, parseDays } from "@/lib/public-input"
 import { NextRequest, NextResponse } from "next/server"
 import { registerBuyer } from "@/lib/buyer-registrations"
 import { guardPublicForm } from "@/lib/public-form-guard"
@@ -14,27 +15,34 @@ type Body = {
   counties?: string
   propertyTypes?: string
   strategies?: string
-  cashReady?: boolean
+  cashReady?: boolean | null
   fundingSource?: string
   closeSpeedDays?: number | string | null
   notes?: string
   referrer?: string
 }
 
-function toInt(v: number | string | null | undefined): number | null {
-  if (v === null || v === undefined || v === "") return null
-  const n = typeof v === "number" ? v : parseInt(String(v).replace(/[,$\s]/g, ""), 10)
-  return Number.isFinite(n) ? n : null
-}
-
 export async function POST(req: NextRequest) {
-  const guard = guardPublicForm(req, "buyer-register")
+  const guard = await guardPublicForm(req, "buyer-register")
   if (guard) return guard
   let body: Body
   try {
     body = await req.json()
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request")
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid JSON." }, { status: 400 })
+  }
+
+  let amount: number | null
+  let maximum: number | null = null
+  let days: number | null = null
+  try {
+    amount = parseAmount(body.priceMin)
+    maximum = parseAmount(body.priceMax)
+    days = parseDays(body.closeSpeedDays)
+    if (amount !== null && maximum !== null && amount > maximum) throw new Error("The maximum price must be at least the minimum price.")
+  } catch (error) {
+    return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Invalid numbers." }, { status: 400 })
   }
 
   const ip =
@@ -48,14 +56,14 @@ export async function POST(req: NextRequest) {
     fullName: body.fullName ?? "",
     phone: body.phone,
     company: body.company,
-    priceMin: toInt(body.priceMin),
-    priceMax: toInt(body.priceMax),
+    priceMin: amount,
+    priceMax: maximum,
     counties: body.counties,
     propertyTypes: body.propertyTypes,
     strategies: body.strategies,
-    cashReady: Boolean(body.cashReady),
+    cashReady: typeof body.cashReady === "boolean" ? body.cashReady : null,
     fundingSource: body.fundingSource,
-    closeSpeedDays: toInt(body.closeSpeedDays),
+    closeSpeedDays: days,
     notes: body.notes,
     referrer: body.referrer,
     ipAddress: ip,
@@ -67,9 +75,6 @@ export async function POST(req: NextRequest) {
   }
   return NextResponse.json({
     ok: true,
-    alreadyExisted: result.alreadyExisted,
-    message: result.alreadyExisted
-      ? "You're already on the list — updated your buy box."
-      : "You're on the list. We'll email when TN inventory hits.",
+    message: "Request received. Existing profiles are not changed by this form. Email help@falco.llc from your registered address to request changes.",
   })
 }

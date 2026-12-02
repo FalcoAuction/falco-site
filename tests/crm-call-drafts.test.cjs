@@ -13,6 +13,8 @@ function load(file, stubs = {}) {
   const mod = { exports: {} }
   const req = (id) => {
     if (id in stubs) return stubs[id]
+    if (id === '@/lib/message-guards') return { outreachEnabled: () => true }
+    if (id === '@/lib/paid-data') return { paidDataEnabled: async () => false }
     if (id.startsWith('@/')) throw new Error(`unstubbed import ${id}`)
     return require(id)
   }
@@ -20,7 +22,7 @@ function load(file, stubs = {}) {
   return mod.exports
 }
 const calls = load('src/lib/crm-calls.ts')
-const sms = load('src/lib/sms-outreach.ts', { '@/lib/supabase-admin': { supabaseAdmin: null } })
+const sms = load('src/lib/sms-outreach.ts', { '@/lib/supabase-admin': { supabaseAdmin: null }, '@/lib/message-guards': { outreachEnabled: () => false } })
 const approval = load('src/lib/sms-draft-approval.ts', { '@/lib/crm-calls': calls, '@/lib/sms-outreach': sms })
 
 const OWNER = '+16155550122'
@@ -91,8 +93,7 @@ test('the CRM route and the old route call the same functions; the send is sendT
   }
   assert.match(crm, /mode: "crm"/); assert.match(old, /mode: "legacy"/)
   // the CRM mode never relaxes a check
-  assert.match(server, /quietHours: \(\) => \(o\.mode === "crm" \? legacyQuietHourCT\(\) \|\| quietHours\(new Date\(\)\) : legacyQuietHourCT\(\)\)/)
-  assert.match(server, /leadBlock: \(slug, toPhone\) => \(o\.mode === "crm" \? crmLeadBlock\(slug, toPhone\) : legacyLeadBlock\(slug\)\)/)
+  assert.match(server, /o\.mode === "crm" \? crmLeadBlock\(slug, toPhone\) : legacyLeadBlock\(slug\)/)
 })
 
 test('a do-not-call or opted-out lead blocks the send; nothing goes out, the draft stays pending', async () => {
@@ -126,11 +127,11 @@ test('quiet hours and the A2P gate block before any check or send', async () => 
   r = await approval.approveDraft(w.deps, { id: 7, actor: 'patrick' })
   assert.deepEqual([r.ok, r.status], [false, 451]); assert.equal(w.sent.length, 0)
   for (const e of [r.error, (await approval.approveDraft(world({ quiet: true }).deps, { id: 7, actor: 'p' })).error]) assert.doesNotMatch(e, /[—–]/)
-  // the clocks: legacy fixed UTC-5, and the real Central clock the CRM adds
+  // Both routes now block 7am CST; security-boundaries covers CRM's extra cutoff.
   const srv = load('src/lib/sms-draft-approval-server.ts', serverStubs({}))
   assert.equal(srv.legacyQuietHourCT(new Date('2026-11-30T12:59:00Z')), true)
-  assert.equal(srv.legacyQuietHourCT(new Date('2026-11-30T13:00:00Z')), false, '7am CST passes the legacy clock')
-  assert.equal(calls.quietHours(new Date('2026-11-30T13:00:00Z')), true, 'but not the Central clock, so the CRM blocks it')
+  assert.equal(srv.legacyQuietHourCT(new Date('2026-11-30T13:00:00Z')), true, '7am CST is quiet for legacy approval too')
+  assert.equal(srv.legacyQuietHourCT(new Date('2026-11-30T14:00:00Z')), false, '8am CST opens the window')
 })
 
 test('edit changes the text that is sent and stored', async () => {

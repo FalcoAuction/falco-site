@@ -18,7 +18,7 @@ export type BuyerRegistrationInput = {
   counties?: string
   propertyTypes?: string
   strategies?: string
-  cashReady: boolean
+  cashReady: boolean | null
   fundingSource?: string
   closeSpeedDays?: number | null
   notes?: string
@@ -63,7 +63,7 @@ export async function registerBuyer(input: BuyerRegistrationInput): Promise<Regi
     counties: (input.counties ?? "").trim(),
     property_types: (input.propertyTypes ?? "").trim(),
     strategies: (input.strategies ?? "").trim(),
-    cash_ready: Boolean(input.cashReady),
+    cash_ready: input.cashReady,
     funding_source: (input.fundingSource ?? "").trim(),
     close_speed_days: input.closeSpeedDays ?? null,
     notes: (input.notes ?? "").trim(),
@@ -72,23 +72,21 @@ export async function registerBuyer(input: BuyerRegistrationInput): Promise<Regi
     user_agent: input.userAgent ?? null,
   }
 
-  // Upsert so resubmission with the same email is handled gracefully
-  const { data: existing } = await supabaseAdmin
-    .from("buyer_registrations")
-    .select("id, registered_at")
-    .eq("email", email)
-    .maybeSingle()
-  const alreadyExisted = Boolean(existing)
-
+  const alreadyExisted = false
   const { data, error } = await supabaseAdmin
     .from("buyer_registrations")
-    .upsert(row, { onConflict: "email" })
-    .select("*")
+    .insert(row)
+    .select("id, registered_at")
     .single()
 
-  if (error) {
-    console.error("registerBuyer error:", error.message)
-    return { ok: false, error: `Registration failed: ${error.message}` }
+  if (error?.code === "23505") {
+    // Do not disclose stored details, update them, or send emails to a
+    // third party merely because a visitor knows an existing address.
+    return { ok: true, alreadyExisted: true, registration: { ...input, email, id: "", registeredAt: "" } }
+  }
+  if (error || !data) {
+    console.error("registerBuyer error:", error?.message)
+    return { ok: false, error: "Registration could not be saved. Try again or email help@falco.llc." }
   }
 
   const registration: BuyerRegistration = {
@@ -153,11 +151,11 @@ async function sendBuyerConfirmation(reg: BuyerRegistration, alreadyExisted: boo
     greeting: alreadyExisted ? `${first}, your buyer profile is updated.` : `${first}, you're on the list.`,
     intro: alreadyExisted
       ? "We saved the changes you sent. You'll keep hearing from us when a Tennessee auction matches what you're looking for."
-      : "Welcome to the FALCO buyer list. When a Tennessee auction matches what you're looking for, we'll send it to you early, before it's widely advertised.",
+      : "Welcome to the FALCO buyer list. When a Tennessee auction matches what you're looking for, we'll email the available sale information.",
     details,
     detailsLabel: "What you're looking for",
     closer:
-      "We screen every sale by hand, then send the details: photos, the auction date and how to bid. No spam and no drip campaigns. The winning bidder pays a 10% buyer's premium on top of the bid.",
+      "We screen every sale by hand, then send the details: photos, the auction date and how to bid. No spam and no drip campaigns. FALCO-routed sales use a 10% buyer's premium. Review the firm's terms for taxes, closing costs and asset-specific charges.",
   })
 
   const subject = alreadyExisted

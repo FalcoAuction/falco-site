@@ -85,7 +85,7 @@ export default function RootLayout({
         {/* Google Analytics 4. Loaded afterInteractive so it never blocks
             first paint, and only in production so local dev traffic does not
             pollute the property. Disclosed in /privacy. */}
-        {process.env.NODE_ENV === "production" && (
+        {process.env.VERCEL_ENV === "production" && (
           <>
             <Script
               src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}

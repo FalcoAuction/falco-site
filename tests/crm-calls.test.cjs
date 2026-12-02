@@ -15,7 +15,7 @@ function load(file, stubs = {}) {
   return mod.exports
 }
 const lib = load('src/lib/crm-calls.ts')
-const sms = load('src/lib/sms-outreach.ts', { '@/lib/supabase-admin': { supabaseAdmin: null } })
+const sms = load('src/lib/sms-outreach.ts', { '@/lib/supabase-admin': { supabaseAdmin: null }, '@/lib/message-guards': { outreachEnabled: () => false } })
 
 const BUSINESS = '+16155550100', OPERATOR = '+16155550111', OWNER = '+16155550122'
 const ENV = { sid: 'ACtest', token: 'tok', from: BUSINESS, operator: OPERATOR }

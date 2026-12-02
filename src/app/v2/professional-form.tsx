@@ -74,7 +74,7 @@ export default function ProfessionalForm({ matter }: { matter?: string }) {
 
   return (
     <StepForm
-      submitLabel="Send the file"
+      submitLabel="Send the request"
       steps={steps}
       smsOptIn={{ name: "fullName", phone: "phone" }}
       onSubmit={(v) =>
@@ -97,8 +97,8 @@ export default function ProfessionalForm({ matter }: { matter?: string }) {
         )
       }
       done={{
-        title: "Thank you. We've got the file.",
-        text: "Within one business day: what is worth auctioning, which licensed Tennessee firm sells each asset class, and what it would likely clear. Questions before then: pat@falco.llc.",
+        title: "Thank you. We received your request.",
+        text: "We aim to respond within one business day to review the assets and any deadline. This form does not upload documents. We will arrange a suitable way to share them if needed. Questions: pat@falco.llc.",
       }}
     />
   )

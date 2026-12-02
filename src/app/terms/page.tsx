@@ -26,7 +26,7 @@ export default function TermsPage() {
         </h1>
         <p className="mt-6 text-[15px] md:text-[17px] leading-[1.65] text-[var(--ink-soft)]">
           Plain-language terms covering the website, our communications, and
-          the work FALCO does. Last updated May 20, 2026.
+          the work FALCO does. Last updated December 1, 2026.
         </p>
       </section>
 
@@ -35,7 +35,7 @@ export default function TermsPage() {
         <div className="rounded-2xl border border-[var(--rule)] bg-[var(--paper-raised)] p-6 md:p-10 backdrop-blur-sm space-y-8 text-[14px] md:text-[15px] leading-[1.7] text-[var(--ink-soft)]">
           <Block title="Who we are">
             <p>
-              FALCO is a Tennessee distressed-real-estate intelligence and
+              FALCO is a Tennessee distressed-asset intelligence and
               auction-routing operation run by Patrick Yuri Armour, a
               Tennessee-licensed auctioneer. Contact:{" "}
               <span className="text-[var(--mocha)]">help@falco.llc</span>,{" "}
@@ -54,6 +54,12 @@ export default function TermsPage() {
               loan servicer. Nothing on this site or in our messages is legal,
               tax, or investment advice.
             </p>
+          </Block>
+
+          <Block title="Requests, estimates and sale agreements">
+            <p>FALCO helps evaluate routes for real estate, estates, business assets, vehicles, equipment and other auctionable property. A website request or chat does not create a listing, brokerage engagement, attorney-client relationship or agreement to sell. AI responses can be mistaken and are not professional advice.</p>
+            <p>Calculator outputs and planning ranges are illustrations, not appraisals, offers or guarantees. Sale price, timing and net proceeds depend on the asset, title, debts, costs, bidders and the licensed firm&apos;s written terms. A response target is not a promise of a completed valuation within that time.</p>
+            <p>There is no FALCO fee or seller commission on FALCO-routed sales. Payoffs, liens and closing costs may still apply. The buyer&apos;s premium and the auction firm&apos;s terms are disclosed in writing. Real estate services are provided through the licensed real estate firm named in the applicable agreement. FALCO is not a real estate brokerage; Patrick is not currently affiliated with a sponsoring firm.</p>
           </Block>
 
           <Block title="Eligibility">
@@ -86,7 +92,7 @@ export default function TermsPage() {
             <p>
               <strong className="text-[var(--ink)]">Message and data rates:</strong>{" "}
               may apply. Check with your wireless carrier; FALCO does not
-              control your carrier's pricing.
+              control your carrier&apos;s pricing.
             </p>
             <p>
               <strong className="text-[var(--ink)]">Opt out:</strong> Reply{" "}
@@ -112,7 +118,7 @@ export default function TermsPage() {
             </p>
             <p>
               <strong className="text-[var(--ink)]">Privacy:</strong> SMS
-              opt-in data and consent are not shared with third parties. See
+              opt-in data and consent are not shared for third-party marketing. Providers may process them to deliver messages and honor opt-outs. See
               the{" "}
               <Link
                 href="/privacy"
@@ -139,11 +145,11 @@ export default function TermsPage() {
             <p>
               Property values, mortgage balances, equity calculations, and
               proceeds estimates on this site, in our messages, or in any
-              "math sheet" we produce, are good-faith estimates based on
+              &quot;math sheet&quot; we produce, are good-faith estimates based on
               public records and third-party data sources. They are not
               guarantees. Actual auction outcomes depend on buyer turnout,
               market conditions, property condition, title issues, and
-              factors outside FALCO's control.
+              factors outside FALCO&apos;s control.
             </p>
           </Block>
 
@@ -161,14 +167,14 @@ export default function TermsPage() {
               The FALCO name, marks, copy, layout, and content on this site
               are owned by FALCO. You may share or quote excerpts with
               attribution. You may not republish substantial portions or
-              build a competing product on top of FALCO's content without
+              build a competing product on top of FALCO&apos;s content without
               written permission.
             </p>
           </Block>
 
           <Block title="Disclaimer of warranties">
             <p>
-              The site and our communications are provided "as is." We do not
+              The site and our communications are provided &quot;as is.&quot; We do not
               warrant that the information is complete, current, or
               error-free. To the maximum extent allowed by Tennessee law,
               FALCO disclaims all warranties, express or implied, including
@@ -206,7 +212,7 @@ export default function TermsPage() {
           <Block title="Changes">
             <p>
               We may update these terms. Material changes will be reflected
-              by an updated "Last updated" date above. Continued use after
+              by an updated &quot;Last updated&quot; date above. Continued use after
               changes constitutes acceptance.
             </p>
           </Block>

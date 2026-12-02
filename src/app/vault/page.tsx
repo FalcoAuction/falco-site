@@ -359,15 +359,21 @@ export default function VaultPage() {
 
         if (!res.ok || !data?.ok || !data?.approved) {
           setApproved(false)
+          setListings([])
+          setLoading(false)
           return
         }
 
         const email = String(data.email || "").trim()
+        setLoading(true)
+        setError("")
         setApproved(true)
         setApprovedEmail(email)
         setEmailCheck(email)
       } catch {
         setApproved(false)
+        setListings([])
+        setLoading(false)
       }
     }
 
@@ -375,17 +381,10 @@ export default function VaultPage() {
   }, [])
 
   useEffect(() => {
-    if (!approved) {
-      setListings([])
-      setLoading(false)
-      return
-    }
+    if (!approved) return
 
     const loadListings = async () => {
       try {
-        setLoading(true)
-        setError("")
-
         const res = await fetch("/api/vault/listings", { cache: "no-store" })
         const data = await res.json()
 
@@ -442,6 +441,8 @@ export default function VaultPage() {
       }
 
       if (data?.approved) {
+        setLoading(true)
+        setError("")
         setApproved(true)
         setApprovedEmail(data.email || emailCheck)
         setEmailCheck(data.email || emailCheck)

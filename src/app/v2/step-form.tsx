@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { parseAmount, parseCount, parseDays, validDate } from "@/lib/public-input"
 import { SMS_CONSENT_TEXT, recordSmsConsent } from "@/lib/sms-consent"
 
 /**
@@ -20,6 +21,7 @@ export type StepField = {
   hint?: string
   autoComplete?: string
   inputMode?: "numeric" | "tel" | "email" | "text"
+  format?: "amount" | "days" | "count"
 }
 
 export type Step =
@@ -53,23 +55,23 @@ function DateField({
   onChange: (iso: string) => void
   autoFocus?: boolean
 }) {
-  const [text, setText] = useState(() => isoToText(value))
+  const text = validDate(value) ? isoToText(value) : value
+  const field = useRef<HTMLInputElement>(null)
   const native = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    field.current?.setCustomValidity(value && !validDate(value) ? "Enter a real date in MM/DD/YYYY format, or leave it blank." : "")
+  }, [value])
   const type = (raw: string) => {
     const d = raw.replace(/\D/g, "").slice(0, 8)
-    setText(d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d)
-    if (d.length < 8) return onChange("")
-    const mm = +d.slice(0, 2)
-    const dd = +d.slice(2, 4)
-    const yy = +d.slice(4)
-    const dt = new Date(yy, mm - 1, dd)
-    const ok = dt.getFullYear() === yy && dt.getMonth() === mm - 1 && dt.getDate() === dd
-    onChange(ok ? `${d.slice(4)}-${d.slice(0, 2)}-${d.slice(2, 4)}` : "")
+    const formatted = d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d
+    const iso = `${d.slice(4)}-${d.slice(0, 2)}-${d.slice(2, 4)}`
+    onChange(d.length === 8 && validDate(iso) ? iso : formatted)
   }
   return (
     <div className="st-date">
       <input
         id={id}
+        ref={field}
         className="st-in"
         type="text"
         inputMode="numeric"
@@ -77,6 +79,8 @@ function DateField({
         placeholder="MM/DD/YYYY"
         aria-label={label}
         value={text}
+        aria-invalid={Boolean(value && !validDate(value))}
+        aria-describedby={value && !validDate(value) ? `${id}-error` : undefined}
         onChange={(e) => type(e.target.value)}
         autoFocus={autoFocus}
       />
@@ -90,9 +94,8 @@ function DateField({
         ref={native}
         className="st-cal-native"
         type="date"
-        tabIndex={-1}
         aria-label={`Pick ${label.toLowerCase()} on a calendar`}
-        value={value}
+        value={validDate(value) ? value : ""}
         onClick={() => {
           // Desktop Chrome only opens the picker from its icon; open it on any click.
           try {
@@ -101,9 +104,9 @@ function DateField({
         }}
         onChange={(e) => {
           onChange(e.target.value)
-          setText(isoToText(e.target.value))
         }}
       />
+      {value && !validDate(value) && <span id={`${id}-error`} className="warn">Enter a real date in MM/DD/YYYY format.</span>}
     </div>
   )
 }
@@ -133,6 +136,8 @@ export default function StepForm({
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [finished, setFinished] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [optIn, setOptIn] = useState(false)
   const [optInNote, setOptInNote] = useState<string | null>(null)
 
@@ -149,24 +154,50 @@ export default function StepForm({
   // Phones keep the question in view: no auto-focus, so neither the
   // keyboard nor a picker jumps up over it. A mouse and keyboard still get
   // the cursor in the next box.
-  const [finePointer] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches
-  )
+  useEffect(() => {
+    if (moved || finished) {
+      heading.current?.focus({ preventScroll: true })
+      heading.current?.scrollIntoView({ block: "nearest" })
+    }
+  }, [i, moved, reviewing, finished])
+  useEffect(() => {
+    if (!moved || finished) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault() }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [moved, finished])
   const next = () => {
+    setError(null)
     setMoved(true)
     setI((x) => Math.min(x + 1, n - 1))
   }
   const back = () => {
+    setError(null)
+    if (reviewing) { setReviewing(false); return }
     setMoved(true)
     setI((x) => Math.max(x - 1, 0))
   }
 
   async function advance(e?: React.FormEvent) {
     e?.preventDefault()
+    setError(null)
+    if (!reviewing && step.kind === "fields") {
+      try {
+        for (const f of step.fields) {
+          if (f.format === "amount") parseAmount(str(f.name))
+          if (f.format === "days") parseDays(str(f.name))
+          if (f.format === "count") parseCount(str(f.name))
+          if (f.type === "date" && str(f.name) && !validDate(str(f.name))) throw new Error("Enter a real date, or leave it blank.")
+        }
+        const min = parseAmount(str("priceMin")), max = parseAmount(str("priceMax"))
+        if (min !== null && max !== null && min > max) throw new Error("The maximum price must be at least the minimum price.")
+      } catch (err) { setError(err instanceof Error ? err.message : "Check these numbers."); return }
+    }
     if (!last) {
       next()
       return
     }
+    if (!reviewing) { setReviewing(true); setMoved(true); return }
     setError(null)
     const phone = smsOptIn ? str(smsOptIn.phone).trim() : ""
     if (optIn && smsOptIn && phone.replace(/\D/g, "").length < 10) {
@@ -199,7 +230,7 @@ export default function StepForm({
   }
 
   // The bar never starts empty, and only fills once it's sent.
-  const progress = finished ? 100 : Math.round(((i + 1) / (n + 1)) * 100)
+  const progress = finished ? 100 : Math.round(((reviewing ? n + 1 : i + 1) / (n + 2)) * 100)
   const answered =
     step.kind === "fields"
       ? step.fields.some((f) => str(f.name).trim())
@@ -210,7 +241,7 @@ export default function StepForm({
         : values[step.name] === true
 
   const required = step.kind === "fields" && step.fields.some((f) => f.required)
-  const goLabel = last ? (pending ? "Sending..." : submitLabel) : answered || required ? "Next" : "Skip"
+  const goLabel = reviewing ? (pending ? "Sending..." : submitLabel) : last ? "Review request" : answered || required ? "Next" : "Skip"
 
   return (
     <div className="stf">
@@ -219,6 +250,7 @@ export default function StepForm({
         <div
           className="st-bar"
           role="progressbar"
+          aria-label="Request progress"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}
@@ -226,21 +258,21 @@ export default function StepForm({
           <i style={{ width: `${progress}%` }} />
         </div>
         <div className="st-meta">
-          {i > 0 && !finished ? (
-            <button type="button" className="st-back" onClick={back}>
+          {(i > 0 || reviewing) && !finished ? (
+            <button type="button" className="st-back" onClick={back} disabled={pending}>
               ← Back
             </button>
           ) : (
             <span />
           )}
-          <span>{finished ? "Done" : `${i + 1} of ${n}`}</span>
+          <span>{finished ? "Done" : reviewing ? "Review" : `${i + 1} of ${n}`}</span>
         </div>
       </div>
 
-      <div className="st-step" key={finished ? "done" : i}>
+      <div className="st-step" key={finished ? "done" : reviewing ? "review" : i}>
         {finished ? (
           <>
-            <h2 className="st-q">{done.title}</h2>
+            <h2 className="st-q" ref={heading} tabIndex={-1}>{done.title}</h2>
             <p className="st-sub">{done.text}</p>
             {optInNote && <p className="st-sub">{optInNote}</p>}
             <Link className="pill line" href="/">
@@ -249,11 +281,22 @@ export default function StepForm({
           </>
         ) : (
           <form onSubmit={advance}>
-            <h2 className="st-q">{step.q}</h2>
-            {step.sub && <p className="st-sub">{step.sub}</p>}
+            <h2 className="st-q" ref={heading} tabIndex={-1}>{reviewing ? "Check your request." : step.q}</h2>
+            {!reviewing && step.sub && <p className="st-sub">{step.sub}</p>}
+            {reviewing && <div className="st-review">{steps.map((item, index) => (
+              <section key={index}>
+                <h3>{item.q} <button type="button" className="st-back" disabled={pending} onClick={() => { setI(index); setReviewing(false); setError(null) }}>Edit<span className="skip"> {item.q}</span></button></h3>
+                <dl>{(item.kind === "fields" ? item.fields.map(f => ({ name: f.name, label: f.label, format: f.format })) : [{ name: item.name, label: "Selection", format: undefined }]).map(f => {
+                  const raw = values[f.name]
+                  const value = Array.isArray(raw) ? raw.join(", ") : typeof raw === "boolean" ? raw ? "Yes" : "No" : raw || "Not provided"
+                  const display = f.format === "amount" && raw ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(parseAmount(raw) ?? 0) : value
+                  return <div key={f.name}><dt>{f.label}</dt><dd>{display}</dd></div>
+                })}</dl>
+              </section>
+            ))}</div>}
 
-            {step.kind === "fields" &&
-              step.fields.map((f, k) => (
+            {!reviewing && step.kind === "fields" &&
+              step.fields.map((f) => (
                 <div key={f.name} className="st-field">
                   {step.fields.length > 1 && (
                     <label className="pg-label" htmlFor={`stf-${f.name}`}>
@@ -278,7 +321,6 @@ export default function StepForm({
                       onChange={(e) => set(f.name, e.target.value)}
                       placeholder={f.placeholder}
                       aria-label={f.label}
-                      autoFocus={moved && finePointer && k === 0}
                     />
                   ) : (
                     <input
@@ -292,14 +334,13 @@ export default function StepForm({
                       aria-label={f.label}
                       autoComplete={f.autoComplete}
                       inputMode={f.inputMode}
-                      autoFocus={moved && finePointer && k === 0}
                     />
                   )}
                   {f.hint && <p className="pg-hint">{f.hint}</p>}
                 </div>
               ))}
 
-            {step.kind === "choice" && (
+            {!reviewing && step.kind === "choice" && (
               <div className={`st-opts${step.options.length > 5 ? " two" : ""}`}>
                 {step.options.map((o) => {
                   const on = step.multi ? list(step.name).includes(o) : str(step.name) === o
@@ -315,7 +356,6 @@ export default function StepForm({
                           set(step.name, on ? cur.filter((x) => x !== o) : [...cur, o])
                         } else {
                           set(step.name, o)
-                          if (!last) next()
                         }
                       }}
                     >
@@ -326,7 +366,7 @@ export default function StepForm({
               </div>
             )}
 
-            {step.kind === "check" && (
+            {!reviewing && step.kind === "check" && (
               <label className="st-check">
                 <input
                   type="checkbox"
@@ -340,7 +380,7 @@ export default function StepForm({
 
             {/* Optional SMS opt-in: unchecked, separate from submitting, and
                 never a condition of anything (A2P 10DLC). */}
-            {last && smsOptIn && (
+            {reviewing && smsOptIn && (
               <label className="st-check st-optin">
                 <input
                   type="checkbox"
@@ -354,16 +394,17 @@ export default function StepForm({
               </label>
             )}
 
-            {error && <div className="warn">{error}</div>}
+            {reviewing && <p className="xs">We use these details to respond to your request. <Link href="/privacy">Privacy policy</Link>. Review before sending; no agreement to sell is created here.</p>}
+            {error && <div className="warn" role="alert">{error}</div>}
 
             {/* A single-choice screen moves on by itself, so it only needs a
                 button when it can be skipped or is the last screen. */}
-            {(step.kind !== "choice" || step.multi || last || !answered) && (
+            {(
               <div className="st-go">
                 <button
                   type="submit"
                   className="pill dark"
-                  disabled={pending || (step.kind === "check" && values[step.name] !== true)}
+                  disabled={pending || (!reviewing && step.kind === "check" && values[step.name] !== true)}
                 >
                   {goLabel} <sub>→</sub>
                 </button>
@@ -384,6 +425,10 @@ export async function postJson(url: string, body: unknown, fallbackError: string
     body: JSON.stringify(body),
   })
   const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
-  if (!res.ok || json?.ok === false) return json?.error ?? fallbackError
+  if (!res.ok || json?.ok !== true) return json?.error ?? fallbackError
+  const analytics = window as Window & { gtag?: (...args: unknown[]) => void }
+  try {
+    if (url !== "/api/sms/consent") analytics.gtag?.("event", "generate_lead", { form_id: url.split("/").filter(Boolean).slice(1).join("_") })
+  } catch { /* Measurement must never turn a saved request into a form error. */ }
   return null
 }

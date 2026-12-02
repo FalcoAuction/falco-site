@@ -1,3 +1,4 @@
+import { parseCount } from "@/lib/public-input"
 import { NextRequest, NextResponse } from "next/server"
 import { submitPartnerInquiry } from "@/lib/inbound-forms"
 import { guardPublicForm } from "@/lib/public-form-guard"
@@ -16,21 +17,19 @@ type Body = {
   notes?: string
 }
 
-function toInt(v: number | string | null | undefined): number | null {
-  if (v === null || v === undefined || v === "") return null
-  const n = typeof v === "number" ? v : parseInt(String(v).replace(/[,$\s]/g, ""), 10)
-  return Number.isFinite(n) ? n : null
-}
-
 export async function POST(req: NextRequest) {
-  const guard = guardPublicForm(req, "partner-inquiry")
+  const guard = await guardPublicForm(req, "partner-inquiry")
   if (guard) return guard
   let body: Body
   try {
     body = await req.json()
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request")
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid JSON." }, { status: 400 })
   }
+  let deals: number | null, years: number | null
+  try { deals = parseCount(body.dealsPerYear); years = parseCount(body.yearsInBusiness) }
+  catch (error) { return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Invalid numbers." }, { status: 400 }) }
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     req.headers.get("x-real-ip") ||
@@ -43,8 +42,8 @@ export async function POST(req: NextRequest) {
     company: body.company,
     phone: body.phone,
     countyCoverage: body.countyCoverage,
-    dealsPerYear: toInt(body.dealsPerYear),
-    yearsInBusiness: toInt(body.yearsInBusiness),
+    dealsPerYear: deals,
+    yearsInBusiness: years,
     feeStructure: body.feeStructure,
     notes: body.notes,
     ipAddress: ip,

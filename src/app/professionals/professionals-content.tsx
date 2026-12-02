@@ -19,7 +19,7 @@ const DELIVERS = [
 ]
 
 const CLEAN = [
-  { h: "No referral fees", p: "We don't pay them and we don't ask for them." },
+  { h: "No fees for professional introductions", p: "We do not pay attorneys, advisors or other unlicensed introducers. Licensed real estate referrals follow the auction firm's separate written broker agreement." },
   { h: "We never buy", p: "We don't take a position in anything we route." },
   { h: "No legal advice", p: "Court approval, notice periods and authority to sell stay with you and the court. We work on that timeline." },
   { h: "Licensed firms only", p: "Real estate is listed and sold only by licensed Tennessee firms." },
@@ -34,7 +34,7 @@ export default function ProfessionalsContent() {
         lede="Estates, bankruptcies, receiverships and closings rarely hold just one kind of property. We inventory it, match each asset to the licensed Tennessee auctioneer who sells it best, and report back in a form you can file."
       >
         <a className="pill dark" href="#start">
-          Send us a file <sub>→</sub>
+          Describe a case <sub>→</sub>
         </a>
         <a className="pill line" href="mailto:pat@falco.llc">
           pat@falco.llc
@@ -55,7 +55,7 @@ export default function ProfessionalsContent() {
 
       <PageSec
         id="start"
-        label="Send us a file"
+        label="Describe a case"
         title="Two minutes to start."
         note="Founded by Patrick Armour, licensed Tennessee auctioneer #7622."
       >

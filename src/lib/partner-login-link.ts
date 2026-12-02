@@ -52,7 +52,7 @@ export async function sendVaultLoginLinkEmail(input: {
   const normalizedOrigin = input.origin.replace(/\/+$/, "")
   const token = createVaultLoginLinkToken(input.approvalId, normalizedEmail)
   const loginUrl = `${normalizedOrigin}/api/access/verify?token=${encodeURIComponent(token)}`
-  let transporter: nodemailer.Transporter | null = null
+  let transporter: ReturnType<typeof createTransport>["transporter"] | null = null
   let user = ""
 
   try {

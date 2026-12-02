@@ -17,8 +17,7 @@
 //
 // Compliance:
 //   - Pre-check: phone_metadata.dnc flag → 403 + skip.
-//   - Pre-check: 9pm-8am CT quiet hours → 403 (unless ?override=1 set
-//     by a real human who knows what they're doing).
+//   - Pre-check: 9pm-8am America/Chicago quiet hours → 403.
 //   - All sends logged to dialer_activities (channel=text,
 //     direction=out via notes prefix until migration ships).
 //   - All sends logged to sms_messages (new table — graceful skip if
@@ -38,35 +37,24 @@ import { trusteeNoticeHold } from "@/lib/trustee-notice"
 import { NextRequest, NextResponse } from "next/server"
 import { getDialerOrOperatorSession } from "@/lib/dialer-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { quietHours } from "@/lib/crm-calls"
+import { outreachEnabled, OUTREACH_DISABLED, reserveSmsAttempt } from "@/lib/message-guards"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
-
-// 9pm-8am CT quiet hours. TN is on Central time. Crude UTC offset
-// (CT is UTC-6 in CDT / UTC-5 in CST; Patrick's window is May 2026 so
-// CDT = UTC-5). We do quiet-hours check in approximate local CT time.
-function isQuietHourCT(): boolean {
-  const now = new Date()
-  // UTC hour
-  const utcHour = now.getUTCHours()
-  // CDT = UTC - 5; CT hour
-  const ctHour = (utcHour - 5 + 24) % 24
-  // Quiet: before 8am or at/after 9pm
-  return ctHour < 8 || ctHour >= 21
-}
 
 export async function POST(req: NextRequest) {
   const session = getDialerOrOperatorSession(req)
   if (!session) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 })
   }
+  if (!outreachEnabled()) return NextResponse.json({ error: OUTREACH_DISABLED }, { status: 409 })
 
   let body: {
     slug?: string
     to_phone?: string
     body?: string
     angle?: string | null
-    override_quiet_hours?: boolean
   }
   try {
     body = await req.json()
@@ -135,11 +123,11 @@ export async function POST(req: NextRequest) {
   //   4. Wait for carrier approval (5–15 business days typical)
   //   5. Set TWILIO_A2P_REGISTERED=1 in Vercel prod env, redeploy.
   const a2pOk = (process.env.TWILIO_A2P_REGISTERED || "").trim() === "1"
-  if (!a2pOk && !body.override_quiet_hours) {
+  if (!a2pOk) {
     return NextResponse.json(
       {
         error:
-          "BLOCKED: A2P 10DLC not registered. US carriers will drop every message (error 30034) until the FALCO outreach number is registered. Submit at https://console.twilio.com/us1/develop/sms/regulatory-compliance/a2p-10dlc and set TWILIO_A2P_REGISTERED=1 once approved. (Pass override_quiet_hours=true to force-send anyway — burns money, no recipient gets it.)",
+          "BLOCKED: A2P 10DLC not registered. US carriers will drop every message (error 30034) until the FALCO outreach number is registered. Submit at https://console.twilio.com/us1/develop/sms/regulatory-compliance/a2p-10dlc and set TWILIO_A2P_REGISTERED=1 once approved.",
         code: 30034,
       },
       { status: 451 }
@@ -147,11 +135,11 @@ export async function POST(req: NextRequest) {
   }
 
   // Quiet-hours check
-  if (isQuietHourCT() && !body.override_quiet_hours) {
+  if (quietHours(new Date())) {
     return NextResponse.json(
       {
         error:
-          "Quiet hours (9pm-8am CT). Pass override_quiet_hours=true if this is a legit emergency (sale tomorrow morning, BK referral).",
+          "Quiet hours (9pm-8am America/Chicago). Not sending.",
       },
       { status: 403 }
     )
@@ -186,6 +174,9 @@ export async function POST(req: NextRequest) {
   // (sent → delivered, or failed/undelivered) so we can track which
   // sends actually landed vs got carrier-filtered.
   const statusCallback = `https://${req.headers.get("host") || "falco.llc"}/api/sms/twilio-status`
+  const reservation = await reserveSmsAttempt()
+  if (!reservation.ok) return NextResponse.json({ error: `SMS reservation refused: ${reservation.reason}` },
+    { status: reservation.reason === "unavailable" ? 503 : 409 })
   const tw = await fetch(
     `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
     {

@@ -68,7 +68,7 @@ export function CountyJsonLd({ d }: { d: CountyData }) {
     headline: `Foreclosure in ${d.county} County, Tennessee`,
     description: `Trustee sale logistics and homeowner options in ${d.county} County, TN.`,
     datePublished: "2026-07-12",
-    dateModified: "2026-07-12",
+    dateModified: "2026-12-01",
     author: {
       "@type": "Person",
       name: "Patrick Yuri Armour",
@@ -124,24 +124,18 @@ function countyFaq(d: CountyData, stats: CountyStats | null): Array<{ q: string;
   ]
   if (stats && stats.tracked >= 5) {
     items.push({
-      q: `How many trustee sales are scheduled in ${d.county} County right now?`,
-      a: `As of ${fmtDate(stats.asOf)}, FALCO is tracking ${stats.upcoming30} trustee sale${
-        stats.upcoming30 === 1 ? "" : "s"
-      } scheduled in ${d.county} County in the next 30 days and ${stats.upcoming60} in the next 60, counted from the public notices. ${
-        stats.past90
-      } were scheduled in the last 90 days.${
-        stats.nextSaleDate ? ` The next scheduled sale is ${fmtDate(stats.nextSaleDate)}.` : ""
-      }`,
+      q: `What foreclosure notices does FALCO track in ${d.county} County?`,
+      a: `In a database snapshot generated ${fmtDate(stats.asOf)}, FALCO holds ${stats.upcoming30} distinct property-and-date records with notice dates in the next 30 days and ${stats.upcoming60} in the next 60. These are historical notice records, not a verified current sale calendar. Dates may have been cancelled or postponed. Confirm the sale with the named trustee.`,
     })
   }
   items.push(
     {
       q: `Can I still sell my ${d.county} County home before the trustee sale?`,
-      a: `Yes. Until the sale actually happens the home is still yours to sell. FALCO routes ${d.county} County homeowners to a licensed Tennessee auction firm that markets the property and closes ahead of the sale date, at no cost to you; the buyer pays the premium. A marketed sale typically runs 45 to 75 days from decision to closing, so with fewer than 30 days left the first step is usually asking the trustee for a postponement.`,
+      a: `Yes. Until the sale actually happens the home is still yours to sell. FALCO routes ${d.county} County homeowners to a licensed Tennessee auction firm to evaluate marketing and closing before the sale date. Timing is not guaranteed and any postponement must be confirmed. There is no FALCO fee or seller commission; payoffs, liens and closing costs still apply. A marketed sale typically runs 45 to 75 days from decision to closing, so with fewer than 30 days left the first step is usually asking the trustee for a postponement.`,
     },
     {
       q: `Who handles surplus funds and property records in ${d.county} County?`,
-      a: `Surplus from a trustee sale goes through the ${d.clerkAndMaster}. Deeds, the deed of trust and the substitution of trustee are recorded with the ${d.registerOfDeeds}.`,
+      a: `Start with the selling trustee about surplus after sale costs and valid liens. Disputed surplus may be deposited with a court, including the ${d.clerkAndMaster}; not every trustee sale goes through that office. Deeds, the deed of trust and the substitution of trustee are recorded with the ${d.registerOfDeeds}.`,
     },
   )
   return items
@@ -193,7 +187,7 @@ export async function CountyPage({ d }: { d: CountyData }) {
           <span className="font-semibold text-[var(--ink-soft)]">Patrick Yuri Armour</span>
           <span>Licensed Tennessee Auctioneer</span>
           <span className="text-[var(--ink-faint)]">·</span>
-          <span>Updated July 2026</span>
+          <span>Editorial review: December 1, 2026</span>
         </div>
       </section>
 
@@ -375,14 +369,14 @@ export async function CountyPage({ d }: { d: CountyData }) {
       {stats && stats.tracked >= 5 && (
         <section className="mx-auto max-w-3xl px-6 md:px-10 mt-12">
           <div className="mb-3 text-[11px] uppercase tracking-[0.2em] text-[var(--ink-faint)] font-semibold">
-            Foreclosure activity in {d.county} County
+            Foreclosure notice records in {d.county} County
           </div>
           <div className="rounded-2xl border border-[var(--rule-strong)] bg-[var(--paper-raised)] p-6 md:p-8">
             <div className="grid grid-cols-3 gap-4">
               {[
-                [stats.upcoming30, "trustee sales scheduled in the next 30 days"],
-                [stats.past90, "scheduled in the last 90 days"],
-                [stats.tracked, "notices tracked in " + d.county + " County"],
+                [stats.upcoming30, "notice dates in the next 30 days (unverified)"],
+                [stats.past90, "notice dates in the last 90 days"],
+                [stats.tracked, "distinct property/date records in " + d.county + " County"],
               ].map(([n, label]) => (
                 <div key={String(label)}>
                   <div className="text-[34px] md:text-[44px] leading-none font-semibold tracking-[-0.04em] text-[var(--ink)] tabular-nums">
@@ -394,12 +388,12 @@ export async function CountyPage({ d }: { d: CountyData }) {
             </div>
             <p className="mt-6 text-[14px] leading-[1.6] text-[var(--ink-soft)]">
               {stats.nextSaleDate && (
-                <>Next scheduled sale: <span className="text-[var(--ink)] font-medium">{fmtDate(stats.nextSaleDate)}</span>. </>
+                <>Earliest future date in these records (confirm with trustee): <span className="text-[var(--ink)] font-medium">{fmtDate(stats.nextSaleDate)}</span>. </>
               )}
               {stats.trustees.length > 0 && (
                 <>Substitute trustees filing most often here: {stats.trustees.join("; ")}. </>
               )}
-              Counted from public trustee sale notices. Updated {fmtDate(stats.asOf)}.
+              Database snapshot generated {fmtDate(stats.asOf)}; this is not a source-verification date. Duplicate normalized addresses and sale dates are counted once. Records with no address are excluded. Cancellations and postponements may not be reflected. Verify directly with the trustee before acting.
             </p>
           </div>
         </section>

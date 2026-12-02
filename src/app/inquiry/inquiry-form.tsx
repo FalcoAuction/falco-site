@@ -71,6 +71,7 @@ export default function InquiryForm() {
   return (
     <SitePage>
       <div className="st-wrap">
+        <h1 className="st-q">Contact FALCO.</h1>
         <InquiryStepForm />
       </div>
     </SitePage>

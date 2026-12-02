@@ -7,6 +7,8 @@ import "server-only"
 
 import type { NextRequest } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { paidDataEnabled } from "@/lib/paid-data"
+import { outreachEnabled } from "@/lib/message-guards"
 import { getWorkflow, recordActivity, upsertWorkflow } from "@/lib/dialer-data"
 import { activityRefusal } from "@/lib/crm-activity-guard"
 import { getLead } from "@/lib/crm-data"
@@ -54,6 +56,7 @@ const recordingBase = (recordingSid: string) =>
 
 /** Ask Twilio to ring the operator; the bridge TwiML then dials the owner. */
 export async function placeBridgeCall(o: { operator: string; from: string; base: string; callId: string }): Promise<{ ok: true; sid: string } | { ok: false; error: string }> {
+  if (!outreachEnabled()) return { ok: false, error: "Outreach is disabled." }
   const sid = (process.env.TWILIO_ACCOUNT_SID || "").trim()
   const q = `c=${encodeURIComponent(o.callId)}`
   try {
@@ -97,6 +100,7 @@ export async function deleteRecording(recordingSid: string): Promise<boolean> {
 // ─────────────────────────────── OpenAI ──────────────────────────────
 
 async function transcribe(wav: Uint8Array, name: string): Promise<Segment[]> {
+  if (!await paidDataEnabled()) throw new Error("Paid APIs are disabled")
   if (wav.length > MAX_AUDIO_BYTES) throw new Error("audio too long")
   const apiKey = (process.env.OPENAI_API_KEY || "").trim()
   if (!apiKey) throw new Error("OPENAI_API_KEY not set")
@@ -118,6 +122,7 @@ async function transcribe(wav: Uint8Array, name: string): Promise<Segment[]> {
 }
 
 async function complete(messages: ChatMessage[]): Promise<string> {
+  if (!await paidDataEnabled()) throw new Error("Paid APIs are disabled")
   const apiKey = (process.env.OPENAI_API_KEY || "").trim()
   if (!apiKey) throw new Error("OPENAI_API_KEY not set")
   const res = await fetch("https://api.openai.com/v1/chat/completions", {

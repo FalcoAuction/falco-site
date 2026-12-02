@@ -15,6 +15,9 @@ grant select,update on public.homeowner_requests_staging to service_role;`);
 await c.query(migration('20261128000300_pretrace_invalidation.sql'));
 // Existing trigger uses an owner-only context counter, as it does in production.
 await c.query(migration('20261130000300_held_research_queue.sql'));
+await c.query(migration('20261201000300_held_research_completion_guard.sql'));
+// Additive guard is safe to replay and preserves the original invoker ACL.
+await c.query(migration('20261201000300_held_research_completion_guard.sql'));
 const ids=(await c.query(`insert into homeowner_requests_staging(raw_payload) select '{"keep":1}' from generate_series(1,5) returning id`)).rows.map(x=>x.id);
 await c.query('set role service_role');
 const enqueue=async(tasks)=>(await c.query('select enqueue_held_research($1) r',[JSON.stringify(tasks)])).rows[0].r;
@@ -46,7 +49,7 @@ let gen=(await c.query('select pretrace_generation from homeowner_requests_stagi
 r=await finish(t,{pilot_review:{route:'replace'}},gen);ok(r.reason==='manual_review'&&r.status==='retry');
 await outcome(t.lead_id,{status:'retry',conflict:'manual_review',patched:false});
 await c.query("update held_research_tasks set next_attempt_at=now()-interval '1 second' where lead_id=$1",[ids[0]]);
-t=(await claim())[0];ok(t.attempts===3);r=await finish(t,{},0,'retry');ok(r.status==='blocked');
+t=(await claim())[0];ok(t.attempts===3);r=await finish(t,{},gen,'retry');ok(r.status==='blocked');
 await outcome(t.lead_id,{status:'blocked',conflict:null,patched:false});
 ok((await c.query('select count(*)::int n from held_research_attempts where lead_id=$1',[ids[0]])).rows[0].n===4);
 // A crashed worker is reclaimable only three times, with a fresh token each time.
@@ -93,6 +96,29 @@ await c.query('set role service_role');
 for (const sql of ['update held_research_attempts set result=\'{}\' where lead_id=$1','delete from held_research_attempts where lead_id=$1']) {
   let denied=false;try{await c.query(sql,[ids[0]])}catch(e){denied=e.code==='42501'}ok(denied);
 }
+await c.query('reset role');
+// Even a no-patch completion must observe the current staging generation.
+// It must not mark a changed/rejected lead done or human-required.
+const emptyId=(await c.query("insert into homeowner_requests_staging(raw_payload) values ('{\"keep\":1}') returning id")).rows[0].id;
+await c.query('set role service_role');
+await enqueue([task(emptyId,'empty-patch',-100)]);
+t=(await claim())[0];ok(t.lead_id===emptyId);
+await c.query("update homeowner_requests_staging set raw_payload=raw_payload||'{\"county_value\":123456}' where id=$1",[emptyId]);
+const changed=(await c.query('select raw_payload,pretrace_generation from homeowner_requests_staging where id=$1',[emptyId])).rows[0];
+r=await finish(t,{},0,'human_required');
+ok(!r.ok && r.status==='retry' && r.reason==='generation_conflict' && !r.patched);
+await outcome(emptyId,{status:'retry',conflict:'generation_conflict',patched:false});
+assert.deepEqual((await c.query('select raw_payload,pretrace_generation from homeowner_requests_staging where id=$1',[emptyId])).rows[0],changed);checks++;
+await c.query("update held_research_tasks set next_attempt_at=now() where lead_id=$1",[emptyId]);
+t=(await claim())[0];r=await finish(t,{},changed.pretrace_generation,'done');
+ok(r.ok && r.status==='done' && !r.patched);
+assert.deepEqual((await c.query('select raw_payload,pretrace_generation from homeowner_requests_staging where id=$1',[emptyId])).rows[0],changed);checks++;
+await enqueue([task(emptyId,'rejected-empty',-100)]);
+t=(await claim())[0];
+await c.query("update homeowner_requests_staging set staging_status='rejected' where id=$1",[emptyId]);
+gen=(await c.query('select pretrace_generation from homeowner_requests_staging where id=$1',[emptyId])).rows[0].pretrace_generation;
+r=await finish(t,{},gen,'done');ok(!r.ok && r.reason==='staging_rejected');
+await outcome(emptyId,{status:'retry',conflict:'staging_rejected',patched:false});
 await c.query('reset role');
 console.log('PASS '+checks+' assertions: PostgreSQL 17 migration, invoker ACL/RLS, priorities, fingerprint resets/defer, lease tokens, evidence, generation/manual/rejected guards, retries/crashes, SKIP LOCKED.');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await d.end();await c.end()});
