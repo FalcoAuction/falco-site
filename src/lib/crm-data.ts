@@ -44,7 +44,7 @@ const rankedCodeCases = cache(rankedCodeCaseIds)
 const rankedCasesFor = async (rows: { bot_source?: string | null }[]): Promise<ReadonlySet<string>> =>
   rows.some(row => codeCaseSource(row.bot_source)) ? rankedCodeCases() : new Set<string>()
 
-export type ViewKey = "all" | "soon" | "foreclosure" | "estate" | "tax" | "court" | "bankruptcy" | "code" | "florida" | "working"
+export type ViewKey = "all" | "soon" | "foreclosure" | "estate" | "tax" | "court" | "bankruptcy" | "code" | "florida" | "colorado" | "working"
 // Florida counties the FL bots stage (lowercased as lead_opportunities
 // stores them). Florida leads get their own view and stay out of the
 // Tennessee views, so the Middle TN dial lists are unchanged.
@@ -66,6 +66,7 @@ export const VIEWS: { key: ViewKey; label: string }[] = [
   { key: "bankruptcy", label: "Bankruptcy" },
   { key: "code", label: "Code violation" },
   { key: "florida", label: "Florida" },
+  { key: "colorado", label: "Colorado research" },
   { key: "working", label: "In progress" },
 ]
 
@@ -85,6 +86,8 @@ export async function latestOpportunityDay(): Promise<string | null> {
 
 function applyView<Q extends { ilike: Function; eq: Function; gte: Function; lte: Function; or: Function; in: Function; not: Function }>(q: Q, view: ViewKey): Q {
   const today = isoDay(new Date())
+  // Colorado is identified by source, never by the shared Jefferson name.
+  if (view === "colorado") return q.in("bot_source", ["co_arapahoe_ned", "co_jefferson_ned"])
   if (view === "florida") return q.in("county", FL_COUNTIES)
   q = q.not("county", "in", FL_IN)
   switch (view) {
@@ -285,7 +288,7 @@ export async function viewCounts(day: string | null): Promise<Partial<Record<Vie
   const rows = all.filter((x) => !fl.has(x.county ?? ""))
   const today = isoDay(new Date()), soon = isoDay(addDays(14))
   const c: Partial<Record<ViewKey, number>> = { all: rows.length, soon: 0, foreclosure: 0, estate: 0, tax: 0, court: 0, bankruptcy: 0, code: 0,
-    florida: all.length - rows.length }
+    florida: all.length - rows.length, colorado: 0 }
   for (const x of rows) {
     if (!codeCaseSource(x.bot_source) && x.sale_date && x.sale_date >= today && x.sale_date <= soon) c.soon!++
     if (x.fit_label.startsWith("Foreclosure")) c.foreclosure!++

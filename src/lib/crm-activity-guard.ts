@@ -4,11 +4,18 @@ import "server-only"
 
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
+import { CO_SOURCES } from "@/lib/colorado-research"
 
 /** Null when the entry may be written, else the refusal. `researchNote` is
  *  a plain note that changes no status or next action. */
 export async function activityRefusal(slug: string, researchNote: boolean): Promise<{ status: number; error: string } | null> {
   if (!supabaseAdmin) return { status: 503, error: "Database unavailable." }
+  if (!researchNote) {
+    const colorado = await supabaseAdmin.from("homeowner_requests_staging").select("id")
+      .eq("pipeline_lead_key", slug).or(`bot_source.in.(${CO_SOURCES.join(",")}),and(raw_payload->>state.eq.CO,raw_payload->>co_public_report.eq.true)`).limit(1)
+    if (colorado.error) return { status: 503, error: "Unable to verify Colorado research hold." }
+    if (colorado.data?.length) return { status: 409, error: "Colorado published records are research only." }
+  }
   const hearing = await supabaseAdmin.from("homeowner_requests_staging").select("id")
     .eq("pipeline_lead_key", slug).eq("bot_source", "knoxville_poh").limit(20)
   if (hearing.error) return { status: 503, error: "Unable to verify lead source." }

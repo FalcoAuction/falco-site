@@ -2,6 +2,7 @@ import { pretraceGeneration } from "@/lib/pretrace-state"
 import Link from "next/link"
 import { Head, money, titleCase } from "@/app/crm/ui"
 import { supabaseAdmin } from "@/lib/supabase-admin"
+import { CO_SOURCE_FILTER } from "@/lib/colorado-research"
 import {
   PILOT_LANE_LABEL, PILOT_ROUTE_LABEL, dedupeWorklist, fullDate, pilotReview, pretraceCheck, runwayDays, PRETRACE_LABEL,
   type PilotRoute, type WorklistCard,
@@ -19,9 +20,11 @@ async function cardsFor(route: PilotRoute): Promise<WorklistCard[]> {
   const contextGeneration = await pretraceGeneration()
   const out: WorklistCard[] = []
   for (let start = 0; ; start += 200) {
-    const { data, error } = await supabaseAdmin.from("homeowner_requests_staging")
+    let query = supabaseAdmin.from("homeowner_requests_staging")
       .select("id,county,pilot_review:raw_payload->pilot_review,pretrace_check:raw_payload->pretrace_check")
       .eq("raw_payload->pilot_review->>route", route)
+    if (!["research_hold", "removed"].includes(route)) query = query.not("bot_source", "in", CO_SOURCE_FILTER)
+    const { data, error } = await query
       .order("id").range(start, start + 199)
     if (error) throw new Error("Unable to load the pilot worklist")
     for (const row of data as { id: string; county: string | null; pilot_review: unknown; pretrace_check: unknown }[]) {
@@ -35,8 +38,10 @@ async function cardsFor(route: PilotRoute): Promise<WorklistCard[]> {
 
 async function routeCount(route: PilotRoute): Promise<number> {
   if (!supabaseAdmin) return 0
-  const { count } = await supabaseAdmin.from("homeowner_requests_staging")
+  let query = supabaseAdmin.from("homeowner_requests_staging")
     .select("id", { count: "exact", head: true }).eq("raw_payload->pilot_review->>route", route)
+  if (!["research_hold", "removed"].includes(route)) query = query.not("bot_source", "in", CO_SOURCE_FILTER)
+  const { count } = await query
   return count ?? 0
 }
 

@@ -21,8 +21,8 @@ test('researchHeld releases only a ranked row from the four city code sources', 
     load('src/lib/chattanooga-research.ts', { 'server-only': {}, '@/lib/supabase-admin': {} })
   const ranked = new Set(['a'])
   assert.deepEqual([...rankedCodeCaseSources].sort(), ['johnson_city_bdsr', 'knoxville_poh', 'memphis_codes', 'mtn_cities_codes'])
-  assert.deepEqual([...alwaysResearchSources].sort(), ['church_closure', 'hud_reo'])
-  assert.equal(researchOnlySources.length, 6)
+  assert.deepEqual([...alwaysResearchSources].sort(), ['church_closure', 'co_arapahoe_ned', 'co_jefferson_ned', 'hud_reo'])
+  assert.equal(researchOnlySources.length, 8)
   for (const source of rankedCodeCaseSources) {
     assert.equal(researchHeld(source, 'a', ranked), false)
     assert.equal(researchHeld(source, 'b', ranked), true)
@@ -83,7 +83,7 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   const imports = { '@/lib/pretrace-state': { pretraceGeneration: async () => 7 }, 'server-only': {}, react: { ...React, cache: f => f }, '@/lib/supabase-admin': { supabaseAdmin: db },
     '@/lib/crm-land': {}, '@/lib/land-evidence': { landEvidence: () => null },
     '@/lib/dialer-data': { getWorkflow: () => ({ status: 'attempting_contact', nextAction: 'none', nextActionAt: null }), listActivities: () => [] } }
-  for (const name of ['dialer-types', 'trustee-notice', 'chattanooga-research', 'memphis-research', 'knoxville-research', 'mt-juliet-research', 'nashville-codes', 'warn-evidence', 'aircraft-evidence', 'memphis-valuation', 'estate-trustee-notices', 'pilot-review', 'crm-data']) {
+  for (const name of ['colorado-research', 'dialer-types', 'trustee-notice', 'chattanooga-research', 'memphis-research', 'knoxville-research', 'mt-juliet-research', 'nashville-codes', 'warn-evidence', 'aircraft-evidence', 'memphis-valuation', 'estate-trustee-notices', 'pilot-review', 'crm-data']) {
     imports['@/lib/' + name] = load('src/lib/' + name + '.ts', imports)
   }
   const crm = imports['@/lib/crm-data']
@@ -139,6 +139,9 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   }
   Object.assign(imports, { './call-actions': { CallButton: ({ label }) => React.createElement('button', null, label ?? 'Call') }, './calls': { CallLog: () => null },
     '@/lib/crm-calls-server': { listCalls: async () => [] }, '@/lib/sms-draft-approval-server': { draftsByIds: async () => new Map() } })
+  imports['@/lib/colorado-research'] = load('src/lib/colorado-research.ts', imports)
+  imports['@/app/crm/florida-parcel-candidates']=load('src/app/crm/florida-parcel-candidates.tsx',imports)
+  imports['@/app/crm/colorado-record'] = load('src/app/crm/colorado-record.tsx', imports)
   imports['@/lib/lead-contact'] = load('src/lib/lead-contact.ts', imports)
   const page = load('src/app/crm/(app)/leads/[id]/page.tsx', imports).default
   const screen = async row => renderToStaticMarkup(await page({ params: Promise.resolve({ id: row.id }) }))

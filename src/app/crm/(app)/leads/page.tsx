@@ -4,6 +4,7 @@
 // workflow, so a lead worked in the dialer shows here too.
 
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import {
   BUCKETS, FL_COUNTIES, LAND_REVIEW_PAGE_SIZE, PP_LANE_LABEL, VIEWS, bucketCounts, latestOpportunityDay, listBucket, listLeads, viewCounts,
   type BucketKey, type BucketRow, type GradeFilter, type LeadRow, type ViewKey,
@@ -24,6 +25,8 @@ const GRADES: { key: GradeFilter; label: string }[] = [
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ view?: string; county?: string; q?: string; grade?: string; assets?: string; land?: string; page?: string; type?: string }> }) {
   const sp = await searchParams
+  // Keep the state choice visible while Colorado remains a research rollout.
+  if (sp.view === "colorado") redirect(`/crm/leads/research/colorado${sp.county ? `?county=${encodeURIComponent(sp.county)}` : ""}`)
   const bucket = BUCKETS.find((b) => b.key === sp.view)?.key as BucketKey | undefined
   const view = (VIEWS.some((v) => v.key === sp.view) ? sp.view : "all") as ViewKey
   const current = bucket ?? view

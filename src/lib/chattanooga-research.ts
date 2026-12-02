@@ -70,7 +70,7 @@ export function cityStatusLabel(review: unknown) {
   return labels[str(obj(review).status)] ?? "Unverified"
 }
 
-export const researchOnlySources = ["memphis_codes", "knoxville_poh", "johnson_city_bdsr", "mtn_cities_codes", "hud_reo", "church_closure"]
+export const researchOnlySources = ["memphis_codes", "knoxville_poh", "johnson_city_bdsr", "mtn_cities_codes", "hud_reo", "church_closure", "co_arapahoe_ned", "co_jefferson_ned"]
 // City code sources whose rows are active only while they sit on the current
 // ranked snapshot. The ranking drops nuisance cases (nuisance_violation), so
 // a ranked row is a serious structure case with an owner and a value. An
