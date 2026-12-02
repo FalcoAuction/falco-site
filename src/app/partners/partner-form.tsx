@@ -16,7 +16,7 @@ export default function PartnerForm() {
               q: "Tell us about your firm.",
               fields: [
                 { name: "company", label: "Company", placeholder: "Your auction company name", autoComplete: "organization" },
-                { name: "yearsInBusiness", label: "Years in business", inputMode: "numeric", placeholder: "e.g. 12" },
+                { name: "yearsInBusiness", label: "Years in business", format: "count", inputMode: "numeric", placeholder: "e.g. 12" },
               ],
             },
             {
@@ -31,7 +31,7 @@ export default function PartnerForm() {
               kind: "fields",
               q: "How do you work?",
               fields: [
-                { name: "dealsPerYear", label: "Sales per year, roughly", inputMode: "numeric", placeholder: "e.g. 40" },
+                { name: "dealsPerYear", label: "Sales per year, roughly", format: "count", inputMode: "numeric", placeholder: "e.g. 40" },
                 { name: "feeStructure", label: "Fee structure", placeholder: "e.g. 10% buyer's premium, no seller commission" },
               ],
             },

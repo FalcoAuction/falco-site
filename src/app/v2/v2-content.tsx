@@ -1,6 +1,8 @@
 "use client"
 
 import Link from "next/link"
+import { getImageProps } from "next/image"
+import { PUBLIC_CONTACT } from "@/lib/public-contact"
 import { FAQ_ITEMS } from "./faq-items"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
@@ -128,12 +130,12 @@ export function Count({ to, dur = 1100 }: { to: number; dur?: number }) {
     const el = ref.current
     if (!el) return
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    setN(0)
     let raf = 0
     const io = new IntersectionObserver(
       (entries) => {
         if (!entries[0]?.isIntersecting) return
         io.disconnect()
+        setN(0)
         const t0 = performance.now()
         const tick = (t: number) => {
           const p = Math.min(1, (t - t0) / dur)
@@ -166,42 +168,11 @@ export function LiteVideo({
   poster: string
   className?: string
 }) {
-  const ref = useRef<HTMLVideoElement>(null)
-  const [mounted, setMounted] = useState(false)
-  const [chosen, setChosen] = useState(src)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const narrow = window.matchMedia("(max-width: 820px)").matches
-    type Conn = { saveData?: boolean; effectiveType?: string }
-    const c = (navigator as Navigator & { connection?: Conn }).connection
-    if (c?.saveData || (c?.effectiveType && ["slow-2g", "2g"].includes(c.effectiveType))) return
-    setChosen(narrow && srcMob ? srcMob : src)
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setMounted(true)
-          io.disconnect()
-        }
-      },
-      { rootMargin: "300px 0px" }
-    )
-    io.observe(el)
-    return () => io.disconnect()
-  }, [src, srcMob])
+  const optimizedPoster = getImageProps({ src: poster, alt: "", width: 414, height: 276, quality: 75 }).props.src
   return (
-    <video
-      ref={ref}
-      className={className}
-      poster={poster}
-      autoPlay
-      muted
-      loop
-      playsInline
-      preload="none"
-      aria-hidden="true"
-    >
-      {mounted && <source src={chosen} type="video/mp4" />}
+    <video className={className} poster={optimizedPoster} controls muted loop playsInline preload="none" aria-label="FALCO auction introduction">
+      {srcMob && <source src={srcMob} media="(max-width: 820px)" type="video/mp4" />}
+      <source src={src} type="video/mp4" />
     </video>
   )
 }
@@ -314,6 +285,8 @@ export default function V2Content() {
 export function Nav() {
   const [stuck, setStuck] = useState(false)
   const [open, setOpen] = useState(false)
+  const menu = useRef<HTMLDialogElement>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
   // Phones: the bar slides away while scrolling down and comes back on any
   // scroll up, so each section gets the whole screen. Desktop keeps it.
   const [away, setAway] = useState(false)
@@ -356,19 +329,22 @@ export function Nav() {
     }
   }, [])
 
-  // The mobile menu is a full-screen overlay, so lock the page behind it
-  // and let Escape close it.
   useEffect(() => {
-    if (!open) return
-    const prev = document.body.style.overflow
+    const dialog = menu.current
+    if (!dialog) return
+    if (!open) { if (dialog.open) dialog.close(); return }
+    const trigger = menuButton.current
+    const previous = document.body.style.overflow
+    dialog.showModal()
     document.body.style.overflow = "hidden"
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false)
-    }
-    window.addEventListener("keydown", onKey)
+    const wide = window.matchMedia("(min-width: 821px)")
+    const resized = () => { if (wide.matches) setOpen(false) }
+    wide.addEventListener("change", resized)
     return () => {
-      document.body.style.overflow = prev
-      window.removeEventListener("keydown", onKey)
+      document.body.style.overflow = previous
+      if (dialog.open) dialog.close()
+      trigger?.focus({ preventScroll: true })
+      wide.removeEventListener("change", resized)
     }
   }, [open])
 
@@ -389,8 +365,10 @@ export function Nav() {
           Start here <sub>→</sub>
         </Link>
       </nav>
+      <Link className="mobile-start pill dark" href="/start">Start here</Link>
       {/* Phones get a full-screen dark panel instead of the inline links. */}
       <button
+        ref={menuButton}
         className="navtog"
         type="button"
         aria-expanded={open}
@@ -403,7 +381,14 @@ export function Nav() {
           <i />
         </span>
       </button>
-      <div id="menu" className={`mnav${open ? " open" : ""}`} aria-hidden={!open}>
+      <dialog ref={menu} id="menu" className={`mnav${open ? " open" : ""}`} aria-label="Main menu" onCancel={() => setOpen(false)} onClose={() => setOpen(false)} onKeyDown={(event) => {
+        if (event.key !== "Tab") return
+        const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href], button')).filter(el => el.tabIndex >= 0)
+        const first = items[0], last = items[items.length - 1]
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+      }}>
+        <button type="button" className="menu-close pill line" onClick={close}>Close menu</button>
         <ol>
           {NAV_LINKS.map((l, i) => (
             <li key={l.href} style={{ "--i": i } as React.CSSProperties}>
@@ -424,7 +409,7 @@ export function Nav() {
           </a>
           <span>Patrick Armour, TN Auctioneer #7622</span>
         </div>
-      </div>
+      </dialog>
     </header>
   )
 }
@@ -592,7 +577,7 @@ const MEDIANS = [
   { label: "Shelby · $222k", v: 222000 },
 ]
 
-export function Ledger({ full = true }: { full?: boolean } = {}) {
+export function Ledger({ full = true, showDetailsLink = true }: { full?: boolean; showDetailsLink?: boolean } = {}) {
   const [value, setValue] = useState(484000)
   const [ltv, setLtv] = useState(60)
 
@@ -613,7 +598,7 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
   // Displayed figures roll to each new value; the warnings and bar
   // widths read the exact numbers.
   const { v: t, seen } = useTweened(
-    { surplus: m.surplus, cash: m.cash, lo: m.lo, hi: m.hi, gap: Math.max(m.hi, 0) - Math.max(m.cash, 0) },
+    { surplus: m.surplus, cash: m.cash, lo: m.lo, hi: m.hi, gapLow: Math.max(m.lo, 0) - Math.max(m.cash, 0), gap: Math.max(m.hi, 0) - Math.max(m.cash, 0) },
     ledgerRef
   )
 
@@ -735,10 +720,10 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
                   </span>
                 </div>
                 <div className="row r-cash">
-                  <span className="nm">Fast-cash offer</span>
+                  <span className="nm">Investor offer (65% assumption)</span>
                   <span className="vv">{usd(t.cash)}</span>
                   <span className="sub">
-                    About 65% of value, less what you owe.
+                    Modeled at 65% of value, less what you owe. Replace with an actual offer.
                   </span>
                   <span
                     className="bar"
@@ -757,8 +742,7 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
                     {m.hi <= 0 ? "$0" : `${usd(t.lo)} – ${usd(t.hi)}`}
                   </span>
                   <span className="sub">
-                    Open bidding through a state-licensed firm, less loan and
-                    closing.
+                    Modeled at 80% to 88% of value, less loan and closing costs. A planning range, not a forecast.
                   </span>
                   <span
                     className="bar"
@@ -777,16 +761,15 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
 
           <div className="lg-foot">
             <p className="sm" style={{ margin: 0, maxWidth: "46ch" }}>
-              The gap between those last two,{" "}
+              The modeled difference between auction and investor offer is{" "}
               <strong style={{ color: "var(--ink)" }}>
-                {usd(t.gap)}
+                {usd(t.gapLow)} to {usd(t.gap)}
               </strong>
-              , isn&apos;t a service fee. It&apos;s the price of speed, paid out
-              of your pocket.
+              . It depends on the sale price and actual costs; it is not a promised gain.
             </p>
-            <Link className="pill light" href="/math">
+            {showDetailsLink && <Link className="pill light" href="/math">
               Show the math <sub>→</sub>
-            </Link>
+            </Link>}
           </div>
         </div>
 
@@ -795,7 +778,7 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
           on condition, title, lien position and the sale date. Trustee-sale
           range assumes a third-party bidder at 65.3% of value, the Q3 2026
           national average reported by Auction.com; surplus is paid only
-          after junior liens and only if you claim it.
+          after sale costs and valid liens. Ask the trustee about disbursement; disputed funds may require a court claim.
         </p>
       </div>
     </section>
@@ -1009,7 +992,7 @@ export function Foot() {
               Patrick Armour, TN Auctioneer #7622.
             </p>
             <p className="sm" style={{ marginTop: 10 }}>
-              <a href="mailto:help@falco.llc">help@falco.llc</a>
+              <a href={`mailto:${PUBLIC_CONTACT.email}`}>{PUBLIC_CONTACT.email}</a><br /><a href={`tel:${PUBLIC_CONTACT.telephone}`}>{PUBLIC_CONTACT.phone}</a>
             </p>
           </div>
           {cols.map((c) => (
@@ -1025,6 +1008,7 @@ export function Foot() {
             </div>
           ))}
         </div>
+        <p className="sm firm-disclosure">FALCO is not a real estate brokerage. Real estate sales are conducted by the licensed firm identified in your written agreement. Patrick is not currently affiliated with a sponsoring real estate firm.</p>
         <div className="fbot">
           <span>© 2026 FALCO</span>
           <span>Tennessee</span>

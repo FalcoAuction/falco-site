@@ -85,7 +85,7 @@ export default function AgentForm() {
       }
       done={{
         title: "You're signed up.",
-        text: "We'll check your license and send the referral agreement to your broker within one business day. Questions before then: pat@falco.llc.",
+        text: "We aim to respond within one business day. The auction firm reviews the referral with your broker and sets the terms in a written agreement. Questions: pat@falco.llc.",
       }}
     />
   )

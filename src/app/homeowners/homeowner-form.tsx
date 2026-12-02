@@ -16,8 +16,8 @@ export default function HomeownerForm() {
     <SitePage>
       <PageHead
         label="For homeowners"
-        title="Sell before the trustee sale. Keep your equity."
-        lede="No cost to you: no listing fee and no commission from your side. Tell us about the house and we'll send the real numbers within one business day."
+        title="A trustee sale is coming. Compare your options."
+        lede="No FALCO fee or seller commission. Payoffs, liens and closing costs may still apply. Tell us about the house so we can review your options and deadline."
       >
         <a className="pill dark" href="#start">
           Get my numbers <sub>→</sub>
@@ -53,7 +53,7 @@ export default function HomeownerForm() {
               sub: "Leave anything you're not sure of blank.",
               fields: [
                 { name: "trusteeSaleDate", label: "Sale date, if there is one", type: "date" },
-                { name: "mortgageBalance", label: "Roughly what's owed", inputMode: "numeric", placeholder: "e.g. 285000" },
+                { name: "mortgageBalance", label: "Roughly what's owed", format: "amount", inputMode: "numeric", placeholder: "e.g. 285000" },
               ],
             },
             {
@@ -63,32 +63,21 @@ export default function HomeownerForm() {
               fields: [{ name: "situationNotes", label: "Anything we should know", type: "textarea" }],
             },
             {
-              kind: "choice",
-              q: "How did you find us?",
-              name: "referrer",
-              options: [
-                "Google",
-                "An attorney or advisor",
-                "Family or a friend",
-                "A letter or call from FALCO",
-                "Something else",
-              ],
-            },
-            {
               kind: "fields",
               q: "How do we reach you?",
-              sub: "We'll come back within one business day with the real numbers.",
+              sub: "Leave an email or callback number. We aim to respond within one business day.",
               fields: [
                 { name: "fullName", label: "Your name", required: true, autoComplete: "name" },
-                { name: "email", label: "Email", type: "email", required: true, autoComplete: "email" },
+                { name: "email", label: "Email", type: "email", autoComplete: "email" },
                 { name: "phone", label: "Phone", type: "tel", autoComplete: "tel", placeholder: "(___) ___-____" },
                 { name: "bestCallback", label: "Best time to call", placeholder: "e.g. weekdays after 6pm" },
               ],
             },
           ]}
           smsOptIn={{ name: "fullName", phone: "phone", property: "propertyAddress" }}
-          onSubmit={(v) =>
-            postJson(
+          onSubmit={(v) => {
+            if (!s(v, "email") && s(v, "phone").replace(/\D/g, "").length < 10) return Promise.resolve("Add an email or a valid callback number.")
+            return postJson(
               "/api/homeowners/request",
               {
                 fullName: s(v, "fullName"),
@@ -104,10 +93,10 @@ export default function HomeownerForm() {
               },
               FAIL
             )
-          }
+          }}
           done={{
             title: "Thank you. We've got it.",
-            text: "We'll reach out within one business day with the real numbers. Questions before then: help@falco.llc.",
+            text: "We aim to respond within one business day to review your details and explain the next step. Questions: help@falco.llc.",
           }}
         />
         </div>
@@ -139,7 +128,7 @@ export default function HomeownerForm() {
             <span>That is how the auction firm and FALCO are paid.</span>
           </li>
           <li>
-            <b>If it doesn&apos;t sell, you owe nobody anything.</b>
+            <b>If it does not sell, no FALCO fee or seller commission is earned. Existing debts and other obligations remain.</b>
           </li>
         </ul>
       </PageSec>

@@ -82,16 +82,16 @@ export default function IntakeForm({
       sub: "Leave anything you're not sure of blank.",
       fields: [
         { name: "saleDate", label: "Sale date, if there is one", type: "date" },
-        { name: "owed", label: "Roughly what's owed on it", inputMode: "numeric", placeholder: "e.g. 220000" },
+        { name: "owed", label: "Roughly what's owed on it", format: "amount", inputMode: "numeric", placeholder: "e.g. 220000" },
       ],
     },
     {
       kind: "fields",
       q: "How do we reach you?",
-      sub: "We only use this to get back to you.",
+      sub: "Leave an email or phone number so we can respond. Text messages need the separate opt-in.",
       fields: [
         { name: "fullName", label: "Your name", required: true, autoComplete: "name" },
-        { name: "email", label: "Email", type: "email", required: true, autoComplete: "email" },
+        { name: "email", label: "Email", type: "email", autoComplete: "email" },
         { name: "phone", label: "Phone", type: "tel", autoComplete: "tel", placeholder: "Optional" },
         { name: "notes", label: "Anything else", type: "textarea", placeholder: "Who's involved, what you've tried. Optional." },
       ],
@@ -105,6 +105,7 @@ export default function IntakeForm({
       steps={steps}
       smsOptIn={{ name: "fullName", phone: "phone", property: "address" }}
       onSubmit={(v) => {
+        if (!s(v, "email") && s(v, "phone").replace(/\D/g, "").length < 10) return Promise.resolve("Add an email or a valid callback number.")
         const sitLabel = preSituation?.label ?? s(v, "situation")
         const sitSlug =
           preSituation?.slug ??
@@ -140,7 +141,7 @@ export default function IntakeForm({
       }}
       done={{
         title: "Thank you. We've got it.",
-        text: "We'll send your numbers within one business day: what it would likely clear and who would sell it. Nothing is owed either way.",
+        text: "We aim to respond within one business day to review the details and explain what is needed for a useful comparison. No FALCO fee or seller commission; payoffs, liens and closing costs may still apply.",
       }}
     />
   )

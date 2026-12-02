@@ -1,10 +1,11 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import ChatBox from "./chat-box"
 import { HUB_FAQ } from "./situations"
 import { Foot, LiteVideo, Nav, useReveals } from "./v2-content"
-import { AnswersCue, WHY_AUCTION_HREF } from "./site-page"
+import { WHY_AUCTION_HREF } from "./site-page"
 
 /**
  * Homepage, simplified: the hero is the chat, and every section after it
@@ -41,25 +42,16 @@ const HERO_EXAMPLES = [
 
 function Hero() {
   return (
-    <section className="calm hero-chat" id="ask">
-      <div className="wrap narrow" data-stagger="90">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="hero-bird r" src="/media/falco-bird-ink.png" alt="FALCO" />
-        <h1 className="d1 r">Built to keep what&apos;s yours.</h1>
-        <p className="lede r">
-          Anything that has to sell, routed to a licensed Tennessee auction
-          firm so buyers compete for it. No cost to you.
-        </p>
-        <div className="r">
-          <ChatBox
-            quiet
-            placeholder="What has to sell?"
-            examples={HERO_EXAMPLES}
-            starters={["Settling an estate", "A house with a sale date", "I'm an agent", "I want to buy"]}
-            note="AI assistant. Not legal or financial advice."
-          />
+    <section className="calm hero-chat hero-minimal" id="ask">
+      <div className="wrap narrow">
+        <Image className="hero-bird" src="/media/falco-bird-ink.png" alt="" width={28} height={34} preload />
+        <h1 className="d1">When it needs to sell, we route it.</h1>
+        <p className="lede">What has to sell, matched to the right Tennessee auction firm. No seller commission.</p>
+        <ChatBox quiet compact placeholder="What has to sell?" examples={HERO_EXAMPLES} starters={[]} />
+        <div className="hero-links">
+          <Link href="/math">See an example</Link>
+          <Link href="/start">Prefer a form?</Link>
         </div>
-        <AnswersCue href="#faq" />
       </div>
     </section>
   )
@@ -73,7 +65,7 @@ function WhyWeExist() {
     },
     {
       h: "A quick cash offer",
-      p: "Fast and certain, but the buyer's profit is your discount.",
+      p: "An investor offer may trade price for speed and certainty. Compare its conditions, repair assumptions and your net proceeds.",
     },
     {
       h: "A marketed auction",
@@ -87,7 +79,7 @@ function WhyWeExist() {
           <div data-stagger="80">
             <p className="lbl r">Why we exist</p>
             <h2 className="d2 r">
-              Two of three ways out leave money on the table.
+              Three routes. Different trade-offs.
             </h2>
             <ol className="ways r">
               {ways.map((w, i) => (
@@ -175,9 +167,9 @@ function BestRoute() {
           <div data-stagger="80">
             <p className="lbl r">How we pick the route</p>
             <h2 className="d2 r">
-              Every asset goes where
+              Match the asset to
               <br />
-              it nets the most.
+              the right buyers.
             </h2>
           </div>
           <p className="lede note keep r m-hide">
@@ -213,14 +205,14 @@ const WAYS_IN = [
     href: "/start?r=owner",
     img: "/media/homeowner.jpg",
     h: "Owners and families",
-    p: "Something has to sell. Get the numbers before you sign anything. No cost to you.",
+    p: "Something has to sell. Get the numbers before you sign anything. No FALCO fee or seller commission.",
     cta: "Get my numbers",
   },
   {
     href: "/situations/estate",
     img: "/media/close.jpg",
     h: "Executors and heirs",
-    p: "The house, the vehicles, the collections. Each piece goes to the firm that sells it best.",
+    p: "The house, the vehicles, the collections. Each piece is matched to a firm with relevant buyers and experience.",
     cta: "Settle an estate",
   },
   {
@@ -228,7 +220,7 @@ const WAYS_IN = [
     img: "/media/hero.jpg",
     h: "Attorneys, trustees and lenders",
     p: "One contact for every asset in an estate, bankruptcy or receivership, and a sale record for the file.",
-    cta: "Send a file",
+    cta: "Describe a case",
   },
   {
     href: "/agents",
@@ -267,8 +259,7 @@ function WaysIn() {
           {WAYS_IN.map((w) => (
             <Link className="tile r" key={w.href} href={w.href}>
               <span className="media">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={w.img} alt="" loading="lazy" decoding="async" />
+                <Image src={w.img} alt="" fill sizes="(max-width: 640px) 114px, (max-width: 900px) 45vw, 420px" />
               </span>
               <h3 className="d3">{w.h}</h3>
               <p>{w.p}</p>
@@ -298,7 +289,7 @@ function Steps() {
     {
       n: "Step 03",
       h: "A licensed firm sells it",
-      p: "The Tennessee auction firm that knows what you're selling runs the sale, timed to beat your deadline.",
+      p: "The Tennessee auction firm that knows what you're selling runs the sale, with a schedule you review together. A deadline or postponement must be confirmed before relying on it.",
     },
   ]
   return (
@@ -410,8 +401,8 @@ function Closing() {
         </p>
         <p className="lede r m-only">Free, even if you go elsewhere.</p>
         <div className="pills r">
-          <a className="pill dark" href="#ask">
-            Ask FALCO <sub>→</sub>
+          <a className="pill dark" href="/start">
+            Get my numbers <sub>→</sub>
           </a>
           <a className="pill line" href="mailto:help@falco.llc">
             help@falco.llc
@@ -425,7 +416,7 @@ function Closing() {
 function Founder() {
   const creds = [
     { k: "Tennessee auctioneer", v: "Licensed, #7622" },
-    { k: "Tennessee real estate license", v: "In progress" },
+    { k: "Tennessee affiliate broker license", v: "Obtained November 18, 2026; not currently affiliated with a firm" },
     { k: "Based in", v: "Nashville, Tennessee" },
   ]
   return (
@@ -447,7 +438,7 @@ function Founder() {
               it was worth, just because they ran out of time.
             </p>
             <p className="lede r m-hide">
-              An open auction fixes that. Buyers compete, and the price comes
+              An open auction can create competition. Buyers bid, and the price comes
               from the market instead of whoever showed up first. My job is to
               get every asset to the firm that will sell it best, and to tell
               you the truth about the numbers, even when the answer is not us.

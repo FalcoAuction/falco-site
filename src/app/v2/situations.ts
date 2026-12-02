@@ -33,7 +33,7 @@ export const SITUATIONS: Situation[] = [
     short: "The house, the truck, the guns, the collections. Settled without giving them away.",
     title: "Selling Estate Property at Auction in Tennessee | FALCO",
     description:
-      "Executor or heir in Tennessee? FALCO routes every estate asset, house to firearms to collections, to the auctioneer who sells it best. No cost to you.",
+      "Executor or heir in Tennessee? FALCO routes every estate asset, house to firearms to collections, to the auctioneer who sells it best. No FALCO fee or seller commission.",
     h1: "Settle the estate without giving it away.",
     lede: "When someone passes, the house, the truck, the guns and the collections all need a buyer, usually while the family is grieving and the bills keep coming. We sort out what is worth auctioning, send each piece to the Tennessee specialist who sells that kind of thing best, and keep the executor in the loop the whole way.",
     img: "/media/house-single.jpg",
@@ -77,7 +77,7 @@ export const SITUATIONS: Situation[] = [
     short: "Equipment, fleet, inventory and the building. Sold to buyers who compete, not hauled off.",
     title: "Business Liquidation Auctions in Tennessee | FALCO",
     description:
-      "Closing a Tennessee business? FALCO routes equipment, vehicles, inventory and real estate to the licensed auctioneers who know each market. No cost to you.",
+      "Closing a Tennessee business? FALCO routes equipment, vehicles, inventory and real estate to the licensed auctioneers who know each market. No FALCO fee or seller commission.",
     h1: "Closing the doors shouldn't mean a fire sale.",
     lede: "Equipment, vehicles, inventory and the building itself are worth the most when buyers compete for them. We get every asset to the auctioneer who knows that market, so the business closes on the best numbers it can.",
     img: "/media/record.jpg",
@@ -120,7 +120,7 @@ export const SITUATIONS: Situation[] = [
     short: "Sell through a marketed auction before the trustee sale takes the equity.",
     title: "Facing Foreclosure in Tennessee? Keep Your Equity | FALCO",
     description:
-      "Sell your Tennessee home through a licensed marketed auction before the trustee sale takes it. No cost to you, the buyer pays the fee. You keep the equity.",
+      "Sell your Tennessee home through a licensed marketed auction before the trustee sale takes it. No FALCO fee or seller commission; net proceeds depend on the sale, payoffs, liens and closing costs.",
     h1: "Built to keep your equity.",
     lede: "We find Tennessee homes headed for the courthouse and route them to a marketed auction, before the trustee sale takes what you've spent years building.",
     img: "/media/homeowner.jpg",
@@ -184,7 +184,7 @@ export const SITUATIONS: Situation[] = [
     straight: [
       { h: "The court stays in charge", p: "The trustee employs the auctioneer with court approval. Nothing sells until the process says it can." },
       { h: "Every bid on the record", p: "Open, marketed bidding is the easiest price to defend. That is the point." },
-      { h: "No side arrangements", p: "We don't pay referral fees and we don't ask for them." },
+      { h: "No side arrangements", p: "We do not pay for professional introductions. Licensed real estate referrals follow the auction firm's separate written broker agreement." },
     ],
     faq: [
       { q: "Do your auction partners know bankruptcy sales?", a: "We route trustee work to firms that already handle court-approved employment and sales, so you are not training anyone." },
@@ -311,7 +311,7 @@ export const HUB_FAQ: Array<{ q: string; a: string }> = [
   },
   {
     q: "What does it cost me?",
-    a: "Nothing. No listing fee and no commission from your side. The buyer pays a 10% premium on top of the winning bid, and that is how the auction firm and FALCO are paid. If it doesn't sell, you owe nobody anything.",
+    a: "No FALCO fee or seller commission. Payoffs, liens and closing costs may still apply. The buyer pays a 10% premium on top of the winning bid, and that is how the auction firm and FALCO are paid. If it does not sell, no FALCO fee or seller commission is earned. Existing debts and other obligations remain.",
   },
   {
     q: "Who actually runs the sale?",
@@ -331,6 +331,6 @@ export const HUB_FAQ: Array<{ q: string; a: string }> = [
   },
   {
     q: "I'm an attorney or a trustee. How do we work together?",
-    a: "Send us the file. You get one contact for every asset, an inventory with a value range for each, routing to licensed specialists, and a sale record for the court file. We don't pay referral fees and we don't ask for them.",
+    a: "Describe the case through our form; it does not upload documents. You get one contact for every asset, an inventory with a value range for each, routing to licensed specialists, and a sale record for the court file. We do not pay for professional introductions. Licensed real estate referrals follow the auction firm's separate written broker agreement.",
   },
 ]

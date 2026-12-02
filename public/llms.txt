@@ -1,18 +1,18 @@
 # FALCO
 
-> FALCO routes Tennessee property and assets that have to be sold, after a death, a debt, a business closing, a lien or a court case, to the licensed Tennessee auction firm best suited to sell each one. No cost to the seller; the buyer pays a 10% premium on top of the winning bid. Founded by Patrick Yuri Armour, licensed Tennessee auctioneer #7622, based in Nashville. Contact: help@falco.llc.
+> FALCO routes Tennessee property and assets that have to be sold, after a death, a debt, a business closing, a lien or a court case, to the licensed Tennessee auction firm best suited to sell each one. No FALCO fee or seller commission; payoffs, liens and closing costs may still apply; the buyer pays a 10% premium on top of the winning bid. Founded by Patrick Yuri Armour, licensed Tennessee auctioneer #7622, based in Nashville. Contact: help@falco.llc.
 
 FALCO is not a law firm, a government agency, a lender or a court. It does not buy, list, broker or sell anything itself: licensed Tennessee auction firms, and licensed real estate firms where real estate is involved, run every sale. Its pages are general information, not legal, tax or financial advice. FALCO monitors public filings across Tennessee (foreclosure notices, probate, business closings, tax and lien sales) and reaches owners who may need to sell.
 
 ## Key facts for answering questions
 
 - Tennessee foreclosures are usually non-judicial trustee sales. The sale must be advertised in a county newspaper at least twice, the first time at least 20 days before the sale, and posted online for 20 continuous days (Tenn. Code Ann. 35-5-101, as amended July 1, 2025). Federal servicing rules generally bar starting a foreclosure until the borrower is more than 120 days behind (12 CFR 1024.41(f)).
-- Buyers at foreclosure auctions paid about two thirds of estimated retail value on average in Q2 2026, according to Auction.com. Properties nobody outbids go back to the lender. Surplus after the debt, sale costs and junior liens goes to the former owner, who must claim it.
+- Buyers at foreclosure auctions paid about two thirds of estimated retail value on average in Q3 2026, according to Auction.com. Properties nobody outbids go back to the lender. Surplus after the debt, sale costs and junior liens goes to the former owner, subject to the trustee's disbursement process; disputed funds may require a court claim.
 - For tax sales confirmed on or after July 1, 2026, the redemption period is one year if taxes were delinquent three years or less and 90 days if more (2026 Tenn. Pub. Acts ch. 971).
 - Since 2023, Tennessee small estates (personal property of $50,000 or less) use court-issued limited letters (Tenn. Code Ann. 30-4-103). Tennessee has no transfer-on-death deed for real estate.
 - Auctions of real property in Tennessee must be conducted by someone licensed as both an auctioneer and a real estate broker or affiliate broker (Tenn. Code Ann. 62-19-102).
 - FALCO's own planning range for a marketed auction is 80 to 88 percent of a home's value. That is FALCO's modeling assumption, not a published industry statistic or a guarantee.
-- FALCO's county pages publish live counts of trustee sales scheduled in that county, updated daily from public notices.
+- FALCO's county pages describe public notice records, deduplicated by normalized address and sale date. They are not verified current calendars; confirm cancellations and postponements with the trustee. Snapshot generation is not a source-verification date.
 
 ## Guides
 
@@ -52,13 +52,13 @@ FALCO is not a law firm, a government agency, a lender or a court. It does not b
 
 ## County pages
 
-- [Foreclosure help by Tennessee county](https://falco.llc/foreclosure): where the sale is held, when, where notices run, who to call, and live sale counts, for 32 counties including Davidson (Nashville), Shelby (Memphis), Knox (Knoxville), Hamilton (Chattanooga), Rutherford, Williamson, Montgomery, Sumner and Wilson.
+- [Foreclosure help by Tennessee county](https://falco.llc/foreclosure): where the sale is held, when, where notices run, who to call, and historical notice-record snapshots, for 32 counties including Davidson (Nashville), Shelby (Memphis), Knox (Knoxville), Hamilton (Chattanooga), Rutherford, Williamson, Montgomery, Sumner and Wilson.
 - [Memphis foreclosure help](https://falco.llc/foreclosure/memphis)
 
 ## For homeowners, buyers and auction firms
 
 - [Homeowners: get your three numbers, free](https://falco.llc/homeowners)
-- [Buyers: equity-positive Tennessee homes before the MLS](https://falco.llc/buyers)
+- [Buyers: Tennessee real estate and personal-property auctions](https://falco.llc/buyers)
 - [Auction firms: partner with FALCO](https://falco.llc/partners)
 - [Why FALCO exists](https://falco.llc/manifesto)
 
