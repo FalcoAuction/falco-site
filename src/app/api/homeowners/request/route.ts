@@ -1,3 +1,4 @@
+import { parseAmount, validDate } from "@/lib/public-input"
 import { NextRequest, NextResponse } from "next/server"
 import { submitHomeownerRequest } from "@/lib/inbound-forms"
 import { guardPublicForm } from "@/lib/public-form-guard"
@@ -17,21 +18,24 @@ type Body = {
   referrer?: string
 }
 
-function toInt(v: number | string | null | undefined): number | null {
-  if (v === null || v === undefined || v === "") return null
-  const n = typeof v === "number" ? v : parseInt(String(v).replace(/[,$\s]/g, ""), 10)
-  return Number.isFinite(n) ? n : null
-}
-
 export async function POST(req: NextRequest) {
   const guard = await guardPublicForm(req, "homeowner-request")
   if (guard) return guard
   let body: Body
   try {
     body = await req.json()
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request")
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid JSON." }, { status: 400 })
   }
+  let amount: number | null
+  try {
+    amount = parseAmount(body.mortgageBalance)
+    if (body.trusteeSaleDate && !validDate(body.trusteeSaleDate)) throw new Error("Enter a real sale date in YYYY-MM-DD format.")
+  } catch (error) {
+    return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Invalid numbers." }, { status: 400 })
+  }
+
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     req.headers.get("x-real-ip") ||
@@ -45,7 +49,7 @@ export async function POST(req: NextRequest) {
     propertyAddress: body.propertyAddress,
     county: body.county,
     trusteeSaleDate: body.trusteeSaleDate || null,
-    mortgageBalance: toInt(body.mortgageBalance),
+    mortgageBalance: amount,
     bestCallback: body.bestCallback,
     situationNotes: body.situationNotes,
     referrer: body.referrer,

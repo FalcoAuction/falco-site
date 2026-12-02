@@ -97,7 +97,7 @@ async function sendConfirmationEmail(
   html: string,
   text: string
 ) {
-  if (!resendClient) return
+  if (!resendClient || !to) return
   try {
     const result = await resendClient.emails.send({
       from: fromAddress(),
@@ -269,15 +269,15 @@ export async function submitHomeownerRequest(
     return { ok: false, error: supabaseAdminConfigError ?? "Database not configured." }
   }
   const email = normEmail(input.email)
-  if (!email || !EMAIL_RE.test(email)) {
-    return { ok: false, error: "A valid email is required so we can follow up." }
+  if ((email && !EMAIL_RE.test(email)) || (!email && !/^(?:1)?\d{10}$/.test((input.phone ?? "").replace(/\D/g, "")))) {
+    return { ok: false, error: "Add a valid email or a ten-digit callback number so we can follow up." }
   }
   if (!input.fullName?.trim()) {
     return { ok: false, error: "Please tell us your name." }
   }
 
   const row = {
-    email,
+    email: email || null,
     full_name: input.fullName.trim(),
     phone: (input.phone ?? "").trim(),
     property_address: (input.propertyAddress ?? "").trim(),
@@ -291,23 +291,25 @@ export async function submitHomeownerRequest(
     user_agent: input.userAgent ?? null,
   }
 
-  // Detect existing record on (email, property)
-  const { data: existing } = await supabaseAdmin
-    .from("homeowner_requests")
-    .select("id")
-    .eq("email", email)
-    .eq("property_address", row.property_address)
-    .maybeSingle()
-  const alreadyExisted = Boolean(existing)
-
+  // Public requests never replace an existing owner's record by email.
+  const alreadyExisted = false
   const { data, error } = await supabaseAdmin
     .from("homeowner_requests")
-    .upsert(row, { onConflict: "email,property_address" })
+    .insert(row)
     .select("id")
     .single()
-  if (error) {
-    console.error("submitHomeownerRequest error:", error.message)
-    return { ok: false, error: `Submission failed: ${error.message}` }
+  if (error?.code === "23505") {
+    // Preserve the original record and capture the follow-up separately.
+    return submitGeneralInquiry({
+      email, fullName: input.fullName, phone: input.phone,
+      topic: "Follow-up to an existing seller request",
+      message: `Property: ${row.property_address}\nSale date: ${row.trustee_sale_date ?? "Not provided"}\nOwed: ${row.mortgage_balance ?? "Not provided"}\n${row.situation_notes}`,
+      ipAddress: input.ipAddress, userAgent: input.userAgent,
+    })
+  }
+  if (error || !data) {
+    console.error("submitHomeownerRequest error:", error?.message)
+    return { ok: false, error: "Your request could not be saved. Try again or contact help@falco.llc." }
   }
 
   // Notify FALCO ops
@@ -349,9 +351,9 @@ ${row.situation_notes ? `<tr><td style="padding:8px 12px;color:#888;font-size:12
   const homeownerConfirm = confirmationTemplate({
     greeting: `${firstName(row.full_name)}, we got it.`,
     intro:
-      "Thanks for reaching out. We're pulling the public records now, and within one business day you'll have your numbers: what it would likely clear at a marketed auction, what you'd keep after what's owed, and how that compares to the other ways out.",
+      "Thanks for reaching out. We aim to respond within one business day to review your details and explain what we need to prepare a useful comparison.",
     note:
-      "It costs you $0. No listing fee and no commission from your side. The buyer pays a 10% premium on top of the winning bid, and that's how the auction firm and FALCO are paid.",
+      "There is no FALCO fee or seller commission. Payoffs, liens and closing costs may still apply. The buyer pays a 10% premium on top of the winning bid, and that's how the auction firm and FALCO are paid.",
     details: [
       { label: "Property", value: row.property_address },
       { label: "County", value: row.county },
@@ -372,7 +374,7 @@ ${row.situation_notes ? `<tr><td style="padding:8px 12px;color:#888;font-size:12
     sendNotificationEmail(subject, html, text),
     sendConfirmationEmail(
       email,
-      "We got it. Your numbers are coming within one business day",
+      "We received your FALCO request",
       homeownerConfirm.html,
       homeownerConfirm.text
     ),
@@ -383,8 +385,8 @@ ${row.situation_notes ? `<tr><td style="padding:8px 12px;color:#888;font-size:12
     id: String(data.id),
     alreadyExisted,
     message: alreadyExisted
-      ? "Got it. We updated your request and will be in touch within one business day with the math on what your home would clear at a marketed auction."
-      : "Got it. Within one business day we'll send your numbers: what it would likely clear at a marketed auction and what you'd keep.",
+      ? "Request received. We aim to respond within one business day."
+      : "Request received. We aim to respond within one business day.",
   }
 }
 
@@ -603,8 +605,8 @@ export async function submitAgentSignup(input: AgentSignupInput): Promise<Submit
       { label: "Property", value: property },
     ],
     closer: property
-      ? "We'll have numbers on that property back to you within one business day: a likely range, the firm we'd route it to, and the timeline."
-      : "Got a property? Reply with the address and what's going on, and we'll send numbers within one business day.",
+      ? "We aim to respond within one business day to review the property. A range, firm match and timeline follow the relevant firm's review."
+      : "Got a property? Reply with the address and what is happening. We aim to respond within one business day.",
   })
   await Promise.allSettled([
     sendNotificationEmail(subject, html, text),
@@ -715,9 +717,9 @@ export async function submitProfessionalFile(input: ProfessionalFileInput): Prom
   ].join("\n")
 
   const proConfirm = confirmationTemplate({
-    greeting: `${firstName(fullName)}, we got the file.`,
+    greeting: `${firstName(fullName)}, we received your request.`,
     intro:
-      "Within one business day we'll come back with what is worth auctioning, which licensed Tennessee firm sells each asset class, and what it would likely clear.",
+      "We aim to respond within one business day to review your case and explain what information is needed. This form received your summary, not documents.",
     note: "No listing fee and no commission from the seller's side. The buyer pays a 10% premium on top of the winning bid.",
     detailsLabel: "What you sent us",
     details: [
@@ -732,14 +734,14 @@ export async function submitProfessionalFile(input: ProfessionalFileInput): Prom
   })
   await Promise.allSettled([
     sendNotificationEmail(subject, html, text),
-    sendConfirmationEmail(email, "We got the file", proConfirm.html, proConfirm.text),
+    sendConfirmationEmail(email, "We received your request", proConfirm.html, proConfirm.text),
   ])
 
   return {
     ok: true,
     id: String(data.id),
     alreadyExisted: false,
-    message: "Got the file. We'll be in touch within one business day.",
+    message: "Request received. We'll be in touch within one business day.",
   }
 }
 
@@ -789,21 +791,23 @@ export async function submitPartnerInquiry(
     user_agent: input.userAgent ?? null,
   }
 
-  const { data: existing } = await supabaseAdmin
-    .from("partner_inquiries")
-    .select("id")
-    .eq("email", email)
-    .maybeSingle()
-  const alreadyExisted = Boolean(existing)
-
+  const alreadyExisted = false
   const { data, error } = await supabaseAdmin
     .from("partner_inquiries")
-    .upsert(row, { onConflict: "email" })
+    .insert(row)
     .select("id")
     .single()
-  if (error) {
-    console.error("submitPartnerInquiry error:", error.message)
-    return { ok: false, error: `Submission failed: ${error.message}` }
+  if (error?.code === "23505") {
+    return submitGeneralInquiry({
+      email, fullName: input.fullName, phone: input.phone, company: input.company,
+      topic: "Follow-up to an auction partner inquiry",
+      message: `Coverage: ${row.county_coverage}\nSales/year: ${row.deals_per_year ?? "Not provided"}\nYears: ${row.years_in_business ?? "Not provided"}\nFees: ${row.fee_structure}\n${row.notes}`,
+      ipAddress: input.ipAddress, userAgent: input.userAgent,
+    })
+  }
+  if (error || !data) {
+    console.error("submitPartnerInquiry error:", error?.message)
+    return { ok: false, error: "Your inquiry could not be saved. Try again or email help@falco.llc." }
   }
 
   const subject = `🤝 Auction partner inquiry: ${row.company || row.full_name}`

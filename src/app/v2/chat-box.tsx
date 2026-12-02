@@ -1,68 +1,20 @@
 "use client"
 
+import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 type Turn = { role: "user" | "assistant"; content: string; typed?: boolean }
 
-/** Reveals a reply a few characters per frame, the way a person types it.
- *  Screen readers get the whole reply at once through aria-label. Text
- *  appearing in place isn't movement, so it runs under reduced motion too. */
-function Typed({ text, onStep }: { text: string; onStep: () => void }) {
-  const [n, setN] = useState(0)
-  useEffect(() => {
-    if (n >= text.length) return
-    const per = Math.max(1, Math.round(text.length / 90))
-    const id = window.setTimeout(() => {
-      setN((c) => Math.min(text.length, c + per))
-      onStep()
-    }, 16)
-    return () => window.clearTimeout(id)
-  }, [n, text, onStep])
-  return (
-    <span aria-label={text}>
-      <span aria-hidden="true">{text.slice(0, n)}</span>
-    </span>
-  )
+/** Replies are shown immediately, without decorative typing animation. */
+function Typed({ text }: { text: string; onStep: () => void }) {
+  return <span>{text}</span>
 }
 
 /** Example requests rolling up through the empty input, one line at a
  *  time, on an endless loop: the list ends with a copy of the first line,
  *  and on reaching it the track jumps back to the top with no slide. */
 function Marquee({ items }: { items: string[] }) {
-  const [i, setI] = useState(0)
-  const [snap, setSnap] = useState(false)
-  useEffect(() => {
-    const id = window.setInterval(() => setI((c) => c + 1), 2600)
-    return () => window.clearInterval(id)
-  }, [])
-  useEffect(() => {
-    if (i < items.length) return
-    const id = window.setTimeout(() => {
-      setSnap(true)
-      setI(0)
-    }, 700)
-    return () => window.clearTimeout(id)
-  }, [i, items.length])
-  useEffect(() => {
-    if (!snap) return
-    // Two frames: let the jump paint before the slide comes back on.
-    let id = requestAnimationFrame(() => {
-      id = requestAnimationFrame(() => setSnap(false))
-    })
-    return () => cancelAnimationFrame(id)
-  }, [snap])
-  return (
-    <span className="cb-marquee" aria-hidden="true">
-      <span
-        className={snap ? "cb-mq-track snap" : "cb-mq-track"}
-        style={{ transform: `translateY(${-i * 1.5}em)` }}
-      >
-        {[...items, items[0]].map((t, k) => (
-          <span key={k}>{t}</span>
-        ))}
-      </span>
-    </span>
-  )
+  return <span className="cb-marquee" aria-hidden="true">{items[0]}</span>
 }
 
 const GREETING = "What do you need sold, or what are you looking for?"
@@ -122,7 +74,6 @@ export default function ChatBox({
     const text = raw.trim()
     if (!text || pending) return
     const next: Turn[] = [...turns, { role: "user", content: text }]
-    setTurns(next)
     setDraft("")
     setError(null)
     setPending(true)
@@ -134,12 +85,14 @@ export default function ChatBox({
       })
       const body = await res.json().catch(() => null)
       if (!res.ok || !body?.reply) {
+        setDraft(text)
         setError(body?.error ?? "That didn't go through. Try again or email help@falco.llc.")
         return
       }
-      setTurns((cur) => [...cur, { role: "assistant", content: body.reply, typed: true }])
+      setTurns([...next, { role: "assistant", content: body.reply, typed: true }])
       if (body.leadSaved) setLeadSaved(true)
     } catch {
+      setDraft(text)
       setError("That didn't go through. Try again or email help@falco.llc.")
     } finally {
       setPending(false)
@@ -184,7 +137,7 @@ export default function ChatBox({
           ))}
         </div>
       )}
-      {error && <p className="cb-err">{error}</p>}
+      {error && <p className="cb-err" role="alert">{error} <Link href="/start">Send a request</Link> or <a href="mailto:help@falco.llc">email FALCO</a>.</p>}
       <form
         className="cb-input"
         onSubmit={(e) => {
@@ -212,7 +165,7 @@ export default function ChatBox({
           Send <sub>→</sub>
         </button>
       </form>
-      <p className="xs cb-note">{note}</p>
+      <p className="xs cb-note">{note} Messages are processed by OpenAI. <Link href="/privacy">How we use chat data</Link>. Keep sensitive documents and account numbers out of chat.</p>
     </div>
   )
 }

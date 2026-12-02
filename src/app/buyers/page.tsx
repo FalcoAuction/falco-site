@@ -5,12 +5,12 @@ import { ogMeta } from "@/lib/og"
 export const metadata = {
   title: "Buy Distressed Assets at Auction in Tennessee | FALCO",
   description:
-    "Homes, land, vehicles, equipment and more headed to open bidding in Tennessee. Register once and hear about matching auctions before they go public.",
+    "Homes, land, vehicles, equipment and more headed to open bidding in Tennessee. Register once and hear about matching auctions when matches are available.",
   alternates: { canonical: "/buyers" },
   ...ogMeta({
     key: "buyers",
     title: "Buy Distressed Assets at Auction in Tennessee | FALCO",
-    description: "Homes, land, vehicles, equipment and more headed to open bidding in Tennessee. Register once and hear about matching auctions before they go public.",
+    description: "Homes, land, vehicles, equipment and more headed to open bidding in Tennessee. Register once and hear about matching auctions when matches are available.",
     path: "/buyers",
   }),
 }
@@ -20,7 +20,7 @@ export default function BuyersLandingPage() {
     <SitePage>
       <PageHead
         label="For buyers"
-        title="Hear about Tennessee auctions first."
+        title="Find Tennessee auctions that fit."
         lede="Homes, land, vehicles, equipment and more, headed to open bidding through licensed Tennessee auction firms. Tell us what you buy and we'll tell you when it lists."
       >
         <a className="pill dark" href="#register">
@@ -31,16 +31,16 @@ export default function BuyersLandingPage() {
       <PageSec label="What you get" title="Three things, no noise.">
         <ul className="rows r">
           <li>
-            <b>First notice</b>
-            <span>An email before a match goes public.</span>
+            <b>Matching notices</b>
+            <span>An email when a matching auction is available.</span>
           </li>
           <li>
             <b>Open bidding</b>
             <span>In the open, on a set date, with every bid visible.</span>
           </li>
           <li>
-            <b>A standard premium</b>
-            <span>A 10% buyer&rsquo;s premium on top of the winning bid. No hidden fees.</span>
+            <b>Read the sale terms</b>
+            <span>FALCO-routed sales use a 10% buyer&rsquo;s premium. Review the firm&rsquo;s terms for taxes, closing costs and any asset-specific charges.</span>
           </li>
         </ul>
       </PageSec>

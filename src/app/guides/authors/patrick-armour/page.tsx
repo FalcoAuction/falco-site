@@ -26,7 +26,7 @@ const COMMISSION_HREF = "https://www.tn.gov/commerce/regboards/auctioneers/suppo
 
 const CREDS = [
   { k: "Tennessee auctioneer", v: "Licensed, #7622" },
-  { k: "Tennessee real estate license", v: "In progress" },
+  { k: "Tennessee affiliate broker license", v: "Obtained November 18, 2026; not currently affiliated with a firm" },
   { k: "Based in", v: "Nashville, Tennessee" },
   { k: "Role", v: "Founder, FALCO" },
 ]

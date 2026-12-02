@@ -69,7 +69,7 @@ const SOURCES = [
 const FAQ = [
   {
     q: "Does selling at auction mean a lower price?",
-    a: "Not when the sale draws real competition. Studies in active markets found auctions matched or beat negotiated sales, and auction theory shows one extra bidder is worth more than a skilled negotiator. Where demand is thin, auctions can sell at a discount, which is why the fit matters more than the format.",
+    a: "Not when the sale draws real competition. Studies in active markets found auctions matched or beat negotiated sales, and auction theory shows the potential value of an extra bidder under specific assumptions. Where demand is thin, auctions can sell at a discount, which is why the fit matters more than the format.",
   },
   {
     q: "Who pays the auction fee?",
@@ -112,17 +112,13 @@ export default function WhyAuctionGuide() {
         answer="When several buyers bid against each other on a set date, the price comes from the market, not from one buyer's offer or a forced sale. Research backs this up when the sale draws real competition. Cash offers, instant buyers and foreclosures all measurably cost sellers. Tennessee adds escrow, licensing and disclosure rules that protect the seller."
         updated="November 2026"
       >
-        <GuideSection id="competition" title="One more bidder beats a better negotiator">
+        <GuideSection id="competition" title="Why another bidder can matter">
           <p>
-            The best-known paper on this question compared an auction against
-            the best possible one-on-one negotiation. Its finding: an auction
-            with just one more serious bidder beats the negotiation, no matter
-            how skilled the negotiator.
+            Bulow and Klemperer compared expected revenue under a theoretical model of risk-neutral buyers with independent private values. Under the paper&apos;s assumptions, a simple auction with one additional bidder can outperform the optimal selling mechanism with fewer bidders. That is a result about expected revenue in a model, not a guarantee for an individual property, a reserve auction or every negotiation.
             <Cite href={SOURCES[0].href} n={1} />
           </p>
           <GuideKey>
-            Negotiating gets you the best price one buyer will pay. An auction
-            makes buyers compete for it. Competition is worth more.
+            Attracting another qualified buyer can be valuable. Whether an auction is the right format still depends on demand, the reserve, marketing and costs.
           </GuideKey>
         </GuideSection>
 

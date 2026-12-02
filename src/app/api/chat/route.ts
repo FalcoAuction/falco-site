@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
+import { createHash } from "node:crypto"
 import { submitGeneralInquiry } from "@/lib/inbound-forms"
 import { getClientIp, guardPublicForm } from "@/lib/public-form-guard"
 import { HUB_FAQ } from "@/app/v2/situations"
-import { paidDataEnabled } from "@/lib/paid-data"
+import { supabaseAdmin } from "@/lib/supabase-admin"
 
 export const dynamic = "force-dynamic"
 
@@ -75,6 +76,7 @@ export async function POST(req: NextRequest) {
   let body: { messages?: unknown; leadSaved?: unknown; mode?: unknown }
   try {
     body = await req.json()
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request")
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid JSON." }, { status: 400 })
   }
@@ -86,7 +88,9 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  if (!await paidDataEnabled()) {
+  // Public chat is independent of paid enrichment. Keep an explicit kill
+  // switch and an atomic, sitewide ceiling across serverless instances.
+  if (process.env.FALCO_CHAT_ENABLED === "0") {
     return NextResponse.json({ ok: false, error: "Chat is unavailable. Please use the contact form." }, { status: 503 })
   }
   const apiKey = (process.env.OPENAI_API_KEY || "").trim()
@@ -96,6 +100,13 @@ export async function POST(req: NextRequest) {
       { ok: false, error: "Chat isn't connected yet. Please email help@falco.llc." },
       { status: 503 }
     )
+  }
+
+  const budget = await Promise.resolve().then(() => supabaseAdmin?.rpc("consume_request_limit", {
+    p_key: createHash("sha256").update("public-chat-hourly-v1").digest("hex"), p_limit: 100, p_window_seconds: 3600,
+  })).catch(() => null)
+  if (budget?.error || budget?.data?.allowed !== true) {
+    return NextResponse.json({ ok: false, error: "Chat is busy. Send your request through the contact form." }, { status: 503 })
   }
 
   let reply = ""
@@ -117,6 +128,8 @@ export async function POST(req: NextRequest) {
           ...turns,
         ],
         response_format: { type: "json_object" },
+        max_completion_tokens: 2048,
+        reasoning_effort: "low",
       }),
       signal: AbortSignal.timeout(25_000),
     })
@@ -134,7 +147,7 @@ export async function POST(req: NextRequest) {
     // The prompt forbids em dashes, but the model still slips them in.
     reply =
       typeof parsed.reply === "string"
-        ? parsed.reply.replace(/\s*[—–]\s*/g, ", ").trim()
+        ? parsed.reply.replace(/\s*[—–]\s*/g, ", ").trim().slice(0, MAX_CHARS)
         : ""
     lead = parsed.lead && typeof parsed.lead === "object" ? parsed.lead : null
   } catch (e) {

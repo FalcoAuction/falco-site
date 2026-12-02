@@ -36,17 +36,17 @@ const EXITS = [
     rows: [
       "About half the time nobody outbids the lender, and it takes the house for what is owed. You keep nothing.",
       `The other half, an outside bidder pays about ${Math.round(BID_RATIO * 100)}% of value, near ${usd(VALUE * BID_RATIO)} here. What is left after the debt is yours.`,
-      "But only after other liens, only if you file a claim, and usually months later.",
+      "Sale costs and valid junior liens come first. Ask the trustee how surplus will be distributed; disputed funds may require a court claim.",
     ],
   },
   {
     n: "Exit 02",
-    h: "Take a cash offer",
-    amount: `Up to ${usd(cashHigh)}`,
+    h: "Take an investor offer",
+    amount: `$25,000 shortfall to ${usd(cashHigh)} net`,
     rows: [
-      `Cash buyers usually offer ${Math.round(CASH_LOW * 100)}% to ${Math.round(CASH_HIGH * 100)}% of value: ${usd(VALUE * CASH_LOW)} to ${usd(VALUE * CASH_HIGH)} here.`,
-      "At the low end that only covers what is owed. Their profit is the gap between the offer and the real value.",
-      "Fast and certain, which is what you are paying for.",
+      `This illustration models a distressed investor offer at ${Math.round(CASH_LOW * 100)}% to ${Math.round(CASH_HIGH * 100)}% of value: ${usd(VALUE * CASH_LOW)} to ${usd(VALUE * CASH_HIGH)} here.`,
+      "At $275,000, the offer is $25,000 below the $300,000 debt, before any costs. The spread also covers repairs, financing, holding costs and risk; it is not all profit.",
+      "Compare an actual written offer and its conditions. Cash alone does not guarantee a closing.",
     ],
   },
   {
@@ -56,7 +56,7 @@ const EXITS = [
     rows: [
       `Advertised, open bidding through a licensed Tennessee firm. We plan on ${Math.round(AUCTION_LOW * 100)}% to ${Math.round(AUCTION_HIGH * 100)}% of value: ${usd(VALUE * AUCTION_LOW)} to ${usd(VALUE * AUCTION_HIGH)}.`,
       `Minus what is owed and about ${usd(CLOSING)} in closing costs.`,
-      "The buyer pays a 10% premium on top of the winning bid. It does not come out of your money.",
+      "The buyer pays a 10% premium on top of the winning bid. Buyers may factor that premium into what they bid; it is not deducted as a seller commission.",
     ],
     dark: true,
   },
@@ -124,33 +124,31 @@ export default function MathContent() {
 
       <Ledger full={false} />
 
-      <PageSec id="answers" label="Where the numbers come from" title="Sources, not guesses.">
+      <PageSec id="answers" label="Where the numbers come from" title="Assumptions and sources.">
         <ul className="rows r">
           <li>
             <b>Auction prices</b>
             <span>
-              104 recent home auctions in Middle Tennessee, matched to county deeds. Half sold for 92% or more of
-              the county&apos;s value and 1 in 4 below 79%. We plan on 80% to 88% to stay on the safe side.
+              The 80% to 88% range is a FALCO planning assumption, not a forecast or an industry average. County appraisals and market values are different measures. A property-specific review and the firm&apos;s written terms must replace these assumptions before a decision.
             </span>
           </li>
           <li>
             <b>Foreclosure bids</b>
             <span>
-              Auction.com, Q3 2026: outside buyers paid an average of 65.3% of value, and 45.5% of foreclosure
+              <a href="https://www.auction.com/lp/auction-market-dispatch/" target="_blank" rel="noopener noreferrer">Auction.com, Q3 2026</a>: outside buyers paid an average of 65.3% of value, and 45.5% of foreclosure
               auctions sold. The rest went back to the lender.
             </span>
           </li>
           <li>
             <b>Cash offers</b>
             <span>
-              Distressed cash buyers commonly open around 55% of value, up to the investor &ldquo;70% rule&rdquo;
-              ceiling. A real offer you already have replaces the range on your sheet.
+              The 55% to 70% range is a distressed-investor scenario, not a claim about all cash buyers. Retail cash purchases are different. Replace this range with any actual written offer you have.
             </span>
           </li>
           <li>
             <b>Costs</b>
             <span>
-              Nothing to you: no listing fee and no commission from your side. The buyer pays a 10% premium on top
+              No FALCO fee or seller commission. Payoffs, liens and closing costs still apply. The buyer pays a 10% premium on top
               of the winning bid. We assume about {usd(CLOSING)} in closing costs.
             </span>
           </li>
@@ -161,10 +159,9 @@ export default function MathContent() {
         </ul>
       </PageSec>
 
-      <PageSec label="Not just houses" title="The same math holds for anything with buyers.">
+      <PageSec label="Not just houses" title="Compare each asset on its own terms.">
         <p className="lede r">
-          Land, equipment, vehicles, boats and collections all follow the same pattern. A forced sale or a quick
-          cash offer prices in the seller&apos;s deadline. A marketed auction prices in the buyers.
+          Land, equipment, vehicles, boats and collections have different buyers, costs and sale timelines. The housing percentages above should not be applied to those assets.
         </p>
         <p className="r" style={{ marginTop: 28 }}>
           <Link className="pill line" href="/manifesto">

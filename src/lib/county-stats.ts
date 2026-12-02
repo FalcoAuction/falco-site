@@ -34,6 +34,7 @@ const FORECLOSURE_TYPES = [
 ]
 
 type Row = {
+  property_address: string | null
   trustee_sale_date: string | null
   distress_type: string | null
   raw_payload: { structured?: { substitute_trustee?: unknown } } | null
@@ -56,7 +57,7 @@ function cleanTrustee(v: unknown): string | null {
 export async function getCountyStats(county: string): Promise<CountyStats | null> {
   if (!supabaseAdmin) return null
   const pattern = `${county.toLowerCase()}%`
-  const select = "trustee_sale_date, distress_type, raw_payload"
+  const select = "property_address, trustee_sale_date, distress_type, raw_payload"
   try {
     const [staging, live] = await Promise.all([
       supabaseAdmin
@@ -75,8 +76,15 @@ export async function getCountyStats(county: string): Promise<CountyStats | null
         .not("trustee_sale_date", "is", null)
         .limit(5000),
     ])
-    if (staging.error || live.error) return null
-    const rows: Row[] = [...(staging.data ?? []), ...(live.data ?? [])] as Row[]
+    if (staging.error || live.error || staging.data?.length === 5000 || live.data?.length === 5000) return null
+    const combined = [...(staging.data ?? []), ...(live.data ?? [])] as Row[]
+    const unique = new Map<string, Row>()
+    for (const row of combined) {
+      const address = row.property_address?.toLowerCase().replace(/[^a-z0-9]/g, "")
+      if (!address || !row.trustee_sale_date) continue
+      unique.set(`${address}:${row.trustee_sale_date.slice(0, 10)}`, row)
+    }
+    const rows = [...unique.values()]
     if (rows.length === 0) return null
 
     const today = new Date()

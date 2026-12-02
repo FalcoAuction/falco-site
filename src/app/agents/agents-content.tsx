@@ -9,12 +9,12 @@ import AgentForm from "./agent-form"
 const REFERRAL_PCT = 1
 /** One example house for the comparison. */
 const EXAMPLE_BID = 300000
-/** A typical agent-to-agent referral: 25% of a 2.5% listing side. */
+/** A typical agent-to-agent referral: Illustration: a negotiated 25% referral on a 2.5% listing side. Fees are negotiable, not standard. */
 const TYPICAL_REFERRAL = 0.025 * 0.25
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`
 
 const FITS = [
-  { h: "Expired and stale listings", p: "Price cuts haven't moved it. A sale date will." },
+  { h: "Expired and stale listings", p: "If price cuts have not worked, compare a marketed auction, its reserve and its timeline." },
   { h: "Estates", p: "Heirs in three states and a house nobody wants to manage." },
   { h: "A foreclosure date", p: "A seller with a trustee sale coming and no time for 90 days on market." },
   { h: "Houses that won't finance", p: "Condition, title or tenants that keep loan-backed buyers away." },
@@ -31,7 +31,7 @@ const WHY_AUCTION = [
 
 const WHY_FALCO = [
   { h: "We pick the firm", p: "Matched to the property and the county, using what each firm's sales actually bring in." },
-  { h: "Numbers in writing", p: "Within one business day: a likely range, the firm and the timeline, ready to put in front of your seller." },
+  { h: "Numbers in writing", p: "We aim to respond within one business day. A useful range, firm match and timeline depend on the details and the firm's review." },
   { h: "Your client stays yours", p: "You're copied on every update through closing." },
 ]
 
@@ -77,7 +77,7 @@ export default function AgentsContent() {
           </li>
           <li>
             <b>A typical referral: {usd(typical)}</b>
-            <span>25% of a 2.5% listing side.</span>
+            <span>Illustration: a negotiated 25% referral on a 2.5% listing side. Fees are negotiable, not standard.</span>
           </li>
           <li>
             <b>The expired listing: $0</b>

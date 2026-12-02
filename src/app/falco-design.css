@@ -13,7 +13,7 @@
   --line:rgba(12,12,11,.12);
   --line-2:rgba(12,12,11,.07);
   --muted:#6d6c66;
-  --muted-2:#8e8d86;
+  --muted-2:#686760;
   --on-dark:#ffffff;
   --on-dark-mute:rgba(255,255,255,.60);
   --on-dark-line:rgba(255,255,255,.14);
@@ -88,7 +88,7 @@ body::after{
    --ink is deliberately left alone: .pill.light depends on it for its label. */
 .hcard,.plate,.fcard{
   --muted:var(--on-dark-mute);
-  --muted-2:rgba(255,255,255,.44);
+  --muted-2:rgba(255,255,255,.66);
   --line:var(--on-dark-line);
   --line-2:rgba(255,255,255,.09);
   --surface:var(--plate-2);
@@ -1374,4 +1374,42 @@ main#main{animation:pageIn .45s var(--e) both}
   .steps-sec .quiet-steps{gap:18px}
   /* routing picture sits right under its heading */
   .rt-demo{margin-bottom:0}
+}
+
+/* Public intake review and local homepage revision. */
+.hero-direct h1{max-width:21ch;font-size:clamp(2.65rem,5vw,4rem);line-height:1.08}
+.hero-direct .lede{max-width:48ch;margin-bottom:26px}
+.hero-direct .hero-bird{width:28px;height:34px;margin-bottom:26px}
+.hero-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.hero-direct .hero-fee{max-width:48ch;margin:18px auto 0}
+.hero-contact{font-size:.95rem;line-height:1.7;margin:26px auto;color:var(--muted)}
+.hero-contact a,.cb-note a,.cb-err a{text-decoration:underline;text-underline-offset:3px}
+.hero-help{max-width:640px;margin:28px auto 0;text-align:left;border-top:1px solid var(--line);padding-top:18px}
+.hero-help>summary{cursor:pointer;text-align:center;font-size:.94rem;padding:8px}
+.hero-help .cb-chat{margin-top:18px;box-shadow:none}
+.ways-in .media{position:relative}
+.mobile-start{display:none}
+.mnav{margin:0;border:0;max-width:none;max-height:none;width:100%;height:100dvh;overflow-y:auto}
+.mnav:not([open]){display:none}
+.mnav::backdrop{background:var(--plate)}
+.menu-close{position:absolute;right:22px;top:20px;color:#fff;border-color:rgba(255,255,255,.5)}
+.firm-disclosure{max-width:88ch;margin:32px 0 18px}
+.st-review{margin:24px 0;text-align:left}
+.st-review section{padding:18px 0;border-bottom:1px solid var(--line)}
+.st-review h3{display:flex;gap:16px;align-items:baseline;justify-content:space-between;font-size:1rem}
+.st-review dl>div{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,2fr);gap:12px;margin-top:12px;font-size:.93rem}
+.st-review dt{color:var(--muted)}
+.st-review dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.st-date .warn{display:block;font-size:.85rem;margin-top:8px}
+.st-cal-native:focus-visible{outline:2px solid var(--ink);outline-offset:3px;opacity:1}
+.st-q:focus{outline:none}
+@media(max-width:820px){
+  .mobile-start{display:inline-flex;margin-left:auto;margin-right:12px;padding:10px 16px;font-size:.88rem}
+  .mnav.open{display:flex}
+  .hero-direct{min-height:auto;padding-block:40px 56px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .r{opacity:1!important;transform:none!important;transition:none!important}
+  .cb-mq-track,.st-step,.mnav li{animation:none!important;transition:none!important;transform:none!important}
 }
