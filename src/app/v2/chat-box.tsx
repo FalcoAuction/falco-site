@@ -22,9 +22,9 @@ function Marquee({ items }: { items: string[] }) {
     const sync = () => {
       window.clearInterval(interval)
       if (motion.matches) setI(0)
-      else interval = window.setInterval(() => setI((c) => c + 1), 2600)
+      else interval = window.setInterval(() => setI((c) => c + 1), 2500)
     }
-    if (!motion.matches) interval = window.setInterval(() => setI((c) => c + 1), 2600)
+    if (!motion.matches) interval = window.setInterval(() => setI((c) => c + 1), 2500)
     motion.addEventListener("change", sync)
     return () => {
       window.clearInterval(interval)
