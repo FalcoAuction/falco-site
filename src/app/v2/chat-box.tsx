@@ -17,19 +17,8 @@ function Marquee({ items }: { items: string[] }) {
   const [i, setI] = useState(0)
   const [snap, setSnap] = useState(false)
   useEffect(() => {
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
-    let interval: number | undefined
-    const sync = () => {
-      window.clearInterval(interval)
-      if (motion.matches) setI(0)
-      else interval = window.setInterval(() => setI((c) => c + 1), 2500)
-    }
-    if (!motion.matches) interval = window.setInterval(() => setI((c) => c + 1), 2500)
-    motion.addEventListener("change", sync)
-    return () => {
-      window.clearInterval(interval)
-      motion.removeEventListener("change", sync)
-    }
+    const interval = window.setInterval(() => setI((c) => c + 1), 2500)
+    return () => window.clearInterval(interval)
   }, [])
   useEffect(() => {
     if (i < items.length) return
