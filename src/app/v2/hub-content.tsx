@@ -2,11 +2,10 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import { PUBLIC_CONTACT } from "@/lib/public-contact"
 import ChatBox from "./chat-box"
 import { HUB_FAQ } from "./situations"
 import { Foot, LiteVideo, Nav, useReveals } from "./v2-content"
-import { AnswersCue, WHY_AUCTION_HREF } from "./site-page"
+import { WHY_AUCTION_HREF } from "./site-page"
 
 /**
  * Homepage, simplified: the hero is the chat, and every section after it
@@ -35,22 +34,16 @@ export default function HubContent() {
 
 function Hero() {
   return (
-    <section className="calm hero-chat hero-direct" id="ask">
+    <section className="calm hero-chat hero-minimal" id="ask">
       <div className="wrap narrow">
         <Image className="hero-bird" src="/media/falco-bird-ink.png" alt="" width={28} height={34} preload />
-        <h1 className="d1">Something has to sell.<br />Know your options first.</h1>
-        <p className="lede">A house, an estate or a business closing. Compare the numbers, then find a licensed Tennessee auction firm suited to what you need sold.</p>
-        <div className="hero-actions">
-          <Link className="pill dark" href="/start?r=owner">Get my numbers</Link>
-          <Link className="pill line" href="/math">See an example</Link>
+        <h1 className="d1">Built to keep what&apos;s yours.</h1>
+        <p className="lede">What has to sell, matched to the right Tennessee auction firm. No seller commission.</p>
+        <ChatBox quiet compact placeholder="What has to sell?" starters={[]} />
+        <div className="hero-links">
+          <Link href="/math">See an example</Link>
+          <Link href="/start">Prefer a form?</Link>
         </div>
-        <p className="sm hero-fee">No FALCO fee or seller commission. Payoffs, liens and closing costs may still apply.</p>
-        <p className="hero-contact">Patrick Armour, TN Auctioneer #7622<br /><a href={`tel:${PUBLIC_CONTACT.telephone}`}>Call {PUBLIC_CONTACT.phone}</a> or <a href={`mailto:${PUBLIC_CONTACT.email}`}>email Patrick</a>.</p>
-        <details className="hero-help">
-          <summary>Have a question first? Ask the AI assistant.</summary>
-          <ChatBox quiet placeholder="What would you like to know?" starters={["How does this work?", "What does it cost?", "I'm an agent", "I want to buy"]} note="AI assistant. Not legal or financial advice." />
-        </details>
-        <AnswersCue href="#faq" />
       </div>
     </section>
   )

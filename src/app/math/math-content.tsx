@@ -1,16 +1,9 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { Ledger } from "../v2/v2-content"
-import WhoRouter from "../v2/who-router"
-import { AnswersCue, PageHead, PageSec, SitePage, WHY_AUCTION_HREF } from "../v2/site-page"
-
-/**
- * /math: one example house, the three ways out, and the sources, on the
- * site's shared frame. The percentages match the math sheet every seller
- * receives (simple-sheet-v2.tsx): auction 80% to 88% of value from 104
- * local auctions, cash offers 55% to 70%, outside foreclosure bids 65.3% (Auction.com, Q3 2026).
- */
+import { SitePage } from "../v2/site-page"
 
 const VALUE = 500_000
 const OWED = 300_000
@@ -20,159 +13,103 @@ const CASH_LOW = 0.55
 const CASH_HIGH = 0.7
 const AUCTION_LOW = 0.8
 const AUCTION_HIGH = 0.88
-
-const usd = (n: number) => "$" + (Math.round(Math.max(n, 0) / 1000) * 1000).toLocaleString("en-US")
-
-const surplus = VALUE * BID_RATIO - OWED
-const cashHigh = VALUE * CASH_HIGH - OWED
-const auctionLow = VALUE * AUCTION_LOW - OWED - CLOSING
-const auctionHigh = VALUE * AUCTION_HIGH - OWED - CLOSING
+const usd = (n: number) => new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", maximumFractionDigits: 0,
+}).format(n)
 
 const EXITS = [
   {
-    n: "Exit 01",
-    h: "Let the forced sale happen",
-    amount: `$0 to ${usd(surplus)}`,
-    rows: [
-      "About half the time nobody outbids the lender, and it takes the house for what is owed. You keep nothing.",
-      `The other half, an outside bidder pays about ${Math.round(BID_RATIO * 100)}% of value, near ${usd(VALUE * BID_RATIO)} here. What is left after the debt is yours.`,
-      "Sale costs and valid junior liens come first. Ask the trustee how surplus will be distributed; disputed funds may require a court claim.",
-    ],
+    name: "Trustee sale",
+    low: 0,
+    high: VALUE * BID_RATIO - OWED,
+    note: "Before sale costs and other liens.",
+    explanation: "This illustration ranges from no surplus to an outside bid at 65.3% of estimated value. An individual sale can fall outside this range. Confirm any surplus and its disbursement with the trustee.",
   },
   {
-    n: "Exit 02",
-    h: "Take an investor offer",
-    amount: `$25,000 shortfall to ${usd(cashHigh)} net`,
-    rows: [
-      `This illustration models a distressed investor offer at ${Math.round(CASH_LOW * 100)}% to ${Math.round(CASH_HIGH * 100)}% of value: ${usd(VALUE * CASH_LOW)} to ${usd(VALUE * CASH_HIGH)} here.`,
-      "At $275,000, the offer is $25,000 below the $300,000 debt, before any costs. The spread also covers repairs, financing, holding costs and risk; it is not all profit.",
-      "Compare an actual written offer and its conditions. Cash alone does not guarantee a closing.",
-    ],
+    name: "Investor offer",
+    low: VALUE * CASH_LOW - OWED,
+    high: VALUE * CASH_HIGH - OWED,
+    note: "A $25,000 shortfall at the low end. Before other costs.",
+    explanation: "The modeled offer is 55% to 70% of value. At $275,000, it does not cover the $300,000 loan. This is a distressed-investor scenario, not a claim about every cash buyer. Replace it with an actual written offer.",
   },
   {
-    n: "Exit 03",
-    h: "Sell at a marketed auction",
-    amount: `${usd(auctionLow)} to ${usd(auctionHigh)}`,
-    rows: [
-      `Advertised, open bidding through a licensed Tennessee firm. We plan on ${Math.round(AUCTION_LOW * 100)}% to ${Math.round(AUCTION_HIGH * 100)}% of value: ${usd(VALUE * AUCTION_LOW)} to ${usd(VALUE * AUCTION_HIGH)}.`,
-      `Minus what is owed and about ${usd(CLOSING)} in closing costs.`,
-      "The buyer pays a 10% premium on top of the winning bid. Buyers may factor that premium into what they bid; it is not deducted as a seller commission.",
-    ],
-    dark: true,
+    name: "Marketed auction",
+    low: VALUE * AUCTION_LOW - OWED - CLOSING,
+    high: VALUE * AUCTION_HIGH - OWED - CLOSING,
+    note: "After the loan and $5,000 in assumed closing costs.",
+    explanation: "A winning bid at 80% to 88% of value gives $400,000 to $440,000. Subtract the $300,000 loan and $5,000 closing-cost assumption. This planning range is not a forecast or an industry average.",
   },
 ]
+
+// Every range uses the same -$25k to $150k scale. Negative values stay visible.
+const SCALE_LOW = -25_000
+const SCALE_HIGH = 150_000
+const position = (n: number) => `${((n - SCALE_LOW) / (SCALE_HIGH - SCALE_LOW)) * 100}%`
 
 export default function MathContent() {
   return (
     <SitePage>
-      <PageHead
-        label="The math"
-        title="One house. Three ways out."
-        lede="Same house, same debt, different exits. Here is what each one would leave you, using the same numbers we put on every math sheet we send."
-      >
-        <a className="pill dark" href="#start">
-          Get your numbers <sub>→</sub>
-        </a>
-        <a className="pill line" href="#math">
-          Run your own
-        </a>
-      </PageHead>
+      <div className="math-story wrap">
+        <section className="math-intro" aria-labelledby="math-title">
+          <div className="math-intro-copy">
+            <h1 id="math-title">One house.<br />Three ways out.</h1>
+            <p className="lede">Same value. Same debt.<br />A different amount left for you.</p>
+            <p className="sm">An illustrative comparison, not an appraisal or offer.</p>
+          </div>
+          <figure className="math-house">
+            <Image src="/media/house-single.jpg" alt="A two-story home with a front porch and attached garage" width={1600} height={900} sizes="(max-width: 760px) 100vw, 60vw" preload />
+            <figcaption>Example home. Not a listing or a completed FALCO sale.</figcaption>
+          </figure>
+        </section>
 
-      <PageSec label="The example" title="Start with the house.">
-        <ul className="rows r">
-          <li>
-            <b>Worth {usd(VALUE)}</b>
-            <span>What it would sell for on the open market.</span>
-          </li>
-          <li>
-            <b>Still owed {usd(OWED)}</b>
-            <span>The loan payoff, before any late fees.</span>
-          </li>
-          <li>
-            <b>Equity {usd(VALUE - OWED)}</b>
-            <span>Yours on paper. How much of it you keep depends on how it sells.</span>
-          </li>
-        </ul>
-      </PageSec>
+        <section className="math-equity" aria-label="The example home's value and debt">
+          <dl className="math-facts">
+            <div><dt>Assumed value</dt><dd>{usd(VALUE)}</dd></div>
+            <div><dt>Loan to repay</dt><dd>{usd(OWED)}</dd></div>
+            <div><dt>Equity on paper</dt><dd>{usd(VALUE - OWED)}</dd></div>
+          </dl>
+          <div className="math-equity-bar" aria-hidden="true"><span style={{ width: `${OWED / VALUE * 100}%` }} /><span /></div>
+          <div className="math-equity-key" aria-hidden="true"><span>60% owed</span><span>40% equity</span></div>
+        </section>
 
-      <PageSec label="The three ways out" title="What each one leaves you.">
-        <div className="mx-exits" data-stagger="90">
-          {EXITS.map((e) => (
-            <div className={`mx-exit r${e.dark ? " on" : ""}`} key={e.n}>
-              <span className="n">{e.n}</span>
-              <h3>{e.h}</h3>
-              <p className="mx-amount">{e.amount}</p>
-              <ul>
-                {e.rows.map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
-            </div>
+        <section className="math-comparison" aria-labelledby="proceeds-title">
+          <div className="math-section-head"><h2 id="proceeds-title">What could be left.</h2><span className="sm">Illustrative proceeds</span></div>
+          <div className="math-scale" aria-hidden="true"><span style={{ left: position(0) }}>$0</span><span>$150k</span></div>
+          {EXITS.map((exit, i) => (
+            <article className={`math-route${i === 2 ? " math-route-auction" : ""}`} key={exit.name}>
+              <div className="math-route-head"><h3>{exit.name}</h3><p>{usd(exit.low)} <span>to</span> {usd(exit.high)}</p></div>
+              <div className="math-range" aria-hidden="true">
+                <span className="math-zero" style={{ left: position(0) }} />
+                <span className="math-range-fill" style={{ left: position(exit.low), width: `${(exit.high - exit.low) / (SCALE_HIGH - SCALE_LOW) * 100}%` }} />
+              </div>
+              <p className="math-route-note">{exit.note}</p>
+            </article>
           ))}
+          <p className="math-chart-note">Left of $0 means a shortfall. Actual prices, costs and lien payoffs change the result.</p>
+        </section>
+
+        <div className="math-expanders">
+          <details>
+            <summary>How these numbers work</summary>
+            <div className="math-method">
+              {EXITS.map(exit => <div key={exit.name}><h3>{exit.name}</h3><p>{exit.explanation}</p></div>)}
+              <div><h3>Costs and sources</h3><p>The foreclosure illustration uses <a href="https://www.auction.com/lp/auction-market-dispatch/" target="_blank" rel="noopener noreferrer">Auction.com&apos;s Q3 2026 report</a>: outside buyers averaged 65.3% of estimated retail value, and 45.5% of foreclosure auctions sold. These national observations do not predict this example home.</p>
+              <p>The investor and marketed-auction percentages are FALCO planning assumptions. County appraisals and market values are different measures. The auction illustration includes {usd(CLOSING)} in closing costs; actual costs and additional liens must replace these assumptions.</p>
+              <p>No FALCO fee or seller commission. Payoffs, liens and closing costs still apply. The buyer pays a 10% premium on the winning bid and may factor it into their bid. The firm&apos;s written terms govern the sale.</p>
+              <p>This is a housing example. Land, vehicles, equipment and collections need their own values, costs and timelines.</p></div>
+            </div>
+          </details>
+          <details className="math-calculator">
+            <summary>Try your own numbers</summary>
+            <Ledger full={false} showDetailsLink={false} />
+          </details>
         </div>
-        <p className="sm r" style={{ marginTop: 32 }}>
-          Same house. Same debt. The difference is how many buyers compete for it.
-        </p>
-      </PageSec>
 
-      <PageSec id="start" label="Your numbers" title="See it for what you have.">
-        <div className="pg-form r">
-          <WhoRouter audience="seller" />
-        </div>
-        <AnswersCue />
-      </PageSec>
-
-      <Ledger full={false} />
-
-      <PageSec id="answers" label="Where the numbers come from" title="Assumptions and sources.">
-        <ul className="rows r">
-          <li>
-            <b>Auction prices</b>
-            <span>
-              The 80% to 88% range is a FALCO planning assumption, not a forecast or an industry average. County appraisals and market values are different measures. A property-specific review and the firm&apos;s written terms must replace these assumptions before a decision.
-            </span>
-          </li>
-          <li>
-            <b>Foreclosure bids</b>
-            <span>
-              <a href="https://www.auction.com/lp/auction-market-dispatch/" target="_blank" rel="noopener noreferrer">Auction.com, Q3 2026</a>: outside buyers paid an average of 65.3% of value, and 45.5% of foreclosure
-              auctions sold. The rest went back to the lender.
-            </span>
-          </li>
-          <li>
-            <b>Cash offers</b>
-            <span>
-              The 55% to 70% range is a distressed-investor scenario, not a claim about all cash buyers. Retail cash purchases are different. Replace this range with any actual written offer you have.
-            </span>
-          </li>
-          <li>
-            <b>Costs</b>
-            <span>
-              No FALCO fee or seller commission. Payoffs, liens and closing costs still apply. The buyer pays a 10% premium on top
-              of the winning bid. We assume about {usd(CLOSING)} in closing costs.
-            </span>
-          </li>
-          <li>
-            <b>These are estimates, not a promise</b>
-            <span>The final price depends on the market, how many buyers show up and the condition of the property.</span>
-          </li>
-        </ul>
-      </PageSec>
-
-      <PageSec label="Not just houses" title="Compare each asset on its own terms.">
-        <p className="lede r">
-          Land, equipment, vehicles, boats and collections have different buyers, costs and sale timelines. The housing percentages above should not be applied to those assets.
-        </p>
-        <p className="r" style={{ marginTop: 28 }}>
-          <Link className="pill line" href="/manifesto">
-            How it works, start to finish <sub>→</sub>
-          </Link>{" "}
-          <Link className="pill line" href={WHY_AUCTION_HREF}>
-            Why auction <sub>→</sub>
-          </Link>
-        </p>
-      </PageSec>
-
+        <section className="math-next">
+          <h2>See it for your property.</h2>
+          <Link className="pill dark" href="/start?r=owner">Get my numbers</Link>
+        </section>
+      </div>
     </SitePage>
   )
 }

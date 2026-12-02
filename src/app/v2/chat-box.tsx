@@ -37,6 +37,7 @@ type Props = {
   /** Hide the opening question until a conversation starts; the input's
    *  placeholder already asks it. */
   quiet?: boolean
+  compact?: boolean
   note?: string
   /** Example requests typed into the empty input's placeholder in turn. */
   examples?: string[]
@@ -50,6 +51,7 @@ export default function ChatBox({
   placeholder = "Tell us what has to sell, or what you want to buy",
   inputId = "cbInput",
   quiet = false,
+  compact = false,
   examples,
   note = "AI assistant. Not legal or financial advice. Licensed Tennessee firms run every sale.",
 }: Props) {
@@ -104,7 +106,7 @@ export default function ChatBox({
   const rolling = !!examples?.length && !started && !focused && draft.length === 0
 
   return (
-    <div className="cb-chat">
+    <div className={`cb-chat${compact ? " cb-compact" : ""}`}>
       {(started || !quiet) && (
       <div className="cb-log" ref={logRef} role="log" aria-live="polite">
         {turns.map((t, i) => (
@@ -122,7 +124,7 @@ export default function ChatBox({
         )}
       </div>
       )}
-      {!started && (
+      {!started && starters.length > 0 && (
         <div className="cb-starters">
           {starters.map((s, i) => (
             <button
@@ -140,6 +142,7 @@ export default function ChatBox({
       {error && <p className="cb-err" role="alert">{error} <Link href="/start">Send a request</Link> or <a href="mailto:help@falco.llc">email FALCO</a>.</p>}
       <form
         className="cb-input"
+        aria-busy={pending}
         onSubmit={(e) => {
           e.preventDefault()
           send(draft)
@@ -162,10 +165,15 @@ export default function ChatBox({
           {rolling && examples ? <Marquee items={examples} /> : null}
         </span>
         <button className="pill dark" type="submit" disabled={pending || !draft.trim()}>
-          Send <sub>→</sub>
+          {pending ? "Sending…" : <>Send <sub>→</sub></>}
         </button>
       </form>
-      <p className="xs cb-note">{note} Messages are processed by OpenAI. <Link href="/privacy">How we use chat data</Link>. Keep sensitive documents and account numbers out of chat.</p>
+      {compact ? (
+        <details className="cb-disclosure">
+          <summary>AI assistant</summary>
+          <p className="xs">Not legal or financial advice. Messages are processed by OpenAI. Keep sensitive documents and account numbers out of chat. <Link href="/privacy">Privacy policy</Link>.</p>
+        </details>
+      ) : <p className="xs cb-note">{note} Messages are processed by OpenAI. <Link href="/privacy">How we use chat data</Link>. Keep sensitive documents and account numbers out of chat.</p>}
     </div>
   )
 }

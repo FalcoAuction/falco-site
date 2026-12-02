@@ -577,7 +577,7 @@ const MEDIANS = [
   { label: "Shelby · $222k", v: 222000 },
 ]
 
-export function Ledger({ full = true }: { full?: boolean } = {}) {
+export function Ledger({ full = true, showDetailsLink = true }: { full?: boolean; showDetailsLink?: boolean } = {}) {
   const [value, setValue] = useState(484000)
   const [ltv, setLtv] = useState(60)
 
@@ -767,9 +767,9 @@ export function Ledger({ full = true }: { full?: boolean } = {}) {
               </strong>
               . It depends on the sale price and actual costs; it is not a promised gain.
             </p>
-            <Link className="pill light" href="/math">
+            {showDetailsLink && <Link className="pill light" href="/math">
               Show the math <sub>→</sub>
-            </Link>
+            </Link>}
           </div>
         </div>
 
