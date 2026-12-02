@@ -13,6 +13,8 @@ import { landEvidence } from "@/lib/land-evidence"
 import { PILOT_ROUTE_LABEL, pilotReview, pretraceCheck } from "@/lib/pilot-review"
 import { PilotReviewCard } from "@/app/crm/pilot-review-card"
 import { FloridaParcelCandidates } from "@/app/crm/florida-parcel-candidates"
+import { ColoradoRecord } from "@/app/crm/colorado-record"
+import { coloradoRecord } from "@/lib/colorado-research"
 // Lead record (Attio-style): key details on the left, actions and the
 // activity timeline on the right. Reads one staging row by id plus its
 // dialer workflow and activity history.
@@ -50,6 +52,11 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   if (church) return <><Head title={church.title}><Link href="/crm/leads/research/church">Church closure research</Link></Head><EvidenceCard record={church}/></>
   const receiver = receiverRecord(lead)
   const pilot = pilotReview(lead.raw_payload)
+  if (coloradoRecord(lead.bot_source, lead.raw_payload)) {
+    return <><Head title={String(lead.raw_payload?.case_number || lead.property_address || "Colorado public record")} sub={`${titleCase(lead.county)} · Colorado · Research hold`}>
+      <Link href="/crm/leads/research/colorado">Colorado research</Link>
+    </Head><ColoradoRecord raw={lead.raw_payload} sourceUrl={lead.source_url} review={pilot} /></>
+  }
   const historicalFloridaTax = lead.bot_source === "fl_miami_tax" && lead.raw_payload?.historical_notice === true
   if ((lead.raw_payload?.court_subject_unverified === true || lead.raw_payload?.fl_public_report === true || historicalFloridaTax) && pilot?.route === "research_hold") {
     return <><Head title={String(lead.raw_payload?.case_number || lead.property_address || "Florida public record")} sub={`${titleCase(lead.county)} · ${historicalFloridaTax ? "Current unpaid status unverified" : "Subject property unverified"}`}>

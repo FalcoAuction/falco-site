@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getAdminSession } from "@/lib/admin-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
+import { coloradoRecord } from "@/lib/colorado-research"
 import { recordActivity } from "@/lib/dialer-data"
 import type { OperatorContents } from "@/lib/crm-data"
 
@@ -48,6 +49,7 @@ export async function PATCH(req: NextRequest) {
   const cur = await supabaseAdmin.from("homeowner_requests_staging").select("bot_source,raw_payload,pipeline_lead_key").eq("id", id).maybeSingle()
   if (cur.error) return NextResponse.json({ error: cur.error.message }, { status: 500 })
   if (!cur.data) return NextResponse.json({ error: "Lead not found." }, { status: 404 })
+  if (coloradoRecord(cur.data.bot_source, cur.data.raw_payload)) return NextResponse.json({ error: "Colorado published records are research only." }, { status: 409 })
   if (cur.data.bot_source === "church_closure") return NextResponse.json({ error: "Church closure records are research only." }, { status: 409 })
   if (cur.data.bot_source === "knoxville_poh") {
     // A hearing record on the current ranked snapshot is a serious case and can be worked.

@@ -1,4 +1,5 @@
 import "server-only"
+import { coloradoRecord } from "@/lib/colorado-research"
 // Who may be contacted on a CRM lead, shared by the lead page (its Call,
 // Text and Email buttons) and the click-to-call route, so a hold that hides
 // the buttons also refuses the call. The expressions are the lead page's own.
@@ -35,6 +36,7 @@ export function leadPhones(data: LeadData): string[] {
 /** The lead page's ownerContactHeld. */
 export function isOwnerContactHeld(data: LeadData): boolean {
   const { lead } = data
+  if (coloradoRecord(lead.bot_source, lead.raw_payload)) return true
   const estate = probateNotice(lead)
   const cityCase = lead.raw_payload?.chattanooga_codes as { case_number?: string } | undefined
   const chatt = lead.bot_source === "chattanooga_codes" ? chattanoogaParcel({

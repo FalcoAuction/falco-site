@@ -50,7 +50,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   }}
   const imports = { '@/lib/pretrace-state': { pretraceGeneration: async () => 7 },'server-only':{},react:{...React,cache:f=>f},'@/lib/supabase-admin':{supabaseAdmin:db},
     '@/lib/crm-land':{},'@/lib/land-evidence':{ landEvidence:()=>null },'@/lib/dialer-data':{getWorkflow:()=>null,listActivities:()=>[]}}
-  for (const name of ['pilot-review','dialer-types','trustee-notice','chattanooga-research','memphis-research','knoxville-research','mt-juliet-research','nashville-codes','warn-evidence','aircraft-evidence','memphis-valuation','estate-trustee-notices','crm-data']) {
+  for (const name of ['colorado-research','pilot-review','dialer-types','trustee-notice','chattanooga-research','memphis-research','knoxville-research','mt-juliet-research','nashville-codes','warn-evidence','aircraft-evidence','memphis-valuation','estate-trustee-notices','crm-data']) {
     imports['@/lib/'+name]=load('src/lib/'+name+'.ts',imports)
   }
   imports['@/lib/crm-data']={...imports['@/lib/crm-data'],bucketCounts:()=>({assets:0,commercial:0}),mathSheetIdFor:()=>null}
@@ -66,6 +66,8 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   imports['@/app/crm/closure-receiver-record']=load('src/app/crm/closure-receiver-record.tsx',imports)
   Object.assign(imports,{'./call-actions':{CallButton:({label})=>React.createElement('button',null,label??'Call')},'./calls':{CallLog:()=>null},
     '@/lib/crm-calls-server':{listCalls:async()=>[]},'@/lib/sms-draft-approval-server':{draftsByIds:async()=>new Map()}})
+  imports['@/app/crm/florida-parcel-candidates']=load('src/app/crm/florida-parcel-candidates.tsx',imports)
+  imports['@/app/crm/colorado-record']=load('src/app/crm/colorado-record.tsx',imports)
   imports['@/lib/lead-contact']=load('src/lib/lead-contact.ts',imports)
   const render = async (path,props) => renderToStaticMarkup(await load('src/app/crm/(app)/'+path+'page.tsx',imports).default(props))
   for (const html of [await render('',{}),await render('leads/',{searchParams:Promise.resolve({})})]) {
