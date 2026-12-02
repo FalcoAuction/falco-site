@@ -1231,19 +1231,15 @@ main#main{animation:pageIn .45s var(--e) both}
   .js :is(.hero-chat,.pg-head,.gd-top,.mf-top) .r{transform:none!important;animation-name:fadeOnly!important;animation-duration:.9s!important}
 }
 
-/* Hero chat examples roll through the empty input; reduced motion keeps
-   the first example still. Focusing the input restores its placeholder. */
+/* Hero chat examples change every 2.5 seconds. Reduced motion swaps the
+   text without sliding; focusing the input restores its placeholder. */
 .cb-field{position:relative;flex:1;min-width:0;display:flex}
 .cb-marquee{position:absolute;left:0;right:0;top:50%;height:1.5em;margin-top:-.75em;overflow:hidden;
   pointer-events:none;font-size:1rem;line-height:1.5em;color:var(--muted-2)}
 .cb-mq-track{display:flex;flex-direction:column;transition:transform .6s var(--e)}
 .cb-mq-track.snap{transition:none}
-@media(prefers-reduced-motion:reduce){.cb-mq-track{transition:none}}
+@media(prefers-reduced-motion:reduce){.cb-mq-track{transition:none!important}}
 .cb-mq-track span{display:block;height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(prefers-reduced-motion:reduce){
-  .cb-mq-track{transition-duration:.6s!important}
-  .cb-mq-track.snap{transition-duration:0s!important}
-}
 
 
 /* homepage "Six ways in": three across on desktop, two on tablets, and the
@@ -1420,7 +1416,7 @@ main#main{animation:pageIn .45s var(--e) both}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .r{opacity:1!important;transform:none!important;transition:none!important}
-  .cb-mq-track,.st-step,.mnav li{animation:none!important;transition:none!important;transform:none!important}
+  .st-step,.mnav li{animation:none!important;transition:none!important;transform:none!important}
 }
 
 /* One visual housing example; financial ranges share a common scale. */
