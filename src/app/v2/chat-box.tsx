@@ -14,7 +14,45 @@ function Typed({ text }: { text: string; onStep: () => void }) {
  *  time, on an endless loop: the list ends with a copy of the first line,
  *  and on reaching it the track jumps back to the top with no slide. */
 function Marquee({ items }: { items: string[] }) {
-  return <span className="cb-marquee" aria-hidden="true">{items[0]}</span>
+  const [i, setI] = useState(0)
+  const [snap, setSnap] = useState(false)
+  useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
+    let interval: number | undefined
+    const sync = () => {
+      window.clearInterval(interval)
+      if (motion.matches) setI(0)
+      else interval = window.setInterval(() => setI((c) => c + 1), 2600)
+    }
+    if (!motion.matches) interval = window.setInterval(() => setI((c) => c + 1), 2600)
+    motion.addEventListener("change", sync)
+    return () => {
+      window.clearInterval(interval)
+      motion.removeEventListener("change", sync)
+    }
+  }, [])
+  useEffect(() => {
+    if (i < items.length) return
+    const id = window.setTimeout(() => {
+      setSnap(true)
+      setI(0)
+    }, 700)
+    return () => window.clearTimeout(id)
+  }, [i, items.length])
+  useEffect(() => {
+    if (!snap) return
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => setSnap(false))
+    })
+    return () => cancelAnimationFrame(id)
+  }, [snap])
+  return (
+    <span className="cb-marquee" aria-hidden="true">
+      <span className={snap ? "cb-mq-track snap" : "cb-mq-track"} style={{ transform: `translateY(${-i * 1.5}em)` }}>
+        {[...items, items[0]].map((text, index) => <span key={index}>{text}</span>)}
+      </span>
+    </span>
+  )
 }
 
 const GREETING = "What do you need sold, or what are you looking for?"
@@ -103,7 +141,7 @@ export default function ChatBox({
 
   const started = turns.length > 1
   // Roll examples through the empty input until someone taps in or starts.
-  const rolling = !!examples?.length && !started && !focused && draft.length === 0
+  const rolling = !!examples?.length && !started && !focused && !pending && draft.length === 0
 
   return (
     <div className={`cb-chat${compact ? " cb-compact" : ""}`}>

@@ -32,6 +32,14 @@ export default function HubContent() {
   )
 }
 
+const HERO_EXAMPLES = [
+  "Mom's house in Knox",
+  "A sale date next month",
+  "Dad's truck and tools",
+  "A boat at the marina",
+  "Land that won't sell",
+]
+
 function Hero() {
   return (
     <section className="calm hero-chat hero-minimal" id="ask">
@@ -39,7 +47,7 @@ function Hero() {
         <Image className="hero-bird" src="/media/falco-bird-ink.png" alt="" width={28} height={34} preload />
         <h1 className="d1">When it needs to sell, we route it.</h1>
         <p className="lede">What has to sell, matched to the right Tennessee auction firm. No seller commission.</p>
-        <ChatBox quiet compact placeholder="What has to sell?" starters={[]} />
+        <ChatBox quiet compact placeholder="What has to sell?" examples={HERO_EXAMPLES} starters={[]} />
         <div className="hero-links">
           <Link href="/math">See an example</Link>
           <Link href="/start">Prefer a form?</Link>
