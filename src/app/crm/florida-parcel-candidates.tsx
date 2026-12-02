@@ -6,12 +6,13 @@ const text = (value: unknown) => typeof value === "string" ? value : ""
 export function FloridaParcelCandidates({ raw }: { raw: unknown }) {
   const payload = obj(raw)
   const historicalTax = payload.source === "miami_dade_2026_tax_notice" && payload.historical_notice === true
+  const publishedMatch = payload.fl_public_report === true && payload.parcel_candidate_basis === "published_parcel_or_address"
   const parcels = historicalTax ? (payload.fl_parcel ? [obj(payload.fl_parcel)] : []) : Array.isArray(payload.parcel_candidates) ? payload.parcel_candidates.map(obj) : []
   const rolls = Array.isArray(payload.parcel_roll_sources) ? payload.parcel_roll_sources.map(obj) : []
   return <section className="crm-card">
-    <div className="crm-card-head"><h2>{historicalTax ? "Advertised tax parcel" : "Possible owner parcels"}</h2></div>
+    <div className="crm-card-head"><h2>{historicalTax ? "Advertised tax parcel" : publishedMatch ? "Published property and assessment roll" : "Possible owner parcels"}</h2></div>
     <div className="crm-card-body">
-      <p>{historicalTax ? "The advertised folio matches the assessment roll. The May 2026 notice does not establish that taxes remain unpaid today." : "These are owner-name matches in the Florida assessment roll. The court filing has not been tied to any of these properties."}</p>
+      <p>{historicalTax ? "The advertised folio matches the assessment roll. The May 2026 notice does not establish that taxes remain unpaid today." : publishedMatch ? "The clerk's published parcel or address matches this assessment record. Current title, sale status and authority to sell remain unverified." : "These are name matches in the Florida assessment roll. Named court parties may not own the subject property. The court filing has not been tied to these candidates."}</p>
       {!parcels.length && <p>No parcel candidate found in the cached roll.</p>}
       {parcels.map((p, i) => <div key={`${text(p.parcel_id)}-${i}`}>
         <h3>{text(p.situs) || "Situs unavailable"}</h3>

@@ -51,7 +51,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const receiver = receiverRecord(lead)
   const pilot = pilotReview(lead.raw_payload)
   const historicalFloridaTax = lead.bot_source === "fl_miami_tax" && lead.raw_payload?.historical_notice === true
-  if ((lead.raw_payload?.court_subject_unverified === true || historicalFloridaTax) && pilot?.route === "research_hold") {
+  if ((lead.raw_payload?.court_subject_unverified === true || lead.raw_payload?.fl_public_report === true || historicalFloridaTax) && pilot?.route === "research_hold") {
     return <><Head title={String(lead.raw_payload?.case_number || lead.property_address || "Florida public record")} sub={`${titleCase(lead.county)} · ${historicalFloridaTax ? "Current unpaid status unverified" : "Subject property unverified"}`}>
       <Link href="/crm/leads/research/florida">Florida research</Link>
     </Head><PilotReviewCard review={pilot} /><FloridaParcelCandidates raw={lead.raw_payload} /></>
