@@ -96,7 +96,7 @@ class DatabaseTests(unittest.TestCase):
             phone text,email text);
         """)
         for filename in ['20261128000100_staging_suppression.sql', '20261128000300_pretrace_invalidation.sql',
-                         '20261203000100_muse_csv_import.sql']:
+                         '20261203000100_muse_csv_import.sql', '20261203000200_muse_unnamed_contact_guard.sql']:
             cls.query((ROOT / 'supabase/migrations' / filename).read_text())
 
     @classmethod
@@ -177,6 +177,26 @@ class DatabaseTests(unittest.TestCase):
         result = self.import_batch(batch(raw(seller_email='new@example.com')))
         self.assertEqual(result['contacts_created'], 0)
         self.assertEqual(self.query('select email from outreach_contacts'), 'pat@example.com')
+
+    def test_email_only_company_contact_is_held_beside_named_person(self):
+        self.query("insert into outreach_contacts(kind,org_name,person_name,phone,meta) values('broker','Dealer LLC','Pat','8655550101','{\"notes\":\"Keep these\"}')")
+        before = self.query('select row_to_json(c) from outreach_contacts c')
+        result = self.import_batch(batch(raw(seller_name='', seller_phone='')))
+        self.assertEqual(result['contacts_created'], 0)
+        self.assertEqual(result['contact_observations_held'], 1)
+        self.assertEqual(before, self.query('select row_to_json(c) from outreach_contacts c'))
+
+    def test_email_only_company_contact_with_multiple_people_is_held(self):
+        self.query("insert into outreach_contacts(kind,org_name,person_name) values('broker','Dealer LLC','Pat'),('broker','Dealer LLC','Alex')")
+        result = self.import_batch(batch(raw(seller_name='', seller_phone='')))
+        self.assertEqual(result['contacts_created'], 0)
+        self.assertEqual(result['contact_observations_held'], 1)
+
+    def test_named_person_does_not_duplicate_generic_company_contact(self):
+        self.query("insert into outreach_contacts(kind,org_name,email) values('broker','Dealer LLC','office@example.com')")
+        result = self.import_batch(batch(raw(seller_phone='')))
+        self.assertEqual(result['contacts_created'], 0)
+        self.assertEqual(result['contact_observations_held'], 1)
 
     def test_two_files_concurrent(self):
         files = [batch(raw()), batch(raw(post_url='https://example.com/two'))]

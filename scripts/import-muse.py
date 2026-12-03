@@ -87,7 +87,7 @@ def prepare_row(raw, number):
                            'routable': False, 'prospect': False, 'qualification': 'research',
                            'not_routable_reason': 'Verify current listing, representative and auction authority.',
                            'primary_contact': seller or 'No source contact; research required.',
-                           'signals': [f'Muse listing observed {observed}',
+                           'signals': [f'Listing observed {observed}',
                                        f'Asking price ${price}; not a valuation.' if price else 'No asking price supplied.',
                                        raw['signals'],
                                        'Listing representative (unverified): ' + (raw['seller_name'] or raw['seller_company'] or 'Unknown'),
