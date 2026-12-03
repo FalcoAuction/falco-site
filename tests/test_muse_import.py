@@ -96,7 +96,8 @@ class DatabaseTests(unittest.TestCase):
             phone text,email text);
         """)
         for filename in ['20261128000100_staging_suppression.sql', '20261128000300_pretrace_invalidation.sql',
-                         '20261203000100_muse_csv_import.sql', '20261203000200_muse_unnamed_contact_guard.sql']:
+                         '20261203000100_muse_csv_import.sql', '20261203000200_muse_unnamed_contact_guard.sql',
+                         '20261203000300_asset_cloud_worker.sql']:
             cls.query((ROOT / 'supabase/migrations' / filename).read_text())
 
     @classmethod
@@ -240,6 +241,36 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(json.loads(self.query('set role service_role;' + muse.query_sql(batch(raw()), True)))['contacts_created'], 1)
         with self.assertRaises(RuntimeError):
             self.query('set role service_role;delete from muse_observations')
+
+    def test_cloud_lease_fences_expired_worker(self):
+        self.query('truncate asset_worker_jobs cascade')
+        first = json.loads(self.query("select asset_worker_claim('hbg')"))
+        self.assertTrue(json.loads(self.query("select asset_worker_claim('hbg')"))['busy'])
+        self.query("update asset_worker_jobs set lease_until=now()-interval '1 minute'")
+        second = json.loads(self.query("select asset_worker_claim('hbg')"))
+        with self.assertRaises(RuntimeError):
+            self.query(f"select asset_worker_checkpoint('hbg','{first['token']}','{{}}')")
+        self.query(f"select asset_worker_checkpoint('hbg','{second['token']}','{{\"preserved\":true}}',p_status=>'ok')")
+        self.assertEqual(self.query("select status from asset_worker_runs where token='" + first['token'] + "'"), 'expired')
+        for role in ('anon','authenticated'):
+            with self.assertRaises(RuntimeError):
+                self.query(f"set role {role};select asset_worker_claim('muse')")
+
+    def test_cloud_import_and_receipt_are_atomic(self):
+        self.query('truncate asset_worker_jobs cascade')
+        claim = json.loads(self.query("select asset_worker_claim('muse')"))
+        payload = json.dumps(batch(raw()))
+        sql = f"select asset_worker_checkpoint('muse','{claim['token']}', '{{\"receipt\":true}}', $data${payload}$data$,"
+        with self.assertRaises(RuntimeError):
+            self.query(sql + "'[[\"url\",\"invalid-date\",\"hash\",\"{}\"]]')")
+        self.assertEqual(self.count('muse_import_files'), 0)
+        self.assertEqual(self.query("select state from asset_worker_jobs where job='muse'"), '{}')
+        self.query(sql + "'[]')")
+        self.query(sql + "'[]')")
+        self.assertEqual(self.count('outreach_contacts'), 1)
+        self.assertEqual(self.count('muse_import_files'), 1)
+        self.query(f"select asset_worker_fail('muse','{claim['token']}','test_failure')")
+        self.assertEqual(json.loads(self.query("select state from asset_worker_jobs where job='muse'")), {'receipt': True})
 
 
 if __name__ == '__main__':
