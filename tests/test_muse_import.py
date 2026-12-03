@@ -97,7 +97,7 @@ class DatabaseTests(unittest.TestCase):
         """)
         for filename in ['20261128000100_staging_suppression.sql', '20261128000300_pretrace_invalidation.sql',
                          '20261203000100_muse_csv_import.sql', '20261203000200_muse_unnamed_contact_guard.sql',
-                         '20261203000300_asset_cloud_worker.sql']:
+                         '20261203000300_asset_cloud_worker.sql', '20261203000400_owner_collector_jobs.sql']:
             cls.query((ROOT / 'supabase/migrations' / filename).read_text())
 
     @classmethod
@@ -271,6 +271,18 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(self.count('muse_import_files'), 1)
         self.query(f"select asset_worker_fail('muse','{claim['token']}','test_failure')")
         self.assertEqual(json.loads(self.query("select state from asset_worker_jobs where job='muse'")), {'receipt': True})
+
+    def test_owner_source_jobs_use_same_protected_transaction(self):
+        self.query('truncate asset_worker_jobs cascade')
+        for job in ('tworld', 'loch', 'levys'):
+            claim = json.loads(self.query(f"select asset_worker_claim('{job}')"))
+            payload = json.dumps(batch(raw(source_site='FALCO direct: ' + job, asset_class='business_equipment')))
+            result = json.loads(self.query(f"select asset_worker_checkpoint('{job}','{claim['token']}', '{{}}', $data${payload}$data$, p_status=>'ok')"))
+        self.assertEqual(self.count('outreach_contacts'), 1)
+        self.assertEqual(self.count('muse_assets'), 1)
+        self.assertEqual(self.count('muse_observations'), 3)
+        with self.assertRaises(RuntimeError):
+            self.query("select asset_worker_claim('wsr')")
 
 
 if __name__ == '__main__':
