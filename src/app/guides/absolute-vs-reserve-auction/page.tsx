@@ -18,7 +18,8 @@ const DESCRIPTION =
   "What an absolute auction and a reserve auction mean under Tennessee auction rules, what the seller can and cannot do in each, and how to choose for a house, land or equipment."
 
 const META_TITLE = "Absolute vs. Reserve Auction in Tennessee | FALCO"
-const META_DESCRIPTION = DESCRIPTION
+const META_DESCRIPTION =
+  "Absolute or reserve auction under Tennessee rules: what the seller can and cannot do in each, and how to choose for a house, land or equipment."
 
 export const metadata = {
   title: META_TITLE,

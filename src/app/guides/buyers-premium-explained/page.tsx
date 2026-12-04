@@ -18,7 +18,8 @@ const DESCRIPTION =
   "What a buyer's premium is at a real estate or equipment auction, who pays it, how Tennessee requires it to be disclosed, how bidders account for it, and what the seller nets."
 
 const META_TITLE = "What Is a Buyer's Premium? Explained With the Math | FALCO"
-const META_DESCRIPTION = DESCRIPTION
+const META_DESCRIPTION =
+  "What a buyer's premium is, who pays it, how Tennessee requires it to be disclosed, how bidders account for it, and what the seller nets."
 
 export const metadata = {
   title: META_TITLE,
