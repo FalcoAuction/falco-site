@@ -288,6 +288,50 @@ export const GUIDE_GROUPS: GuideGroup[] = [
       },
     ],
   },
+  {
+    id: "auction-vs-wholesale",
+    label: "Auction vs. wholesale",
+    intro:
+      "Most sellers in a hard spot hear from a wholesaler before anyone else. How a wholesale deal and a marketed auction differ, what you can see in each, and when the wholesale offer is the right one.",
+    guides: [
+      {
+        href: "/guides/auction-vs-wholesaler-tennessee",
+        pillar: true,
+        title: "Auction vs. Wholesaler: Which Gets You More?",
+        short: "Auction vs. wholesaler",
+        blurb:
+          "Who sets the price, who sits in the middle, what the contract lets each side do, how long each takes, and when a wholesale offer is the better deal.",
+      },
+      {
+        href: "/guides/auction-vs-wholesale-transparency",
+        title: "What You Can See: Transparency in an Auction vs. a Wholesale Deal",
+        short: "Transparency, side by side",
+        blurb:
+          "Public bidding, licensing, escrow and disclosure rules on one side, Tennessee's 2025 wholesaling disclosures on the other, and the questions to ask before you sign.",
+      },
+      {
+        href: "/guides/inherited-house-auction-vs-wholesaler",
+        title: "Inherited House: Auction or Wholesaler?",
+        short: "Inherited house: auction or wholesaler",
+        blurb:
+          "Why estates are different: the executor's duties, family members who need to trust the price, the six-month creditor window, and what each path looks like.",
+      },
+      {
+        href: "/guides/fixer-upper-auction-vs-wholesaler",
+        title: "House Needs Work: Auction or Wholesaler?",
+        short: "House needs work: auction or wholesaler",
+        blurb:
+          "Who buys a house that needs repairs, how each path prices the work, as-is sales and disclosures, and why the end buyer is often the same investor.",
+      },
+      {
+        href: "/guides/land-auction-vs-land-wholesaler",
+        title: "Land: Auction or Land Wholesaler?",
+        short: "Land: auction or wholesaler",
+        blurb:
+          "Blind offer letters for land, what Tennessee land is selling for, selling in tracts, greenbelt rollback taxes, and how to compare the two paths.",
+      },
+    ],
+  },
 ]
 
 // The eight situation guides (everything outside the foreclosure group).
