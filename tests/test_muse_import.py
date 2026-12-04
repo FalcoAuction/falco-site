@@ -98,7 +98,8 @@ class DatabaseTests(unittest.TestCase):
         for filename in ['20261128000100_staging_suppression.sql', '20261128000300_pretrace_invalidation.sql',
                          '20261203000100_muse_csv_import.sql', '20261203000200_muse_unnamed_contact_guard.sql',
                          '20261203000300_asset_cloud_worker.sql', '20261203000400_owner_collector_jobs.sql',
-                         '20261204000100_direct_owner_closure_job.sql']:
+                         '20261204000100_direct_owner_closure_job.sql',
+                         '20261204000200_liquidation_discovery_job.sql']:
             cls.query((ROOT / 'supabase/migrations' / filename).read_text())
 
     @classmethod
@@ -275,15 +276,33 @@ class DatabaseTests(unittest.TestCase):
 
     def test_owner_source_jobs_use_same_protected_transaction(self):
         self.query('truncate asset_worker_jobs cascade')
-        for job in ('tworld', 'loch', 'levys', 'closures'):
+        for job in ('tworld', 'loch', 'levys', 'closures', 'liquidations'):
             claim = json.loads(self.query(f"select asset_worker_claim('{job}')"))
             payload = json.dumps(batch(raw(source_site='FALCO direct: ' + job, asset_class='business_equipment')))
             result = json.loads(self.query(f"select asset_worker_checkpoint('{job}','{claim['token']}', '{{}}', $data${payload}$data$, p_status=>'ok')"))
         self.assertEqual(self.count('outreach_contacts'), 1)
         self.assertEqual(self.count('muse_assets'), 1)
-        self.assertEqual(self.count('muse_observations'), 4)
+        self.assertEqual(self.count('muse_observations'), 5)
         with self.assertRaises(RuntimeError):
             self.query("select asset_worker_claim('wsr')")
+
+    def test_liquidation_multiple_executives_preserve_owner_and_operator_notes(self):
+        self.import_batch(batch(raw(seller_phone='', seller_type='owner')))
+        self.query("update outreach_contacts set meta='{\"notes\":\"Keep owner notes\"}'")
+        self.query("update homeowner_requests_staging set admin_notes='Keep liquidation notes', staging_status='rejected'")
+        before = self.query('select row_to_json(c) from outreach_contacts c')
+        rows = batch(raw(seller_name='Alex Smith', seller_email='alex@example.com', seller_phone='', seller_type='owner'),
+                     raw(seller_name='Pat', seller_email='pat@example.com', seller_phone='', seller_type='owner'))
+        claim = json.loads(self.query("select asset_worker_claim('liquidations')"))
+        payload = json.dumps(rows)
+        result = json.loads(self.query(f"select asset_worker_checkpoint('liquidations','{claim['token']}', '{{\"candidates\":{{\"one\":\"verified\"}}}}', $data${payload}$data$, p_status=>'ok')"))
+        self.assertEqual(result['contacts_created'], 1)
+        self.assertEqual(self.count('outreach_contacts'), 2)
+        self.assertEqual(self.count('muse_assets'), 1)
+        self.assertEqual(before, self.query("select row_to_json(c) from outreach_contacts c where email='pat@example.com'"))
+        self.assertEqual(self.query('select admin_notes from homeowner_requests_staging'), 'Keep liquidation notes')
+        self.assertEqual(self.query('select staging_status from homeowner_requests_staging'), 'rejected')
+        self.assertEqual(self.import_batch(rows)['files_skipped'], 1)
 
 
 if __name__ == '__main__':
