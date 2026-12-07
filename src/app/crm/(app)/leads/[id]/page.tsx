@@ -155,6 +155,18 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const keyValue = pilot?.economics.value ?? lead.property_value ?? opp?.property_value ?? null
   const deadline = codeCase ? null : sale ?? pilot?.economics.deadline ?? null
   const who = pilot?.decider.name ? `${titleCase(pilot.decider.name)}${pilot.decider.role ? `, ${pilot.decider.role}` : ""}` : titleCase(owner) || "Owner unknown"
+  const freeResearch = (lead.raw_payload as Record<string, unknown> | null)?.free_research
+  const researchReads = freeResearch && typeof freeResearch === "object" && !Array.isArray(freeResearch)
+    ? Object.entries(freeResearch).flatMap(([source, value]) => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) return []
+      const record = value as Record<string, unknown>
+      const text = (key: string) => typeof record[key] === "string" ? record[key] as string : ""
+      const url = text("source_url")
+      return [{ source: source.replaceAll("_", " "), status: text("status").replaceAll("_", " "),
+        checked: text("checked_on"), next: text("next_check"), reason: text("reason"),
+        excerpt: text("excerpt"), facts: record.record && typeof record.record === "object" ? Object.entries(record.record).filter(([, value]) => ["string", "number", "boolean"].includes(typeof value)).map(([key, value]) => `${key.replaceAll("_", " ")}: ${String(value)}`).join("\n") : "", limitation: text("limitation"),
+        url: /^https:\/\/[^\s]+$/.test(url) ? url : "" }]
+    }) : []
   const PILOT_TONE: Record<string, string> = { first_trace_review: "green", professional_relationship: "blue", research_hold: "amber", removed: "" }
 
   return (
@@ -243,6 +255,19 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <summary>All details</summary>
             <div className="crm-more-body">
               {pilot && <PilotReviewCard review={pilot}/>}
+              {researchReads.length > 0 ? <section className="crm-card">
+                <h2>Automatic free-source research</h2>
+                <p>These are source findings. The qualification card above controls whether the lead is cleared.</p>
+                {researchReads.map((read) => <details key={read.source}>
+                  <summary>{read.source}: {read.status} {read.checked ? `(${read.checked})` : ""}</summary>
+                  {read.reason ? <p>{read.reason.replaceAll("_", " ")}</p> : null}
+                  {read.limitation ? <p>{read.limitation}</p> : null}
+                  {read.url ? <a href={read.url} target="_blank" rel="noreferrer">Dated source</a> : null}
+                  {read.excerpt ? <p style={{ whiteSpace: "pre-wrap" }}>{read.excerpt}</p> : null}
+                  {read.facts ? <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{read.facts}</pre> : null}
+                  {read.next ? <p>Eligible for another check: {read.next}</p> : null}
+                </details>)}
+              </section> : null}
               {calendar && <section className="crm-card"><h2>Trustee sale postponed</h2>
                 <dl className="crm-props"><dt>Previous sale date</dt><dd>{calendar.prior}</dd>
                   <dt>Rescheduled trustee sale</dt><dd>{calendar.date} {calendar.time}</dd>
