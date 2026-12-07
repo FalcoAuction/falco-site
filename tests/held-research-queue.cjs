@@ -18,6 +18,8 @@ await c.query(migration('20261130000300_held_research_queue.sql'));
 await c.query(migration('20261201000300_held_research_completion_guard.sql'));
 // Additive guard is safe to replay and preserves the original invoker ACL.
 await c.query(migration('20261201000300_held_research_completion_guard.sql'));
+await c.query(migration('20261207000100_free_research_evidence.sql'));
+await c.query(migration('20261207000100_free_research_evidence.sql'));
 const ids=(await c.query(`insert into homeowner_requests_staging(raw_payload) select '{"keep":1}' from generate_series(1,5) returning id`)).rows.map(x=>x.id);
 await c.query('set role service_role');
 const enqueue=async(tasks)=>(await c.query('select enqueue_held_research($1) r',[JSON.stringify(tasks)])).rows[0].r;
@@ -120,5 +122,18 @@ gen=(await c.query('select pretrace_generation from homeowner_requests_staging w
 r=await finish(t,{},gen,'done');ok(!r.ok && r.reason==='staging_rejected');
 await outcome(emptyId,{status:'retry',conflict:'staging_rejected',patched:false});
 await c.query('reset role');
+// Scoped release claims cannot consume unrelated queued work.
+const scopedIds=(await c.query("insert into homeowner_requests_staging(raw_payload) select '{}'::jsonb from generate_series(1,2) returning id")).rows.map(x=>x.id);
+await c.query('set role service_role');
+await enqueue(scopedIds.map(id=>task(id,'scoped',-1000)));
+t=(await c.query('select * from claim_held_research_scoped(1,$1)',[[scopedIds[1]]])).rows[0];
+ok(t.lead_id===scopedIds[1]);
+ok((await c.query('select status from held_research_tasks where lead_id=$1',[scopedIds[0]])).rows[0].status==='queued');
+r=await finish(t,{free_research:{court:{source_url:'https://example.org',checked_on:'2026-12-07'}},signer_lookup:{},comptroller_parcel:{parcelid:'exact'},shelby_chain:{},lien_check:{}},0);
+ok(r.ok && r.patched);
+ok((await c.query('select raw_payload from homeowner_requests_staging where id=$1',[scopedIds[1]])).rows[0].raw_payload.free_research.court.checked_on==='2026-12-07');
+ok((await c.query('select * from claim_held_research_scoped(1,$1)',[[scopedIds[1]]])).rows.length===0);
+await c.query('reset role');
+ok(!(await c.query("select has_function_privilege('anon','claim_held_research_scoped(integer,uuid[])','execute') allowed")).rows[0].allowed);
 console.log('PASS '+checks+' assertions: PostgreSQL 17 migration, invoker ACL/RLS, priorities, fingerprint resets/defer, lease tokens, evidence, generation/manual/rejected guards, retries/crashes, SKIP LOCKED.');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await d.end();await c.end()});
