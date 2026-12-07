@@ -78,6 +78,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/guides/selling-inherited-house-with-siblings-tennessee`, changeFrequency: "monthly", priority: 0.75 },
     { url: `${base}/guides/do-you-need-probate-to-sell-a-house-tennessee`, changeFrequency: "monthly", priority: 0.75 },
     { url: `${base}/guides/authors/patrick-armour`, changeFrequency: "yearly", priority: 0.4 },
+    // Auction vs. wholesale comparisons.
+    { url: `${base}/guides/auction-vs-wholesaler-tennessee`, changeFrequency: "monthly", priority: 0.85 },
+    { url: `${base}/guides/auction-vs-wholesale-transparency`, changeFrequency: "monthly", priority: 0.75 },
+    { url: `${base}/guides/inherited-house-auction-vs-wholesaler`, changeFrequency: "monthly", priority: 0.75 },
+    { url: `${base}/guides/fixer-upper-auction-vs-wholesaler`, changeFrequency: "monthly", priority: 0.75 },
+    { url: `${base}/guides/land-auction-vs-land-wholesaler`, changeFrequency: "monthly", priority: 0.7 },
     // The math walkthrough — conversion/education asset linked from the
     // homepage three-exits table.
     { url: `${base}/math`, changeFrequency: "monthly", priority: 0.7 },
