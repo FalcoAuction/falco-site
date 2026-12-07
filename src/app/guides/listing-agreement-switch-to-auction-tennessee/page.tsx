@@ -17,9 +17,9 @@ const HEADLINE = "Your Agent Can't Sell It: Moving From a Listing to an Auction"
 const DESCRIPTION =
   "What a Tennessee listing agreement allows when your house has not sold: the required end date, early release, the carry-over period, and how to move to an auction with your agent instead of around them."
 
-const META_TITLE = "Agent Can't Sell Your House? Moving to Auction in Tennessee | FALCO"
+const META_TITLE = "Agent Can't Sell Your House? Switch to Auction | FALCO"
 const META_DESCRIPTION =
-  "Your Tennessee listing agreement, the end date, early release, the carry-over period, and how to move to an auction with your agent instead of around them."
+  "Your Tennessee listing agreement: the end date, early release, the carry-over period, and how to move to auction with your agent, not around them."
 
 export const metadata = {
   title: META_TITLE,

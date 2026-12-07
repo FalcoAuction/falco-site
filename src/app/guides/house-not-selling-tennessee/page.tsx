@@ -17,9 +17,9 @@ const HEADLINE = "House Not Selling? When to Switch to Auction"
 const DESCRIPTION =
   "Why Tennessee listings are sitting longer in 2026, what the latest days-on-market and price-cut data say for Nashville and Tennessee, your options when a house will not sell, and when an auction is the better move."
 
-const META_TITLE = "House Not Selling in Tennessee? Your Options, Including Auction | FALCO"
+const META_TITLE = "House Not Selling in Tennessee? Try Auction | FALCO"
 const META_DESCRIPTION =
-  "Tennessee listings are sitting longer. The latest days-on-market and price-cut data, your options when a house won't sell, and when an auction is the better move."
+  "Tennessee listings are sitting longer. The latest days-on-market and price-cut data, your options when a house will not sell, and when auction wins."
 
 export const metadata = {
   title: META_TITLE,
