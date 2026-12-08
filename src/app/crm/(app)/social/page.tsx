@@ -106,7 +106,7 @@ export default async function SocialPage() {
             </section>
           )
         })}
-        <p className="crm-faint" style={{ margin: 0 }}>Queued posts go out on the next scheduled run after their time (four runs a day). Use Publish now for an exact time. Numbers refresh on each run and can lag Meta by up to 48 hours.</p>
+        <p className="crm-faint" style={{ margin: 0 }}>Queued posts go out on the next scheduled run after their time (five runs a day). Use Publish now for an exact time. Numbers refresh on each run and can lag Meta by up to 48 hours.</p>
       </div>
     </>
   )
