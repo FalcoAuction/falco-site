@@ -44,6 +44,22 @@
       "schedule": "30 13 * * *"
     },
     {
+      "path": "/api/cron/social",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/social",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/cron/social",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/cron/social",
+      "schedule": "0 1 * * *"
+    },
+    {
       "path": "/api/cron/call-recordings",
       "schedule": "15 9 * * *"
     }
