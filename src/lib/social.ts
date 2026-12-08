@@ -27,7 +27,7 @@ const DM_WINDOW_MS = 24 * 3600 * 1000
 
 export type SocialPost = {
   id: string; media_type: "image" | "video"; media_url: string; storage_path: string | null; caption: string
-  to_instagram: boolean; to_facebook: boolean; is_ai_generated: boolean; scheduled_at: string
+  to_instagram: boolean; to_facebook: boolean; is_ai_generated: boolean; ig_trial: boolean; scheduled_at: string
   status: "scheduled" | "publishing" | "published" | "failed" | "canceled"
   ig_container_id: string | null; ig_media_id: string | null; fb_post_id: string | null
   attempts: number; error: string | null; published_at: string | null; created_at: string; updated_at: string
@@ -81,7 +81,7 @@ export async function publishPost(cfg: MetaConfig, row: SocialPost, maxWaitMs = 
   if (row.to_instagram && !igMediaId) {
     try {
       if (!containerId) {
-        containerId = await igCreateContainer(cfg, { mediaType: row.media_type, mediaUrl: row.media_url, caption: row.caption, aiGenerated: row.is_ai_generated })
+        containerId = await igCreateContainer(cfg, { mediaType: row.media_type, mediaUrl: row.media_url, caption: row.caption, aiGenerated: row.is_ai_generated, trial: row.ig_trial })
         await save({ ig_container_id: containerId })
       }
       const deadline = Date.now() + maxWaitMs

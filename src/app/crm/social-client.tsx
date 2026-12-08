@@ -20,7 +20,8 @@ export function PostComposer() {
   const [caption, setCaption] = useState("")
   const [when, setWhen] = useState("")
   const [ig, setIg] = useState(true)
-  const [fb, setFb] = useState(true)
+  const [fb, setFb] = useState(false)
+  const [trial, setTrial] = useState(true)
   const [ai, setAi] = useState(false)
   const [busy, setBusy] = useState("")
   const [msg, setMsg] = useState<Msg>(null)
@@ -34,7 +35,7 @@ export function PostComposer() {
       const put = await fetch(up.signedUrl!, { method: "PUT", headers: { "content-type": file.type, "x-upsert": "false" }, body: file })
       if (!put.ok) throw new Error("The upload failed. Files over 50 MB are too large for storage.")
       setBusy("Queueing")
-      await call({ action: "create", path: up.path, caption, scheduledAt: when ? new Date(when).toISOString() : null, toInstagram: ig, toFacebook: fb, aiGenerated: ai })
+      await call({ action: "create", path: up.path, caption, scheduledAt: when ? new Date(when).toISOString() : null, toInstagram: ig, toFacebook: fb, aiGenerated: ai, trial })
       setFile(null); setCaption(""); setWhen("")
       setMsg({ ok: true, text: when ? "Queued." : "Queued for the next run. Use Publish now to post it immediately." })
       router.refresh()
@@ -52,6 +53,7 @@ export function PostComposer() {
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={ig} onChange={(e) => setIg(e.target.checked)} />Instagram</label>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={fb} onChange={(e) => setFb(e.target.checked)} />Facebook</label>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={trial} onChange={(e) => setTrial(e.target.checked)} />Trial reel (videos, non-followers only)</label>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} />Made with AI (label it on Instagram)</label>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}>Post at
           <input className="crm-input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} style={{ width: "auto" }} />

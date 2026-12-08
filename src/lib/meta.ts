@@ -81,11 +81,13 @@ export async function checkConnection(cfg: MetaConfig) {
 export type MediaType = "image" | "video"
 
 /** Step 1 on Instagram: create the media container. Images must be JPEG. */
-export async function igCreateContainer(cfg: MetaConfig, p: { mediaType: MediaType; mediaUrl: string; caption: string; aiGenerated: boolean }): Promise<string> {
+export async function igCreateContainer(cfg: MetaConfig, p: { mediaType: MediaType; mediaUrl: string; caption: string; aiGenerated: boolean; trial?: boolean }): Promise<string> {
   const j = await graph<{ id: string }>("POST", `${cfg.igId}/media`, cfg.token, {
     ...(p.mediaType === "video" ? { media_type: "REELS", video_url: p.mediaUrl } : { image_url: p.mediaUrl }),
     caption: p.caption,
     ...(p.aiGenerated ? { is_ai_generated: true } : {}),
+    // A trial reel goes to non-followers only. MANUAL means it becomes a normal reel only when graduated in the app.
+    ...(p.trial && p.mediaType === "video" ? { trial_params: JSON.stringify({ graduation_strategy: "MANUAL" }) } : {}),
   })
   return j.id
 }
