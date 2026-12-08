@@ -92,7 +92,7 @@ export default async function SocialPage() {
               <div className="crm-card-head">
                 <span className={STATUS_PILL[p.status]}>{p.status}</span>
                 <span className="pill">{p.media_type === "video" ? "Reel" : "Image"}</span>
-                <span className="crm-faint" style={{ fontSize: 12 }}>{[p.to_instagram ? "Instagram" : "", p.to_facebook ? "Facebook" : ""].filter(Boolean).join(" + ")}</span>
+                <span className="crm-faint" style={{ fontSize: 12 }}>{[p.to_instagram ? (p.ig_trial ? "Instagram trial reel" : "Instagram") : "", p.to_facebook ? "Facebook" : ""].filter(Boolean).join(" + ")}</span>
                 <span className="spacer" />
                 <span className="crm-faint" style={{ fontSize: 12 }}>{p.status === "published" ? `Posted ${when(p.published_at)}` : `Due ${when(p.scheduled_at)}`}</span>
               </div>

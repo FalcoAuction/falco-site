@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     const mediaUrl = db.storage.from(SOCIAL_BUCKET).getPublicUrl(path).data.publicUrl
     const { error } = await db.from("social_posts").insert({
       media_type: mediaType, media_url: mediaUrl, storage_path: path, caption, to_instagram: toInstagram, to_facebook: toFacebook,
-      is_ai_generated: b.aiGenerated === true, scheduled_at: when.toISOString(),
+      is_ai_generated: b.aiGenerated === true, ig_trial: b.trial === true && mediaType === "video" && toInstagram, scheduled_at: when.toISOString(),
     })
     if (error) return bad("Could not queue the post.", 503)
     return NextResponse.json({ ok: true })
