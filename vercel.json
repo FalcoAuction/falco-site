@@ -44,8 +44,12 @@
       "schedule": "30 13 * * *"
     },
     {
+      "path": "/api/cron/call-recordings",
+      "schedule": "15 9 * * *"
+    },
+    {
       "path": "/api/cron/social",
-      "schedule": "0 13 * * *"
+      "schedule": "0 14 * * *"
     },
     {
       "path": "/api/cron/social",
@@ -53,7 +57,11 @@
     },
     {
       "path": "/api/cron/social",
-      "schedule": "0 19 * * *"
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cron/social",
+      "schedule": "0 20 * * *"
     },
     {
       "path": "/api/cron/social",
@@ -61,11 +69,11 @@
     },
     {
       "path": "/api/cron/social",
-      "schedule": "0 1 * * *"
+      "schedule": "0 0 * * *"
     },
     {
-      "path": "/api/cron/call-recordings",
-      "schedule": "15 9 * * *"
+      "path": "/api/cron/social",
+      "schedule": "0 2 * * *"
     }
   ]
 }
