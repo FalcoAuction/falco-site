@@ -1,4 +1,4 @@
-// GET /api/cron/social (Vercel cron, five times a day: about 7am, 10am, 1pm, 4pm, 7pm Central)
+// GET /api/cron/social (Vercel cron, seven times a day: 8am, 10am, noon, 2pm, 4pm, 6pm, 8pm Central)
 //
 // 1. Publishes every queued post whose time has come (Instagram + Facebook).
 // 2. Pulls new comments on posts from the last 14 days.
