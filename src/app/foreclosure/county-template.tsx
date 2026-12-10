@@ -231,8 +231,11 @@ export async function CountyPage({ d }: { d: CountyData }) {
           <p>
             If a {d.county} County home sells for more than the debt, the extra
             (surplus funds) belongs to the junior lienholders and then the
-            former owner. The office that handles disputed surplus and the
-            related records:
+            former owner. See{" "}
+            <Link href="/guides/tennessee-foreclosure-surplus-funds" className="text-[var(--mocha)] hover:text-[var(--mocha-deep)] underline underline-offset-4">
+              how to claim foreclosure surplus funds
+            </Link>
+            . The office that handles disputed surplus and the related records:
           </p>
           <div className="grid sm:grid-cols-2 gap-3">
             <GuideNote label="Surplus / chancery">
