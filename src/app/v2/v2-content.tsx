@@ -4,6 +4,7 @@ import Link from "next/link"
 import { getImageProps } from "next/image"
 import { PUBLIC_CONTACT } from "@/lib/public-contact"
 import { FAQ_ITEMS } from "./faq-items"
+import Holiday, { SantaHat } from "./holiday"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 /**
@@ -393,8 +394,10 @@ export function Nav() {
   return (
     <header className={`nav${stuck ? " stuck" : ""}${open ? " menu-open" : ""}${away && !open ? " away" : ""}`}>
       <Link className="brand" href="/" onClick={close}>
+        <SantaHat className="xmas-hat brand-hat" />
         FALCO
       </Link>
+      <Holiday />
       <nav className="dnav" aria-label="Main">
         {NAV_LINKS.map((l) => (
           <Link key={l.href} href={l.href}>
@@ -1051,6 +1054,7 @@ export function Foot() {
         <p className="sm firm-disclosure">FALCO is not a real estate brokerage. Real estate sales are conducted by the licensed firm identified in your written agreement. Patrick is not currently affiliated with a sponsoring real estate firm.</p>
         <div className="fbot">
           <span>© 2026 FALCO</span>
+          <span className="xmas-greet">Happy holidays from FALCO</span>
           <span>Tennessee</span>
         </div>
       </div>
