@@ -199,12 +199,12 @@ const DM_ACK = "Automatic reply: thanks for reaching out to FALCO. Patrick will 
 // Videos end with "Comment GUIDE" or "Comment AGENT". The answer is a public reply with the page.
 // No DM is sent: messaging a commenter needs Advanced Access, which the app does not have yet.
 const KEYWORDS: Array<{ key: "guide" | "agent"; match: RegExp; replies: string[] }> = [
-  { key: "guide", match: /guides?/i, replies: [
+  { key: "guide", match: /\bguides?\b/i, replies: [
     "Here you go. The free guide is at falco.llc/guides. The link is in our bio too.",
     "The free guide is at falco.llc/guides. You can also tap the link in our bio.",
     "Thanks for asking. Read the free guide at falco.llc/guides or use the link in our bio.",
   ] },
-  { key: "agent", match: /agents?/i, replies: [
+  { key: "agent", match: /\bagents?\b/i, replies: [
     "Here you go. The referral terms are at falco.llc/agents. The link is in our bio too.",
     "The referral terms are at falco.llc/agents. You can also tap the link in our bio.",
     "Thanks for asking. See the referral terms at falco.llc/agents or use the link in our bio.",
