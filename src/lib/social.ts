@@ -196,6 +196,30 @@ const EMOJI_ONLY = /^[\p{Extended_Pictographic}\p{Emoji_Modifier}‍️\s]+$/u
 const THANKS = ["Thank you. We appreciate it.", "Thanks for watching.", "Appreciate you. Thank you."]
 const DM_ACK = "Automatic reply: thanks for reaching out to FALCO. Patrick will answer you here personally. There is no cost to talk through your options."
 
+// Videos end with "Comment GUIDE" or "Comment AGENT". The answer is a public reply with the page.
+// No DM is sent: messaging a commenter needs Advanced Access, which the app does not have yet.
+const KEYWORDS: Array<{ key: "guide" | "agent"; match: RegExp; replies: string[] }> = [
+  { key: "guide", match: /guides?/i, replies: [
+    "Here you go. The free guide is at falco.llc/guides. The link is in our bio too.",
+    "The free guide is at falco.llc/guides. You can also tap the link in our bio.",
+    "Thanks for asking. Read the free guide at falco.llc/guides or use the link in our bio.",
+  ] },
+  { key: "agent", match: /agents?/i, replies: [
+    "Here you go. The referral terms are at falco.llc/agents. The link is in our bio too.",
+    "The referral terms are at falco.llc/agents. You can also tap the link in our bio.",
+    "Thanks for asking. See the referral terms at falco.llc/agents or use the link in our bio.",
+  ] },
+]
+
+/** A short comment that is just the keyword, such as "GUIDE", "guide please" or "Agent!". Anything longer goes to review. */
+export function keywordReply(body: string, seed = 0): { key: "guide" | "agent"; text: string } | null {
+  const text = body.trim()
+  if (!text || text.length > 30 || text.includes("?") || SENSITIVE.test(text)) return null
+  const hits = KEYWORDS.filter((k) => k.match.test(text))
+  if (hits.length !== 1) return null
+  return { key: hits[0].key, text: hits[0].replies[seed % hits[0].replies.length] }
+}
+
 export function classify(kind: "comment" | "dm", body: string): "simple" | "review" {
   const text = body.trim()
   if (!text || text.length > 90 || text.includes("?") || SENSITIVE.test(text)) return "review"
@@ -261,7 +285,15 @@ export async function triage(ids?: string[], limit = 25): Promise<{ auto: number
     if (!claim.data?.length) continue
     const save = (patch: Partial<SocialInteraction>) => db.from("social_interactions").update({ ...patch, updated_at: now() }).eq("id", row.id)
 
-    if (verdict === "simple" && autoReplyOn()) {
+    const keyword = row.kind === "comment" ? keywordReply(row.body, row.external_id.length + row.body.length) : null
+    if (keyword && autoReplyOn()) {
+      try {
+        await deliver(cfg, row, keyword.text)
+        await save({ status: "auto_replied", triage: `keyword_${keyword.key}`, sent_reply: keyword.text, sent_at: now() })
+        out.auto++
+        continue
+      } catch (e) { await save({ error: errText(e) }) }
+    } else if (verdict === "simple" && autoReplyOn()) {
       try {
         if (row.kind === "comment") {
           const text = THANKS[row.external_id.length % THANKS.length]
