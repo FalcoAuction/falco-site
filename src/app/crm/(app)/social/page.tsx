@@ -8,6 +8,7 @@ import { checkConnection, metaConfig, metaMissingEnv } from "@/lib/meta"
 import type { SocialInteraction, SocialPost } from "@/lib/social"
 import { PostActions, PostComposer, ReplyActions } from "@/app/crm/social-client"
 import { Head } from "@/app/crm/ui"
+import { latestGrowth } from "@/lib/social-growth"
 
 export const dynamic = "force-dynamic"
 
@@ -22,11 +23,12 @@ export default async function SocialPage() {
   const cfg = metaConfig()
   const missing = metaMissingEnv()
   const db = supabaseAdmin
-  const [conn, queueRes, postsRes, metricsRes] = await Promise.all([
+  const [conn, queueRes, postsRes, metricsRes, growth] = await Promise.all([
     cfg ? checkConnection(cfg).catch(() => null) : null,
     db ? db.from("social_interactions").select("*").in("status", ["new", "needs_review", "failed"]).order("received_at", { ascending: false }).limit(50) : null,
     db ? db.from("social_posts").select("*").neq("status", "canceled").order("scheduled_at", { ascending: false }).limit(40) : null,
     db ? db.from("social_metrics").select("subject,platform,day,data").order("day", { ascending: false }).limit(400) : null,
+    latestGrowth().catch(() => null),
   ])
   const notMigrated = !!(postsRes?.error || queueRes?.error)
   const queue = (queueRes?.data ?? []) as SocialInteraction[]
@@ -79,6 +81,34 @@ export default async function SocialPage() {
           </section>
         ))}
 
+        <div className="crm-section-label">Today&apos;s plan</div>
+        <section className="crm-card">
+          <div className="crm-card-head">
+            <h2 style={{ fontSize: 14 }}>{growth ? `Growth report, ${growth.day}` : "Growth report"}</h2>
+            <span className="spacer" />
+            {growth ? <span className="crm-faint" style={{ fontSize: 12 }}>{growth.report.scored} videos scored · {growth.report.daysAhead} days queued</span> : null}
+          </div>
+          <div className="crm-card-body" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {!growth ? <div className="crm-faint">No report yet. It runs daily at 5am Central (/api/cron/social-growth).</div> : (
+              <>
+                <div>
+                  {growth.report.reorder.moved
+                    ? `Reordered ${growth.report.reorder.moved} of ${growth.report.reorder.movable} queued posts so the likeliest winners go first.`
+                    : "Queue order held: no post had a clear edge yet."}
+                  {growth.report.next.leanInto.length ? ` Leaning into ${growth.report.next.leanInto.join(", ")}.` : ""}
+                </div>
+                {growth.report.top.length ? (
+                  <div className="crm-faint">Top so far: {growth.report.top.slice(0, 3).map((t) => `${t.video} (${t.views} views)`).join(" · ")}</div>
+                ) : null}
+                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>Suggested videos</div>
+                {growth.suggestions
+                  ? <div style={{ whiteSpace: "pre-wrap", padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 8 }}>{growth.suggestions}</div>
+                  : <div className="crm-faint">Not written yet. The Claude routine adds them after the report runs.</div>}
+              </>
+            )}
+          </div>
+        </section>
+
         <div className="crm-section-label">New post</div>
         <section className="crm-card"><div className="crm-card-body"><PostComposer /></div></section>
 
@@ -106,7 +136,7 @@ export default async function SocialPage() {
             </section>
           )
         })}
-        <p className="crm-faint" style={{ margin: 0 }}>Queued posts go out on the next scheduled run after their time (five runs a day). Use Publish now for an exact time. Numbers refresh on each run and can lag Meta by up to 48 hours.</p>
+        <p className="crm-faint" style={{ margin: 0 }}>Queued posts go out on the next scheduled run after their time (seven runs a day, 8am to 8pm Central). Each morning the growth report may reorder them. Use Publish now for an exact time. Numbers refresh on each run and can lag Meta by up to 48 hours.</p>
       </div>
     </>
   )
