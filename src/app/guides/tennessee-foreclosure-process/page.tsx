@@ -241,7 +241,11 @@ export default function TnForeclosureProcessGuide() {
             <strong className="text-[var(--ink)]">you, the former owner</strong>.
             The trustee holds it and, if there is any dispute, often deposits
             it with the court. If you think there may be surplus after a sale,
-            it is worth claiming. It is your money.
+            it is worth claiming. It is your money. Here is{" "}
+            <a href="/guides/tennessee-foreclosure-surplus-funds" className="text-[var(--mocha)] hover:text-[var(--mocha-deep)] underline underline-offset-4">
+              how to claim foreclosure surplus funds in Tennessee
+            </a>
+            .
           </GuideNote>
 
           <GuideNote label="Can the lender still come after me? (Deficiency)">
