@@ -64,14 +64,27 @@ function subscribeReduce(cb: () => void) {
   return () => mq.removeEventListener("change", cb)
 }
 
-/** The santa hat, drawn once and reused on the falcon and the wordmark. */
-export function SantaHat({ className }: { className?: string }) {
+/** The santa hat. `back` draws it mirrored, tip hanging to the left, for
+ *  the falcon, which faces right: the tip hangs behind its head. Drawn
+ *  mirrored rather than flipped in CSS, so the tilt stays predictable. */
+export function SantaHat({ className, back = false }: { className?: string; back?: boolean }) {
   return (
     <svg className={className} viewBox="0 0 64 52" aria-hidden="true" focusable="false">
-      <path d="M8 40 Q14 12 38 6 Q54 2 59 17 Q50 13 45 21 Q42 30 47 40 Z" fill="#c8202f" />
-      <path d="M24 38 Q26 22 38 13" stroke="#a3131f" strokeWidth="2.2" fill="none" strokeLinecap="round" opacity=".55" />
-      <rect x="2" y="35" width="50" height="13" rx="6.5" fill="#fbfaf7" />
-      <circle cx="58" cy="19" r="6.5" fill="#fbfaf7" />
+      {back ? (
+        <>
+          <path d="M56 40 Q50 12 26 6 Q10 2 5 17 Q14 13 19 21 Q22 30 17 40 Z" fill="#c8202f" />
+          <path d="M40 38 Q38 22 26 13" stroke="#a3131f" strokeWidth="2.2" fill="none" strokeLinecap="round" opacity=".55" />
+          <rect x="12" y="35" width="50" height="13" rx="6.5" fill="#fbfaf7" />
+          <circle cx="6" cy="19" r="6.5" fill="#fbfaf7" />
+        </>
+      ) : (
+        <>
+          <path d="M8 40 Q14 12 38 6 Q54 2 59 17 Q50 13 45 21 Q42 30 47 40 Z" fill="#c8202f" />
+          <path d="M24 38 Q26 22 38 13" stroke="#a3131f" strokeWidth="2.2" fill="none" strokeLinecap="round" opacity=".55" />
+          <rect x="2" y="35" width="50" height="13" rx="6.5" fill="#fbfaf7" />
+          <circle cx="58" cy="19" r="6.5" fill="#fbfaf7" />
+        </>
+      )}
     </svg>
   )
 }

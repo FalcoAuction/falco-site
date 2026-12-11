@@ -1500,8 +1500,8 @@ main#main{animation:pageIn .45s var(--e) both}
 .hero-bird-wrap{position:relative;display:block;width:max-content;margin:0 auto}
 .hero-minimal .hero-bird-wrap .hero-bird{margin-bottom:26px}
 .xmas .hero-minimal .hero-bird{width:auto;height:46px}
-.bird-hat{position:absolute;width:27px;left:-1px;top:-11.5px;transform:scaleX(-1) rotate(9deg);
-  transform-origin:50% 90%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
+.bird-hat{position:absolute;width:25.6px;left:2.2px;top:-15.7px;transform:rotate(-16deg);
+  transform-origin:14.8px 19.2px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
 .xmas .hero-minimal .hero-bird-wrap .hero-bird{margin-bottom:28px}
 /* and a tiny one on the F */
 .brand{position:relative}

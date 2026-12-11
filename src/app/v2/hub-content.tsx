@@ -47,7 +47,7 @@ function Hero() {
       <div className="wrap narrow">
         <span className="hero-bird-wrap">
           <Image className="hero-bird" src="/media/falco-bird-ink.png" alt="" width={28} height={34} preload />
-          <SantaHat className="xmas-hat bird-hat" />
+          <SantaHat className="xmas-hat bird-hat" back />
         </span>
         <h1 className="d1">When it needs to sell, we route it.</h1>
         <p className="lede">What has to sell, matched to the right Tennessee auction firm. No seller commission.</p>
