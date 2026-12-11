@@ -31,6 +31,7 @@ export type SocialPost = {
   status: "scheduled" | "publishing" | "published" | "failed" | "canceled"
   ig_container_id: string | null; ig_media_id: string | null; fb_post_id: string | null
   attempts: number; error: string | null; published_at: string | null; created_at: string; updated_at: string
+  video_id?: string | null
 }
 
 export type SocialInteraction = {

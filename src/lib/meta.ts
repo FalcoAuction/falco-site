@@ -158,6 +158,48 @@ export async function fbPageMetrics(cfg: MetaConfig): Promise<Record<string, num
   return { followers: j.followers_count ?? 0, likes: j.fan_count ?? 0 }
 }
 
+// ──────────────────────────── media links ────────────────────────────
+
+/** The live post plus a playable file or picture, so the CRM can show what went out. */
+export type MediaLink = { permalink: string | null; videoUrl: string | null; imageUrl: string | null }
+
+const httpsUrl = (v: unknown, base = ""): string | null => {
+  if (typeof v !== "string" || !v) return null
+  const url = v.startsWith("/") && base ? base + v : v
+  return url.startsWith("https://") ? url : null
+}
+
+// One request for all ids. If it fails (one deleted post fails the whole batch), ask per id.
+async function mediaLinks(token: string, ids: string[], fields: string, pick: (j: Record<string, unknown>) => MediaLink): Promise<Map<string, MediaLink>> {
+  const out = new Map<string, MediaLink>()
+  const list = [...new Set(ids)].slice(0, 50)
+  if (!list.length) return out
+  try {
+    const j = await graph<Record<string, Record<string, unknown>>>("GET", "", token, { ids: list.join(","), fields })
+    for (const id of list) if (j[id]) out.set(id, pick(j[id]))
+  } catch {
+    const each = await Promise.allSettled(list.map((id) => graph<Record<string, unknown>>("GET", id, token, { fields })))
+    each.forEach((r, i) => { if (r.status === "fulfilled") out.set(list[i], pick(r.value)) })
+  }
+  return out
+}
+
+/** Instagram media: permalink, and the video file plus cover (reels) or the picture. The file URLs expire, so read them fresh. */
+export function igMediaLinks(cfg: MetaConfig, mediaIds: string[]): Promise<Map<string, MediaLink>> {
+  return mediaLinks(cfg.token, mediaIds, "permalink,media_type,media_url,thumbnail_url", (j) => j.media_type === "VIDEO"
+    ? { permalink: httpsUrl(j.permalink), videoUrl: httpsUrl(j.media_url), imageUrl: httpsUrl(j.thumbnail_url) }
+    : { permalink: httpsUrl(j.permalink), videoUrl: null, imageUrl: httpsUrl(j.media_url) })
+}
+
+/** Facebook Page videos (fbPublish returns the video id) or photo posts (it returns the post id). */
+export async function fbMediaLinks(cfg: MetaConfig, ids: string[], kind: "video" | "post"): Promise<Map<string, MediaLink>> {
+  if (!ids.length) return new Map()
+  const token = await pageToken(cfg)
+  return kind === "video"
+    ? mediaLinks(token, ids, "permalink_url,source,picture", (j) => ({ permalink: httpsUrl(j.permalink_url, "https://www.facebook.com"), videoUrl: httpsUrl(j.source), imageUrl: httpsUrl(j.picture) }))
+    : mediaLinks(token, ids, "permalink_url,full_picture", (j) => ({ permalink: httpsUrl(j.permalink_url, "https://www.facebook.com"), videoUrl: null, imageUrl: httpsUrl(j.full_picture) }))
+}
+
 // ──────────────────────────── comments and DMs ───────────────────────
 
 export type InboundComment = { id: string; text: string; fromId: string | null; fromName: string | null; at: string | null; parentId: string }
