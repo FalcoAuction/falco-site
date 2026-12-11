@@ -1500,12 +1500,12 @@ main#main{animation:pageIn .45s var(--e) both}
 .hero-bird-wrap{position:relative;display:block;width:max-content;margin:0 auto}
 .hero-minimal .hero-bird-wrap .hero-bird{margin-bottom:26px}
 .xmas .hero-minimal .hero-bird{width:auto;height:46px}
-.bird-hat{position:absolute;width:26px;left:3px;top:-16px;transform:scaleX(-1) rotate(-14deg);
+.bird-hat{position:absolute;width:27px;left:-1px;top:-11.5px;transform:scaleX(-1) rotate(9deg);
   transform-origin:50% 90%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
 .xmas .hero-minimal .hero-bird-wrap .hero-bird{margin-bottom:28px}
 /* and a tiny one on the F */
 .brand{position:relative}
-.brand-hat{position:absolute;width:15px;left:-4px;top:-8px;transform:scaleX(-1) rotate(-18deg);pointer-events:none}
+.brand-hat{position:absolute;width:15px;left:-3px;top:-10.5px;transform:scaleX(-1) rotate(8deg);transform-origin:50% 90%;pointer-events:none}
 .nav.menu-open .brand-hat{display:none}
 
 /* a strand of lights hanging from the top bar */
