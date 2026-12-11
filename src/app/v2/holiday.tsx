@@ -92,7 +92,7 @@ function Lights() {
   )
 }
 
-type Flake = { x: number; y: number; r: number; vy: number; sway: number; sw: number; o: number }
+type Flake = { x: number; y: number; r: number; vy: number; sway: number; sw: number; o: number; star: boolean; spin: number }
 
 function Snow({ gentle }: { gentle: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -116,11 +116,13 @@ function Snow({ gentle }: { gentle: boolean }) {
     const spawn = (anywhere: boolean): Flake => ({
       x: Math.random() * w,
       y: anywhere ? Math.random() * h : -8,
-      r: 1.4 + Math.random() * 2.6,
+      r: 1.3 + Math.random() * 2.4,
       vy: (0.35 + Math.random() * 0.75) * (gentle ? 0.45 : 1),
       sway: Math.random() * Math.PI * 2,
       sw: gentle ? 0 : 0.25 + Math.random() * 0.55,
-      o: 0.6 + Math.random() * 0.4,
+      o: 0.55 + Math.random() * 0.4,
+      star: Math.random() < 0.28,
+      spin: Math.random() * Math.PI,
     })
     const count = Math.round(Math.min(70, Math.max(24, (w * h) / 24000)) * (gentle ? 0.6 : 1))
     const flakes = Array.from({ length: count }, () => spawn(true))
@@ -135,14 +137,26 @@ function Snow({ gentle }: { gentle: boolean }) {
         f.sway += 0.012 * dt
         f.x += Math.sin(f.sway) * f.sw * 0.5 * dt
         if (f.y > h + 8) Object.assign(f, spawn(false))
-        ctx.beginPath()
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(255,255,255,${f.o})`
-        ctx.fill()
-        // a faint grey-blue rim so flakes show on the light page too
-        ctx.lineWidth = 0.7
-        ctx.strokeStyle = `rgba(120,140,162,${f.o * 0.6})`
-        ctx.stroke()
+        // pale winter blue reads as snow on the ivory page; a few flakes
+        // are six-armed crystals, the rest soft dots
+        if (f.star) {
+          const arm = f.r * 2.1
+          ctx.strokeStyle = `rgba(150,172,198,${f.o})`
+          ctx.lineWidth = 1
+          ctx.lineCap = "round"
+          ctx.beginPath()
+          for (let k = 0; k < 3; k++) {
+            const a = f.spin + (k * Math.PI) / 3
+            ctx.moveTo(f.x - Math.cos(a) * arm, f.y - Math.sin(a) * arm)
+            ctx.lineTo(f.x + Math.cos(a) * arm, f.y + Math.sin(a) * arm)
+          }
+          ctx.stroke()
+        } else {
+          ctx.beginPath()
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2)
+          ctx.fillStyle = `rgba(176,194,214,${f.o * 0.85})`
+          ctx.fill()
+        }
       }
       raf = requestAnimationFrame(tick)
     }
