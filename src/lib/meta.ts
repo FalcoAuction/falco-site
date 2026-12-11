@@ -129,6 +129,13 @@ export async function igMediaMetrics(cfg: MetaConfig, mediaId: string): Promise<
     const j = await graph<{ data?: InsightRow[] }>("GET", `${mediaId}/insights`, cfg.token, { metric: "reach,views,shares,saved,total_interactions" })
     for (const row of j.data ?? []) out[row.name] = row.values?.[0]?.value ?? row.total_value?.value ?? 0
   } catch { /* insights can lag up to 48 hours or reject a metric for a media type */ }
+  // Watch time (milliseconds) for reels, asked separately: Instagram rejects the
+  // whole request when one metric doesn't apply, and images have no watch time.
+  // social-growth.ts turns the average into the share of the video watched.
+  try {
+    const w = await graph<{ data?: InsightRow[] }>("GET", `${mediaId}/insights`, cfg.token, { metric: "ig_reels_avg_watch_time,ig_reels_video_view_total_time" })
+    for (const row of w.data ?? []) out[row.name] = row.values?.[0]?.value ?? row.total_value?.value ?? 0
+  } catch { /* not a reel, or not readable yet */ }
   return out
 }
 
