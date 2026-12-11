@@ -136,6 +136,13 @@ export async function igMediaMetrics(cfg: MetaConfig, mediaId: string): Promise<
     const w = await graph<{ data?: InsightRow[] }>("GET", `${mediaId}/insights`, cfg.token, { metric: "ig_reels_avg_watch_time,ig_reels_video_view_total_time" })
     for (const row of w.data ?? []) out[row.name] = row.values?.[0]?.value ?? row.total_value?.value ?? 0
   } catch { /* not a reel, or not readable yet */ }
+  // Skip rate: the share of views swiped away in the first 3 seconds, the hook
+  // score. Meta marks it in development, so it gets its own request and a
+  // rejection never costs the metrics above.
+  try {
+    const k = await graph<{ data?: InsightRow[] }>("GET", `${mediaId}/insights`, cfg.token, { metric: "reels_skip_rate" })
+    for (const row of k.data ?? []) out[row.name] = row.values?.[0]?.value ?? row.total_value?.value ?? 0
+  } catch { /* not a reel, not readable yet, or not offered for this account */ }
   return out
 }
 
