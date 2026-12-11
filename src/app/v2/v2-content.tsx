@@ -4,6 +4,7 @@ import Link from "next/link"
 import { getImageProps } from "next/image"
 import { PUBLIC_CONTACT } from "@/lib/public-contact"
 import { FAQ_ITEMS } from "./faq-items"
+import Holiday, { SantaHat } from "./holiday"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 /**
@@ -393,8 +394,10 @@ export function Nav() {
   return (
     <header className={`nav${stuck ? " stuck" : ""}${open ? " menu-open" : ""}${away && !open ? " away" : ""}`}>
       <Link className="brand" href="/" onClick={close}>
+        <SantaHat className="xmas-hat brand-hat" />
         FALCO
       </Link>
+      <Holiday />
       <nav className="dnav" aria-label="Main">
         {NAV_LINKS.map((l) => (
           <Link key={l.href} href={l.href}>
@@ -428,12 +431,23 @@ export function Nav() {
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
         if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
       }}>
-        <button type="button" className="menu-close pill line" onClick={close}>Close menu</button>
+        {/* The dialog sits above the bar, so it carries its own top row:
+            the wordmark where it always is, and the close button where
+            the menu button was. */}
+        <div className="mnav-top">
+          <Link className="brand" href="/" onClick={close} tabIndex={open ? 0 : -1}>
+            FALCO
+          </Link>
+          <button type="button" className="mnav-x" onClick={close} aria-label="Close menu">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
         <ol>
           {NAV_LINKS.map((l, i) => (
             <li key={l.href} style={{ "--i": i } as React.CSSProperties}>
               <Link href={l.href} onClick={close} tabIndex={open ? 0 : -1}>
-                <span className="n">{String(i + 1).padStart(2, "0")}</span>
                 {l.label}
                 <sub>→</sub>
               </Link>
@@ -441,12 +455,14 @@ export function Nav() {
           ))}
         </ol>
         <div className="mnav-foot">
-          <Link className="pill light" href="/start" onClick={close} tabIndex={open ? 0 : -1}>
+          <Link className="pill dark" href="/start" onClick={close} tabIndex={open ? 0 : -1}>
             Start here <sub>→</sub>
           </Link>
-          <a href="mailto:help@falco.llc" tabIndex={open ? 0 : -1}>
-            help@falco.llc
-          </a>
+          <p>
+            <a href={`mailto:${PUBLIC_CONTACT.email}`} tabIndex={open ? 0 : -1}>{PUBLIC_CONTACT.email}</a>
+            <span aria-hidden="true"> · </span>
+            <a href={`tel:${PUBLIC_CONTACT.telephone}`} tabIndex={open ? 0 : -1}>{PUBLIC_CONTACT.phone}</a>
+          </p>
           <span>Patrick Armour, TN Auctioneer #7622</span>
         </div>
       </dialog>
@@ -1051,6 +1067,7 @@ export function Foot() {
         <p className="sm firm-disclosure">FALCO is not a real estate brokerage. Real estate sales are conducted by the licensed firm identified in your written agreement. Patrick is not currently affiliated with a sponsoring real estate firm.</p>
         <div className="fbot">
           <span>© 2026 FALCO</span>
+          <span className="xmas-greet">Happy holidays from FALCO</span>
           <span>Tennessee</span>
         </div>
       </div>

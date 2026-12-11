@@ -3,6 +3,7 @@
 import Link from "next/link"
 import Image from "next/image"
 import ChatBox from "./chat-box"
+import { SantaHat } from "./holiday"
 import { HUB_FAQ } from "./situations"
 import { Foot, LiteVideo, Nav, useReveals } from "./v2-content"
 import { WHY_AUCTION_HREF } from "./site-page"
@@ -44,7 +45,10 @@ function Hero() {
   return (
     <section className="calm hero-chat hero-minimal" id="ask">
       <div className="wrap narrow">
-        <Image className="hero-bird" src="/media/falco-bird-ink.png" alt="" width={28} height={34} preload />
+        <span className="hero-bird-wrap">
+          <Image className="hero-bird" src="/media/falco-bird-ink.png" alt="" width={28} height={34} preload />
+          <SantaHat className="xmas-hat bird-hat" back />
+        </span>
         <h1 className="d1">When it needs to sell, we route it.</h1>
         <p className="lede">What has to sell, matched to the right Tennessee auction firm. No seller commission.</p>
         <ChatBox quiet compact placeholder="What has to sell?" examples={HERO_EXAMPLES} starters={[]} />
