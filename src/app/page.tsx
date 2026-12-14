@@ -57,7 +57,11 @@ const JSON_LD = {
   priceRange: "Free to sellers (buyer pays premium)",
   // Ties the site to the same business's profiles, matching the Google
   // Business Profile's social links.
-  sameAs: ["https://www.instagram.com/falco.llc", "https://www.facebook.com/745919851938358"],
+  sameAs: [
+    "https://www.instagram.com/falco.llc",
+    "https://www.facebook.com/745919851938358",
+    "https://www.linkedin.com/company/falco-tennessee",
+  ],
 }
 
 // FAQPage schema mirrors the on-page FAQ accordion verbatim.
