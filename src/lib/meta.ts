@@ -83,7 +83,8 @@ export type MediaType = "image" | "video"
 /** Step 1 on Instagram: create the media container. Images must be JPEG. */
 export async function igCreateContainer(cfg: MetaConfig, p: { mediaType: MediaType; mediaUrl: string; caption: string; aiGenerated: boolean; trial?: boolean }): Promise<string> {
   const j = await graph<{ id: string }>("POST", `${cfg.igId}/media`, cfg.token, {
-    ...(p.mediaType === "video" ? { media_type: "REELS", video_url: p.mediaUrl } : { image_url: p.mediaUrl }),
+    // Reels go to the Reels tab only, not the profile grid or followers' Feed (Patrick, 12/14).
+    ...(p.mediaType === "video" ? { media_type: "REELS", video_url: p.mediaUrl, share_to_feed: false } : { image_url: p.mediaUrl }),
     caption: p.caption,
     ...(p.aiGenerated ? { is_ai_generated: true } : {}),
     // A trial reel goes to non-followers only. MANUAL means it becomes a normal reel only when graduated in the app.
