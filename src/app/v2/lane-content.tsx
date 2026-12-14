@@ -73,8 +73,31 @@ export default function LaneContent({ slug }: { slug: string }) {
             <WhoRouter situation={s.slug} audience="seller" />
           )}
         </div>
-        <AnswersCue />
+        <AnswersCue href={s.options ? "#options" : "#answers"} />
       </PageSec>
+
+      {s.options && (
+        <PageSec id="options" label="Every way out" title="Your options before the sale.">
+          <ul className="rows r">
+            {s.options.map((o) => (
+              <li key={o.h}>
+                <b>{o.h}</b>
+                <span>
+                  {o.p}
+                  {o.href && o.link ? (
+                    <>
+                      {" "}
+                      <a href={o.href} target="_blank" rel="noopener noreferrer">
+                        {o.link}
+                      </a>
+                    </>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </PageSec>
+      )}
 
       <PageSec
         id="answers"

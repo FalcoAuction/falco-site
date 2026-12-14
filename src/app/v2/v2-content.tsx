@@ -1006,7 +1006,7 @@ export function Foot() {
       links: [
         { href: "/situations/estate", label: "A death in the family" },
         { href: "/situations/business-closing", label: "A business closing" },
-        { href: "/situations/foreclosure", label: "A sale date on the house" },
+        { href: "/situations/foreclosure", label: "Facing foreclosure" },
         { href: "/situations/bankruptcy", label: "Bankruptcy or receivership" },
         { href: "/situations/lien-sale", label: "A lien sale" },
         { href: "/situations/hard-to-sell", label: "Land or buildings" },

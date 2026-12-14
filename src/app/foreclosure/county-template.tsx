@@ -182,6 +182,11 @@ export async function CountyPage({ d }: { d: CountyData }) {
           toward a trustee sale, here is exactly how the process works locally,
           and the option most homeowners never hear about: selling before the
           sale to protect the equity that the courthouse auction would erase.
+          See{" "}
+          <Link href="/situations/foreclosure" className="text-[var(--mocha)] hover:text-[var(--mocha-deep)] underline underline-offset-4">
+            every option for foreclosure help in Tennessee
+          </Link>
+          , including free counseling.
         </p>
         <div className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--rule)] pt-5 text-[13px] text-[var(--ink-faint)]">
           <span className="font-semibold text-[var(--ink-soft)]">Patrick Yuri Armour</span>

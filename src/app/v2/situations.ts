@@ -3,7 +3,6 @@
 // client") so server pages can read it for metadata and FAQPage JSON-LD,
 // which Google requires to match the visible copy verbatim.
 
-import { FAQ_ITEMS } from "./faq-items"
 
 export type Situation = {
   slug: string
@@ -24,6 +23,8 @@ export type Situation = {
   /** The full legal walkthrough for this situation on /guides. */
   guide: { label: string; href: string }
   ledger?: boolean
+  /** Every way out, including the ones FALCO doesn't do, with free help. */
+  options?: Array<{ h: string; p: string; href?: string; link?: string }>
 }
 
 export const SITUATIONS: Situation[] = [
@@ -116,13 +117,13 @@ export const SITUATIONS: Situation[] = [
   },
   {
     slug: "foreclosure",
-    label: "A sale date on the house",
+    label: "Facing foreclosure",
     short: "Sell through a marketed auction before the trustee sale takes the equity.",
-    title: "Facing Foreclosure in Tennessee? Keep Your Equity | FALCO",
+    title: "Foreclosure Help in Tennessee: Your Options | FALCO",
     description:
-      "Sell your Tennessee home through a licensed marketed auction before the trustee sale takes it. No FALCO fee or seller commission; net proceeds depend on the sale, payoffs, liens and closing costs.",
-    h1: "Built to keep your equity.",
-    lede: "We find Tennessee homes headed for the courthouse and route them to a marketed auction, before the trustee sale takes what you've spent years building.",
+      "Behind on your mortgage or facing a trustee sale in Tennessee? Every way out, where to get free help, and how selling first can protect your equity.",
+    h1: "Facing foreclosure in Tennessee? You still have options.",
+    lede: "Behind on the mortgage or holding a sale date, there is usually still time. Here is every way out, where to get free help, and how selling before the trustee sale can protect what you've built. Talking to us costs you nothing.",
     img: "/media/homeowner.jpg",
     who: [
       "Homeowners with a trustee sale date",
@@ -144,7 +145,22 @@ export const SITUATIONS: Situation[] = [
       { h: "We don't buy your house", p: "If we did, every dollar we made on the spread would be a dollar out of your equity." },
       { h: "We'll tell you if it won't work", p: "If nothing clears the loan, we say so and point you to a short sale, a modification or counsel instead." },
     ],
-    faq: FAQ_ITEMS.slice(0, 5),
+    options: [
+      { h: "Catch up (reinstate)", p: "Pay the past-due amount, fees and costs before the sale and the loan continues. Ask your servicer for a reinstatement quote in writing." },
+      { h: "Change the loan", p: "A loan modification, forbearance or repayment plan is between you and your servicer. A HUD-approved housing counselor can help you apply, for free.", href: "https://www.consumerfinance.gov/find-a-housing-counselor/", link: "Find a free counselor" },
+      { h: "Sell before the sale", p: "If the home is worth more than you owe, selling first pays off the loan and you keep the rest. A marketed auction can close on a set date ahead of the trustee sale. This is the part we help with." },
+      { h: "Short sale", p: "If you owe more than the home is worth, the lender may agree to take less. It needs the lender's approval and takes time." },
+      { h: "Hand back the deed", p: "A deed in lieu of foreclosure gives the home to the lender instead of a public sale. The lender has to agree." },
+      { h: "Talk to an attorney", p: "Filing for bankruptcy generally pauses a trustee sale. Legal aid may help if you qualify.", href: "https://las.org/", link: "Legal Aid Society of Middle Tennessee" },
+    ],
+    faq: [
+      { q: "How long does foreclosure take in Tennessee?", a: "Tennessee foreclosures are usually non-judicial, so they move fast. Federal rules generally bar the servicer from starting until you are more than 120 days behind. After that, the sale must be advertised in a local newspaper at least twice, with the first notice at least 20 days before the sale, and posted online for 20 days." },
+      { q: "Can I sell my house if it's in foreclosure?", a: "Yes. Until the trustee sale happens, you can still sell. The sale pays off the loan, any liens and closing costs, and you keep what is left. Ask your servicer for a payoff statement so you know the number." },
+      { q: "Can a foreclosure be stopped in Tennessee?", a: "Catching up on the past-due amount, a loan change the lender approves, a sale that pays off the loan, or a bankruptcy filing can stop or postpone a trustee sale. FALCO only helps with the sale. A free HUD-approved housing counselor or an attorney can help with the others." },
+      { q: "Where can I get free foreclosure help in Tennessee?", a: "HUD-approved housing counselors help with loan modifications and options at no cost, and the Tennessee Housing Development Agency lists foreclosure prevention resources. Be careful of anyone who charges upfront to save your home." },
+      { q: "What happens to my equity at a trustee sale?", a: "A trustee sale is built to cover the debt, not to get the best price. If it does bring more than is owed, the surplus may be yours, but you have to claim it. Selling first, in a marketed sale, is usually the way to keep more of your equity." },
+      { q: "Does it cost anything to talk to FALCO?", a: "No. There is no fee to you and no seller commission. If you sell at auction, the buyer pays the premium." },
+    ],
     cta: { label: "Get your numbers", href: "/homeowners" },
     guide: { label: "The Tennessee foreclosure process, start to finish", href: "/guides/tennessee-foreclosure-process" },
     ledger: true,
