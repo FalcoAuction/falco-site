@@ -148,3 +148,12 @@ test('the brief never states a FALCO fee and uses no em dashes', () => {
   assert.ok(!/falco fee|expected_fee|20%/i.test(text))
   assert.ok(!text.includes('\u2014'))
 })
+
+test('apostrophes keep their case and a collateral description is not a property type', () => {
+  const noUse = { ...lead().raw_payload, metro_parcel: { parcel_id: '103-06-0-077.00' }, property_lane: {} }
+  const b = lib.buildPartnerBrief(lead({ raw_payload: { ...noUse, ...card({
+    asset: { ...card().pilot_review.asset, description: 'Real property under the deed of trust being foreclosed' },
+    decider: { ...card().pilot_review.decider, role: "owner on the county roll. The trustee's list does not name the borrower" } }) } }), { saleDate: '2027-01-06', now })
+  assert.match(rowOf(b, 'Owner', 'Decision maker').value, /Trustee's List/)
+  assert.doesNotMatch(JSON.stringify(b), /Deed Of Trust Being Foreclosed/)
+})

@@ -58,7 +58,11 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 const money = (n: number) => (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US")
-const title = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, (m) => m.toUpperCase())
+// A letter after an apostrophe stays lower case ("Trustee's", not "Trustee'S").
+const title = (s: string) => s.toLowerCase().replace(/(^|[^a-z'])([a-z])/g, (_, lead: string, m: string) => lead + m.toUpperCase())
+// A pre-foreclosure card describes its asset as the collateral under the deed
+// of trust. That says nothing about the property, so the brief leaves Type empty.
+const assetKind = (s: string | null | undefined) => (s && !/deed of trust/i.test(s) ? s : "")
 const cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1)
 const clip = (s: string, max = 64) => (s.length > max ? s.slice(0, max - 3).trimEnd() + "..." : s)
 const missing = (label: string): BriefRow => ({ label, value: NOT_ON_FILE, tone: "missing" })
@@ -181,7 +185,7 @@ export function buildPartnerBrief(lead: BriefLead, ctx: BriefContext): PartnerBr
   const sqft = num(raw.sqft) ?? num(raw.living_sqft)
   const beds = num(raw.beds), baths = num(raw.baths)
   const property: BriefRow[] = [
-    row("Type", title(scrub(str(metro.land_use) || str(lane.subtype).replace(/_/g, " ") || pilot?.asset.description || ""))),
+    row("Type", title(scrub(str(metro.land_use) || str(lane.subtype).replace(/_/g, " ") || assetKind(pilot?.asset.description)))),
     row("Year built", lead.year_built ? String(lead.year_built) : ""),
     row("Beds / baths", beds != null || baths != null ? `${beds ?? "?"} / ${baths ?? "?"}` : ""),
     row("Living area", sqft != null ? `${Math.round(sqft).toLocaleString("en-US")} sq ft` : ""),
