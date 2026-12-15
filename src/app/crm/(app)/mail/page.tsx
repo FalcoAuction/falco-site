@@ -40,7 +40,7 @@ export default async function MailPage({ searchParams }: { searchParams: Promise
   const sampleEnv = { FALCO_LICENSED: "1", FALCO_POSTAL_ADDRESS: env.FALCO_POSTAL_ADDRESS, FALCO_MAIL_SENDER_NAME: env.FALCO_MAIL_SENDER_NAME, FALCO_MAIL_FIRM_NAME: env.FALCO_MAIL_FIRM_NAME,
     FALCO_MAIL_FIRM_PHONE: env.FALCO_MAIL_FIRM_PHONE, FALCO_MAIL_LICENSE_LINE: env.FALCO_MAIL_LICENSE_LINE, FALCO_MAIL_PHONE: env.FALCO_MAIL_PHONE } as Record<string, string | undefined>
   if (!sender.ok) for (const name of sender.missing) sampleEnv[name] = `[${name}]`
-  const sample = buildLetter(template, { preForeclosure: true, ownerName: "Sample Owner", propertyAddress: "100 Sample St, Nashville, TN 37201", mailing: [],
+  const sample = buildLetter(template, { preForeclosure: true, ownerName: "Pat Sample", propertyAddress: "100 Sample St, Nashville, TN 37201", mailing: [],
     ownerOccupied: true, saleDate: null, doNotContact: false, closedLost: false, hold: null, mailed: [] }, sampleEnv)
 
   return (

@@ -173,3 +173,9 @@ test('each letter is one US Letter page, alone or in a batch', async () => {
   }
   assert.equal(pages(await pdf.buildLettersPdf(letters)), 3)
 })
+
+test('the sample owner on the letters page is a person the letter can address', () => {
+  const page = fs.readFileSync(require('node:path').join(__dirname, '..', 'src', 'app', 'crm', '(app)', 'mail', 'page.tsx'), 'utf8')
+  const name = page.match(/ownerName: "([^"]+)"/)[1]
+  assert.equal(lib.ownerPerson(name).ok, true)
+})
