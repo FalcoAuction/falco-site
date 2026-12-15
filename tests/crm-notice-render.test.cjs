@@ -49,8 +49,8 @@ test('Today, ranked list and lead detail render both current notice decisions', 
     return query
   }}
   const imports = { '@/lib/pretrace-state': { pretraceGeneration: async () => 7 },'server-only':{},react:{...React,cache:f=>f},'@/lib/supabase-admin':{supabaseAdmin:db},
-    '@/lib/crm-land':{},'@/lib/land-evidence':{ landEvidence:()=>null },'@/lib/dialer-data':{getWorkflow:()=>null,listActivities:()=>[]}}
-  for (const name of ['pilot-review','dialer-types','trustee-notice','chattanooga-research','memphis-research','knoxville-research','mt-juliet-research','nashville-codes','warn-evidence','aircraft-evidence','memphis-valuation','estate-trustee-notices','crm-data']) {
+    '@/lib/partner-routing-server': { routedTags: async () => new Map(), routedLeadIds: async () => [], listRoutings: async () => ({ ready: true, rows: [] }) }, '@/lib/auction-firms': { AUCTION_FIRMS: [] }, './routing-card': { RoutingCard: () => null }, '@/lib/crm-land':{},'@/lib/land-evidence':{ landEvidence:()=>null },'@/lib/dialer-data':{getWorkflow:()=>null,listActivities:()=>[]}}
+  for (const name of ['partner-routing','pilot-review','dialer-types','trustee-notice','chattanooga-research','memphis-research','knoxville-research','mt-juliet-research','nashville-codes','warn-evidence','aircraft-evidence','memphis-valuation','estate-trustee-notices','crm-data']) {
     imports['@/lib/'+name]=load('src/lib/'+name+'.ts',imports)
   }
   imports['@/lib/crm-data']={...imports['@/lib/crm-data'],bucketCounts:()=>({assets:0,commercial:0}),mathSheetIdFor:()=>null}

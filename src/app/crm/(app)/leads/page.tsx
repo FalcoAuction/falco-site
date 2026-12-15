@@ -11,13 +11,14 @@ import {
 import { Icon } from "@/app/crm/icons"
 import { RowLink } from "@/app/crm/row-link"
 import { Head, SalePill, StatusPill, compactMoney, money, relTime, shortDate, titleCase } from "@/app/crm/ui"
+import { ROUTING_OUTCOME_TONE, routedLabel, type RoutedTag } from "@/lib/partner-routing"
 
 export const dynamic = "force-dynamic"
 
 const COUNTIES = ["davidson", "rutherford", "williamson", "sumner", "wilson", "montgomery", "maury", "robertson", "dickson", "cheatham", "hamilton", "shelby", "knox"]
 // Daily views get a tab; the situation views (foreclosure, estates, tax...)
 // live in the toolbar's Type dropdown.
-const TAB_VIEWS: ViewKey[] = ["all", "soon", "working"]
+const TAB_VIEWS: ViewKey[] = ["all", "soon", "working", "routed"]
 const GRADES: { key: GradeFilter; label: string }[] = [
   { key: "qualified", label: "Qualified" }, { key: "A", label: "A" }, { key: "B", label: "B" }, { key: "C", label: "C" }, { key: "all", label: "All tagged" },
 ]
@@ -146,6 +147,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   )
 }
 
+function RoutedPill({ routed }: { routed?: RoutedTag | null }) {
+  return routed ? <span className={`pill ${routed.outcome ? ROUTING_OUTCOME_TONE[routed.outcome] : "blue"}`} style={{ marginLeft: 6 }}>{routedLabel(routed)}</span> : null
+}
+
 function RankedTable({ rows }: { rows: LeadRow[] }) {
   return (
     <table className="crm-table">
@@ -163,7 +168,7 @@ function RankedTable({ rows }: { rows: LeadRow[] }) {
               <div className="secondary">{titleCase(r.owner_name) || "Owner unknown"} · {titleCase(r.county)}</div>
             </td>
             <td className="hide-sm"><span className="crm-muted">{r.fit_label}</span></td>
-            <td><StatusPill status={r.status} /></td>
+            <td><StatusPill status={r.status} /><RoutedPill routed={r.routed} /></td>
             <td className="hide-sm"><SalePill date={r.sale_date} /></td>
             <td className="num hide-sm hide-md crm-muted">{compactMoney(r.property_value)}</td>
             <td className="num">{money(r.expected_fee)}</td>
@@ -210,7 +215,7 @@ function LaneTable({ rows, lane }: { rows: BucketRow[]; lane: "commercial" | "la
                 </div>)}
                 {!r.landEvidence && t?.stacked_distress?.length ? <span className="pill red" style={{ marginLeft: 6 }}>Stacked</span> : null}
               </td>
-              <td><StatusPill status={r.status} /></td>
+              <td><StatusPill status={r.status} /><RoutedPill routed={r.routed} /></td>
               <td className="num hide-sm hide-md crm-muted">{compactMoney(r.property_value)}</td>
               <td className="hide-sm hide-md crm-muted">{r.landEvidence && !r.landEvidence.corroborated ? "Research only" : CONTACT[t?.contact_tier ?? ""] ?? titleCase((t?.contact_tier ?? "").replace(/_/g, " "))}</td>
             </RowLink>
@@ -255,7 +260,7 @@ function AssetTable({ rows }: { rows: BucketRow[] }) {
                 {p?.signals?.[0] ? <div className="secondary">{p.signals[0].length > 90 ? `${p.signals[0].slice(0, 90)}...` : p.signals[0]}</div>
                   : a?.match_type ? <div className="secondary">Matched by {a.match_type.replace(/_/g, " ")}</div> : null}
               </td>
-              <td><StatusPill status={r.status} /></td>
+              <td><StatusPill status={r.status} /><RoutedPill routed={r.routed} /></td>
             </RowLink>
           )
         })}

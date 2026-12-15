@@ -35,6 +35,10 @@ import { CallLog } from "./calls"
 import { isOwnerContactHeld, leadPhones } from "@/lib/lead-contact"
 import { listCalls } from "@/lib/crm-calls-server"
 import { draftsByIds } from "@/lib/sms-draft-approval-server"
+import { AUCTION_FIRMS } from "@/lib/auction-firms"
+import { routedLabel, ROUTING_OUTCOME_TONE } from "@/lib/partner-routing"
+import { listRoutings } from "@/lib/partner-routing-server"
+import { RoutingCard } from "./routing-card"
 
 export const dynamic = "force-dynamic"
 
@@ -139,6 +143,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const phones = leadPhones(data)
   const calls = lead.pipeline_lead_key ? await listCalls(lead.pipeline_lead_key) : []
   const callDrafts = await draftsByIds(calls.map((c) => c.sms_draft_id).filter((d): d is number => d != null))
+  const routing = await listRoutings(lead.id)
+  const routed = routing.rows[0] ?? null
   const metro = (lead.raw_payload?.metro_parcel ?? null) as Record<string, unknown> | null
   const sale = chatt || warn || codeCase ? null : metroHeld || data.noticeHold || researchLand ? null : lead.trustee_sale_date || opp?.sale_date || null
   const situation = chatt ? "Chattanooga code research" : warn ? "TN WARN employment notice" : data.noticeHold === "stale_notice" ? "Stale trustee notice · verify sale" : data.noticeHold ?? (data.metroDisposition ? metroLabel(data.metroDisposition) : null) ?? (researchLand ? "Land ownership research" : null) ?? opp?.fit_label ?? distressTypeLabel(lead.distress_type).label
@@ -184,6 +190,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <span className="pill">{situation}</span>
               <SalePill date={sale} />
               {pilot ? <span className={`pill ${PILOT_TONE[pilot.route] ?? ""}`}>{PILOT_ROUTE_LABEL[pilot.route]}</span> : null}
+              {routed ? <span className={`pill ${routed.outcome ? ROUTING_OUTCOME_TONE[routed.outcome] : "blue"}`}>{routedLabel(routed)}</span> : null}
             </div>
             {calendar ? <div className="crm-muted" style={{ marginTop: 8 }}>Sale postponed to {calendar.date}</div> : null}
           </div>
@@ -207,6 +214,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             {ownerContactHeld ? null : phones[0] ? <CallButton id={lead.id} /> : <span className="crm-btn" aria-disabled="true" style={{ opacity: 0.5 }}><Icon name="calls" />No phone</span>}
             {!ownerContactHeld && lead.email ? <a className="crm-btn" href={`mailto:${lead.email}`}><Icon name="mail" />Email</a> : null}
             {mathSheetId ? <Link className="crm-btn" href={`/crm/math-sheet/${mathSheetId}`}>Math sheet</Link> : null}
+            <Link className="crm-btn" href={`/crm/leads/${lead.id}/brief`}>Property brief</Link>
             {lead.source_url ? <a className="crm-btn ghost" href={lead.source_url} target="_blank" rel="noreferrer"><Icon name="external" />Source</a> : null}
           </div>
           {ownerContactHeld ? <div className="crm-faint">Owner contact is on hold for this lead. See All details.</div> : null}
@@ -228,6 +236,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               Next: {NEXT_ACTION_LABELS[workflow.nextAction] ?? workflow.nextAction} on {new Date(workflow.nextActionAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
             </div>
           ) : null}
+
+          <RoutingCard id={lead.id} firms={AUCTION_FIRMS.map((f) => ({ slug: f.slug, name: f.name }))} history={routing.rows} ready={routing.ready} />
 
           <CallLog calls={calls} drafts={Object.fromEntries([...callDrafts].map(([k, d]) => [k, { status: d.status, body: d.body }]))} />
 
