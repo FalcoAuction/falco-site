@@ -107,6 +107,8 @@ test('every letter leads with no cost and carries the firm identity and the way 
     assert.match(text, /You pay no commission/, key)
     assert.match(text, /may (still )?be scheduled for a trustee sale/, key)
     assert.match(text, /cannot promise/, key)
+    assert.match(text, /before the trustee sale/, `${key}: says the owner's auction comes first`)
+    assert.match(text, /(earlier|sooner)/, `${key}: says timing matters, without pressure words`)
     assert.equal(l.salutation, 'Dear Jane Q Doe,')
     assert.match(l.paragraphs[0], /456 Oak Hollow Rd/, key)
     for (const v of [ENV.FALCO_MAIL_FIRM_NAME, ENV.FALCO_MAIL_FIRM_PHONE, ENV.FALCO_MAIL_LICENSE_LINE, ENV.FALCO_MAIL_SENDER_NAME]) {
