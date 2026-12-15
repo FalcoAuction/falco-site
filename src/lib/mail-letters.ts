@@ -157,28 +157,31 @@ export const isTemplateKey = (v: unknown): v is TemplateKey => TEMPLATES.some((t
 // no cost to the owner comes first; the letter never names a sale date, a
 // lender or an amount owed, never uses the word for the lender's sale
 // process beyond "trustee sale", promises no result, does not offer to stop
-// a sale or deal with a lender, and names no fee of ours. Variables:
+// a sale or deal with a lender, and names no fee of ours. Every letter says
+// the owner's auction is held before the trustee sale and that setting one
+// up takes time, without naming the date or pressing. Variables:
 // {property} (street only) and {phone}.
 const BODY: Record<TemplateKey, string[]> = {
   first: [
     "This costs you nothing. I am writing about your property at {property}, and I wanted to say that first.",
     "Public records show the property may be scheduled for a trustee sale. You may already have a plan. If you do, please set this letter aside.",
-    "If you are still deciding what to do, here is one more option to know about. You can sell the property at a public auction that you agree to, on terms you approve. Buyers bid against each other in the open. The buyer pays the auction firm's fee, which is called a buyer's premium. You pay no commission, and you pay nothing to me.",
-    "My job is to look at your property and point you to the auction firm whose past sales suggest it could net you the most. You decide whether to go forward. I cannot promise a result, and there is no charge to ask questions.",
+    "If you are still deciding what to do, here is one more option to know about. You can sell the property yourself, at a public auction that you agree to, before the trustee sale takes place. At a trustee sale, whether it is held at the courthouse or online, the trustee sells the property and you do not set the terms. At your own auction, held ahead of that sale, buyers bid against each other in the open and you approve the terms.",
+    "The buyer pays the auction firm's fee, which is called a buyer's premium. You pay no commission, and you pay nothing to me.",
+    "My job is to look at your property and point you to the auction firm whose past sales suggest it could net you the most. An auction has to be advertised, held and closed before the trustee sale, so the earlier we start, the more time buyers have to bid. You decide whether to go forward. I cannot promise a result, and there is no charge to ask questions.",
     "If you would like to talk, call or text me at {phone}. If I do not hear from you, that is fine too.",
   ],
   follow_up: [
     "I wrote to you a short while ago about your property at {property}. I am following up once, and my help still costs you nothing.",
     "Public records show the property may be scheduled for a trustee sale. Owners in this spot often hear from buyers who offer quick cash at a discount. Before you accept an offer like that, it may help to see what open bidding could bring.",
-    "At an auction you agree to, buyers compete in public and the highest bid sets the price. The buyer pays the auction firm's fee, called a buyer's premium. You pay no commission, and you pay nothing to me.",
-    "I do not buy houses. I am a licensed auctioneer, and I match owners with the auction firm whose past sales suggest it could net them the most. I cannot promise what a sale will bring. I can show you the numbers so you can compare your options.",
+    "The auction I am describing is your own sale, held before the trustee sale, not the trustee sale itself. Buyers compete in public and the highest bid sets the price. The buyer pays the auction firm's fee, called a buyer's premium. You pay no commission, and you pay nothing to me.",
+    "I do not buy houses. I am a licensed auctioneer, and I match owners with the auction firm whose past sales suggest it could net them the most. I cannot promise what a sale will bring. I can show you the numbers so you can compare your options. Because your auction has to close before the trustee sale, there is more room to work the sooner we talk.",
     "Call or text me at {phone} if you want to see them. There is no pressure and no charge.",
   ],
   final: [
     "This is my last letter about your property at {property}. As before, talking with me costs you nothing.",
     "Public records show the property may still be scheduled for a trustee sale. I do not know your plans, and I am not writing to rush you.",
-    "If you want to look at one more option, an auction on your terms may still be worth a conversation. You would approve the terms. Buyers would bid in the open. The buyer pays the auction firm's fee, called a buyer's premium. You pay no commission, and you pay nothing to me.",
-    "An auction takes time to set up, so a call sooner is more useful than a call later. I cannot promise a result, and only you can decide what is right for you.",
+    "If you want to look at one more option, an auction on your terms, held before the trustee sale, may still be worth a conversation. You would approve the terms. Buyers would bid in the open. The buyer pays the auction firm's fee, called a buyer's premium. You pay no commission, and you pay nothing to me.",
+    "An auction has to be advertised, held and closed before the trustee sale, so a call sooner is more useful than a call later. I cannot promise a result, and only you can decide what is right for you.",
     "You can reach me by call or text at {phone}. After this letter I will not write again unless you ask me to.",
   ],
 }
