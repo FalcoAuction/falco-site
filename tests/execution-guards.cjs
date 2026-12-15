@@ -13,7 +13,7 @@ async function concurrent(sql,args){return Promise.all(args.map(async values=>{
  await c.connect();
  await c.query('create role anon; create role authenticated; create role service_role bypassrls;');
  await c.query(migration('20261112_outreach.sql'));
- await c.query(migration('20261117_outreach_signal_drafts.sql'));
+ await c.query(migration('20261117000200_outreach_signal_drafts.sql'));
  await c.query(migration('20261201000400_durable_execution_guards.sql'));
  await c.query(`create table homeowner_requests_staging(id uuid primary key default gen_random_uuid(), pipeline_lead_key text,
   staging_status text default 'pending',raw_payload jsonb,pretrace_generation bigint default 0,phone text,email text,
