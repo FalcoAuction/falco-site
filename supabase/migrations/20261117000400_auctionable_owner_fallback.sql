@@ -1,11 +1,11 @@
--- Follow-up to 20261117_auctionable_leads.sql:
+-- Follow-up to 20261117000100_auctionable_leads.sql:
 -- 1. The company-owner check now also reads the state Comptroller parcel
 --    owner, so an LLC known only from those records (761 Airport Rd,
 --    BCR Properties LLC) no longer ranks.
 -- 2. lead_opportunities.owner_name falls back to the assessor and
 --    Comptroller owner, so the CRM stops showing "Owner unknown" for leads
 --    whose owner is on record there.
--- Recreated from 20261117_auctionable_leads.sql as applied on 2026-11-17.
+-- Recreated from 20261117000100_auctionable_leads.sql as applied on 2026-11-17.
 
 CREATE OR REPLACE FUNCTION public.lead_quality_reasons(s homeowner_requests_staging)
  RETURNS text[]
