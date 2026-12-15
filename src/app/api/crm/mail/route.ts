@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
 
   const entry = { listingSlug: row.slug, outcome: "note_only" as const, notes: mailedNote(template, row.result.letter), createdBy: "patrick" }
   // dialer_activities.channel takes "mail" once migration
-  // 20261215000100_mail_activity_channel.sql is applied. Until then the
+  // 20261215000200_mail_activity_channel.sql is applied. Until then the
   // insert is refused by the check constraint and the letter is logged as a
   // note with the same text, which the queue reads the same way.
   const created = (await recordActivity({ ...entry, channel: "mail" })) ?? (await recordActivity({ ...entry, channel: "note" }))
