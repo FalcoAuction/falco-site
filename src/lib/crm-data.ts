@@ -18,6 +18,8 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import type { DialerActivity, DialerStatus, DialerWorkflow } from "@/lib/dialer-types"
 import { distressTypeLabel } from "@/lib/dialer-types"
 import { getWorkflow, listActivities } from "@/lib/dialer-data"
+import type { RoutedTag } from "@/lib/partner-routing"
+import { routedLeadIds, routedTags } from "@/lib/partner-routing-server"
 
 export type Opportunity = {
   rank: number; staging_id: string; bot_source: string; distress_type: string | null; county: string | null
@@ -27,7 +29,9 @@ export type Opportunity = {
 
 export type LeadRow = Opportunity & { slug: string | null; status: DialerStatus | null; next_action_at: string | null; last_contact_at: string | null
   /** A phone on file. Without one the lead waits for paid skip tracing. */
-  has_phone: boolean }
+  has_phone: boolean
+  /** Latest hand-off to an auction firm (lead_partner_routings), if any. */
+  routed?: RoutedTag | null }
 
 // Saved views, Close-style: each is a filter you work top to bottom.
 // crm_visible_opportunities holds ranked rows only, so a city code case found
@@ -44,7 +48,7 @@ const rankedCodeCases = cache(rankedCodeCaseIds)
 const rankedCasesFor = async (rows: { bot_source?: string | null }[]): Promise<ReadonlySet<string>> =>
   rows.some(row => codeCaseSource(row.bot_source)) ? rankedCodeCases() : new Set<string>()
 
-export type ViewKey = "all" | "soon" | "foreclosure" | "estate" | "tax" | "court" | "bankruptcy" | "code" | "florida" | "working"
+export type ViewKey = "all" | "soon" | "foreclosure" | "estate" | "tax" | "court" | "bankruptcy" | "code" | "florida" | "working" | "routed"
 // Florida counties the FL bots stage (lowercased as lead_opportunities
 // stores them). Florida leads get their own view and stay out of the
 // Tennessee views, so the Middle TN dial lists are unchanged.
@@ -67,6 +71,7 @@ export const VIEWS: { key: ViewKey; label: string }[] = [
   { key: "code", label: "Code violation" },
   { key: "florida", label: "Florida" },
   { key: "working", label: "In progress" },
+  { key: "routed", label: "Routed to partner" },
 ]
 
 // Auctions are modeled at 90% of assessed value until partner results are
@@ -181,11 +186,12 @@ async function attachWorkflow(opps: Opportunity[], existingWorkflow = false): Pr
     ? await supabaseAdmin.from("dialer_lead_workflow").select("listing_slug,status,next_action_at,last_contact_at").in("listing_slug", slugs)
     : { data: [] }
   const wfOf = new Map(((wf.data ?? []) as { listing_slug: string; status: DialerStatus; next_action_at: string | null; last_contact_at: string | null }[]).map((w) => [w.listing_slug, w]))
+  const routed = await routedTags(opps.map((o) => o.staging_id))
   return opps.map((o) => {
     const slug = slugOf.get(o.staging_id) ?? null
     const w = slug ? wfOf.get(slug) : undefined
     return { ...o, sale_date: codeCaseSource(o.bot_source) ? null : o.sale_date, slug, status: w?.status ?? null, next_action_at: w?.next_action_at ?? null, last_contact_at: w?.last_contact_at ?? null,
-      has_phone: phoned.has(o.staging_id) }
+      has_phone: phoned.has(o.staging_id), routed: routed.get(o.staging_id) ?? null }
   })
 }
 
@@ -228,9 +234,11 @@ export async function listLeads(view: ViewKey, opts: { county?: string; q?: stri
   if (!supabaseAdmin) return { day: null, rows: [], error: "Database not configured." }
   const day = await latestOpportunityDay()
   if (!day) return { day: null, rows: [] }
-  if (view === "working") {
+  if (view === "working" || view === "routed") {
     // Leads someone has touched: open workflow rows, newest contact first.
-    const slugs = (await workingSlugs()).slice(0, 300)
+    // Routed: leads handed to an auction firm, newest hand-off first.
+    const routedIds = view === "routed" ? await routedLeadIds() : []
+    const slugs = view === "routed" ? routedIds : (await workingSlugs()).slice(0, 300)
     if (!slugs.length) return { day, rows: [] }
     // Read the staged rows directly: a lead being worked is not always in
     // the ranked top 1,000 (no value yet, or a dialer-only lead).
@@ -240,15 +248,16 @@ export async function listLeads(view: ViewKey, opts: { county?: string; q?: stri
     for (let i = 0; i < slugs.length; i += 80) {
       const st = await supabaseAdmin.from("homeowner_requests_staging")
         .select("id,bot_source,distress_type,county,property_address,owner_name_records,full_name,property_value,trustee_sale_date,pipeline_lead_key,mackie_notice_hold")
-        .in("pipeline_lead_key", slugs.slice(i, i + 80))
+        .in(view === "routed" ? "id" : "pipeline_lead_key", slugs.slice(i, i + 80))
       if (st.error) return { day, rows: [], error: st.error.message }
       staged.push(...(st.data as St[]))
     }
     const seen = new Set<string>()
     const opps: Opportunity[] = []
     for (const s of staged) {
-      if (s.mackie_notice_hold || seen.has(s.pipeline_lead_key)) continue
-      seen.add(s.pipeline_lead_key)
+      const key = view === "routed" ? s.id : s.pipeline_lead_key
+      if (s.mackie_notice_hold || seen.has(key)) continue
+      seen.add(key)
       const value = Number(s.property_value ?? 0)
       opps.push({ rank: 0, staging_id: s.id, bot_source: s.bot_source, distress_type: s.distress_type, county: s.county,
         property_address: s.property_address, owner_name: s.owner_name_records ?? s.full_name, property_value: value,
@@ -256,7 +265,8 @@ export async function listLeads(view: ViewKey, opts: { county?: string; q?: stri
         score: 0, sale_date: s.trustee_sale_date, contact: null })
     }
     const rows = await attachWorkflow(opps, true)
-    rows.sort((a, b) => (b.last_contact_at ?? "").localeCompare(a.last_contact_at ?? ""))
+    if (view === "routed") rows.sort((a, b) => routedIds.indexOf(a.staging_id) - routedIds.indexOf(b.staging_id))
+    else rows.sort((a, b) => (b.last_contact_at ?? "").localeCompare(a.last_contact_at ?? ""))
     return { day, rows }
   }
   let q = supabaseAdmin.from("crm_visible_opportunities").select(OPP_COLS).not("bot_source", "in", researchSourceFilter).eq("captured_on", day)
@@ -460,7 +470,7 @@ export type BucketRow = {
   staging_id: string; property_address: string | null; county: string | null; owner_name: string | null
   distress_type: string | null; bot_source: string; sale_date: string | null; property_value: number | null
   landEvidence: LandEvidence | null; lane: LaneTag | null; aircraft: AircraftTag[] | null; pp: PersonalPropertyTag | null
-  slug: string | null; status: DialerStatus | null; last_contact_at: string | null
+  slug: string | null; status: DialerStatus | null; last_contact_at: string | null; routed?: RoutedTag | null
 }
 export const LAND_REVIEW_PAGE_SIZE = 50
 export type GradeFilter = "qualified" | "A" | "B" | "C" | "all"
@@ -479,13 +489,14 @@ async function bucketWorkflow(rows: StagedBucket[]): Promise<BucketRow[]> {
     const wf = await supabaseAdmin.from("dialer_lead_workflow").select("listing_slug,status,last_contact_at").in("listing_slug", slugs.slice(i, i + 300))
     for (const w of (wf.data ?? []) as { listing_slug: string; status: DialerStatus; last_contact_at: string | null }[]) wfOf.set(w.listing_slug, w)
   }
+  const routed = await routedTags(rows.map((r) => r.id))
   return rows.map((r) => {
     const w = r.pipeline_lead_key ? wfOf.get(r.pipeline_lead_key) : undefined
     return {
       landEvidence: r.landEvidence ?? null, staging_id: r.id, property_address: r.property_address, county: r.county, owner_name: r.owner_name_records ?? r.full_name,
       distress_type: r.distress_type, bot_source: r.bot_source, sale_date: r.trustee_sale_date,
       property_value: r.property_value ?? r.lane?.value ?? null, lane: r.lane ?? null, aircraft: r.aircraft ?? null, pp: r.pp ?? null,
-      slug: r.pipeline_lead_key, status: w?.status ?? null, last_contact_at: w?.last_contact_at ?? null,
+      slug: r.pipeline_lead_key, status: w?.status ?? null, last_contact_at: w?.last_contact_at ?? null, routed: routed.get(r.id) ?? null,
     }
   })
 }
