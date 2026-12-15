@@ -215,6 +215,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             {!ownerContactHeld && lead.email ? <a className="crm-btn" href={`mailto:${lead.email}`}><Icon name="mail" />Email</a> : null}
             {mathSheetId ? <Link className="crm-btn" href={`/crm/math-sheet/${mathSheetId}`}>Math sheet</Link> : null}
             <Link className="crm-btn" href={`/crm/leads/${lead.id}/brief`}>Property brief</Link>
+            {!ownerContactHeld && lead.property_address && opp?.fit_label.startsWith("Foreclosure") ? <Link className="crm-btn" href={`/crm/mail?q=${encodeURIComponent(lead.property_address.split(",")[0])}`}><Icon name="mail" />Letter</Link> : null}
             {lead.source_url ? <a className="crm-btn ghost" href={lead.source_url} target="_blank" rel="noreferrer"><Icon name="external" />Source</a> : null}
           </div>
           {ownerContactHeld ? <div className="crm-faint">Owner contact is on hold for this lead. See All details.</div> : null}

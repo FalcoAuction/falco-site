@@ -27,6 +27,7 @@ export type DialerChannel =
   | "note"
   | "door_knock"
   | "flyer_left"
+  | "mail"
 
 export type DialerOutcome =
   | "connected"
@@ -164,6 +165,7 @@ export const CHANNEL_LABELS: Record<DialerChannel, string> = {
   note: "Note",
   door_knock: "Door knock",
   flyer_left: "Flyer / card left",
+  mail: "Letter",
 }
 
 /** Friendly label + category for a raw distress_type value. Pure function, client-safe. */
