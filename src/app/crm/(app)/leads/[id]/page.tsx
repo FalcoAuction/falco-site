@@ -39,6 +39,8 @@ import { AUCTION_FIRMS } from "@/lib/auction-firms"
 import { routedLabel, ROUTING_OUTCOME_TONE } from "@/lib/partner-routing"
 import { listRoutings } from "@/lib/partner-routing-server"
 import { RoutingCard } from "./routing-card"
+import { getBrain } from "@/lib/crm-brain-server"
+import { brainForLead } from "@/lib/crm-brain"
 
 export const dynamic = "force-dynamic"
 
@@ -52,6 +54,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const church = churchRecord(lead)
   if (church) return <><Head title={church.title}><Link href="/crm/leads/research/church">Church closure research</Link></Head><EvidenceCard record={church}/></>
   const receiver = receiverRecord(lead)
+  const brainRun = await getBrain()
+  const brain = brainForLead(brainRun.ranking, brainRun.notes, lead.id)
   const pilot = pilotReview(lead.raw_payload)
   const check = pilot?.route === "first_trace_review" ? pretraceCheck((lead.raw_payload as Record<string, unknown> | null)?.pretrace_check, (lead.raw_payload as Record<string, unknown> | null)?.pilot_review, new Date(), await pretraceGeneration()) : null
   if (lead.bot_source === "hamilton_county_herald" && lead.herald_elapsed_sale_date) {
@@ -286,6 +290,22 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 <a href={calendar.source}>Foundation Legal Group sale calendar</a> · {calendar.notice}
               </section>}
               {receiver && <EvidenceCard record={receiver}/>}
+              {brain.ranked || brain.note ? (
+                <section className="crm-card">
+                  <div className="crm-card-head"><h2>Overnight read</h2><span className="spacer" /><span className="crm-faint">written by a model from this lead&apos;s card; it changes nothing</span></div>
+                  <div className="crm-card-body" style={{ color: "var(--ink-2)" }}>
+                    {brain.ranked ? <p style={{ margin: 0 }}>Call order {brain.ranked.rank} of {brain.of}. {brain.ranked.why}</p> : null}
+                    {brain.note ? (
+                      <dl className="crm-props" style={{ marginTop: brain.ranked ? 10 : 0 }}>
+                        <dt>Still missing</dt><dd>{brain.note.missingFact}</dd>
+                        <dt>Where to look</dt><dd>{brain.note.whereToLook}</dd>
+                        <dt>Clears when</dt><dd>{brain.note.clearsWhen}</dd>
+                        {brain.note.evidenceMayAnswer ? <><dt>Check first</dt><dd>{brain.note.evidenceBasis || "Evidence already saved on this lead may answer it."}</dd></> : null}
+                      </dl>
+                    ) : null}
+                  </div>
+                </section>
+              ) : null}
               {notes ? (
                 <section className="crm-card">
                   <div className="crm-card-head"><h2>What we found</h2></div>

@@ -81,6 +81,7 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
     return query
   } }
   const imports = { '@/lib/pretrace-state': { pretraceGeneration: async () => 7 }, 'server-only': {}, react: { ...React, cache: f => f }, '@/lib/supabase-admin': { supabaseAdmin: db },
+    '@/lib/crm-brain-server': { getBrain: async () => ({ ranking: null, notes: [], notesDay: null }) }, '@/lib/crm-brain': { brainForLead: () => ({ ranked: null, of: 0, note: null }), brainAgeDays: () => 0 },
     '@/lib/partner-routing-server': { routedTags: async () => new Map(), routedLeadIds: async () => [], listRoutings: async () => ({ ready: true, rows: [] }) }, '@/lib/auction-firms': { AUCTION_FIRMS: [] }, './routing-card': { RoutingCard: () => null }, '@/lib/crm-land': {}, '@/lib/land-evidence': { landEvidence: () => null },
     '@/lib/dialer-data': { getWorkflow: () => ({ status: 'attempting_contact', nextAction: 'none', nextActionAt: null }), listActivities: () => [] } }
   for (const name of ['partner-routing', 'dialer-types', 'trustee-notice', 'chattanooga-research', 'memphis-research', 'knoxville-research', 'mt-juliet-research', 'nashville-codes', 'warn-evidence', 'aircraft-evidence', 'memphis-valuation', 'estate-trustee-notices', 'pilot-review', 'crm-data']) {
