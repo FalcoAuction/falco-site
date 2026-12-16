@@ -250,6 +250,7 @@
 
 /* Lead record: shrunken first page of the homeowner math sheet. Stays
    white in dark mode because it is a picture of a printed page. */
+.crm-street-view iframe { display: block; width: 100%; height: 240px; border: 1px solid var(--line); border-radius: 10px; background: var(--line); margin-bottom: 6px; }
 .crm-sheet-thumb { position: relative; width: 100%; max-width: 300px; min-width: 0; aspect-ratio: 8.5 / 11; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
 .crm-sheet-thumb-page { position: absolute; top: 0; left: 0; transform-origin: top left; transition: none !important; pointer-events: none; color: #111; background: #fff; }
 .crm-sheet-thumb-page main { min-height: 0 !important; }
