@@ -16,7 +16,7 @@ import { PilotReviewCard } from "@/app/crm/pilot-review-card"
 // activity timeline on the right. Reads one staging row by id plus its
 // dialer workflow and activity history.
 
-import type { ReactNode } from "react"
+import { Suspense, type ReactNode } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { aircraftAsset } from "@/lib/aircraft-evidence"
@@ -27,6 +27,7 @@ import { Icon } from "@/app/crm/icons"
 import { Head, SalePill, StatusPill, money, relTime, shortDate, titleCase } from "@/app/crm/ui"
 import { LogForm } from "./log-form"
 import { SheetThumb } from "./sheet-thumb"
+import { StreetView } from "./street-view"
 import MathSheetContent from "@/app/crm/math-sheet/[id]/math-sheet-content"
 import { loadHomeownerSnapshot } from "@/app/crm/math-sheet/[id]/load-snapshot"
 import { ContentsForm } from "./contents-form"
@@ -206,6 +207,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               {check ? <p><strong>Before paid trace: {check.label}.</strong> {check.reason}{check.queue === "verify_first" && check.fact ? ` Verify: ${check.fact}` : ""}</p> : null}
             </div>
           ) : null}
+
+          <Suspense fallback={null}><StreetView address={lead.property_address} /></Suspense>
 
           <dl className="crm-keynums">
             <div><dt>Value</dt><dd>{money(keyValue) || "Not valued"}</dd></div>
