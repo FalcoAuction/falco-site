@@ -312,10 +312,13 @@ function mapInquiry(r: InquiryRow): Lead {
   }
 }
 
+const HOMEOWNER_COLS =
+  "id,email,full_name,phone,property_address,county,trustee_sale_date,mortgage_balance,best_callback,situation_notes,referrer,submitted_at,source,owner_name_records,distress_type,property_value,property_value_source,property_value_as_of,beds,baths,sqft,year_built,last_sale_date,last_sale_price,lien_position,pipeline_score,pipeline_lead_key,phone_metadata,sale_date_last_seen_at,status,admin_notes,next_action_at,last_contacted_at"
+
 // ----------------------------------------------------------------------------
 // Public API: fetch everything for the dashboard
 // ----------------------------------------------------------------------------
-export async function fetchAllLeads(limitPerTable = 200): Promise<LeadsBundle> {
+export async function fetchAllLeads(limitPerTable = 200, includePipeline = false): Promise<LeadsBundle> {
   if (!supabaseAdmin) {
     return {
       homeowners: [],
@@ -333,12 +336,23 @@ export async function fetchAllLeads(limitPerTable = 200): Promise<LeadsBundle> {
   // pull more of them than the standard limit so the queue isn't truncated.
   const pipelineLimit = Math.max(limitPerTable, 500)
 
-  const [hRes, bRes, pRes, iRes] = await Promise.all([
+  // Read apart: bot rows arrive by the hundred and would push form
+  // submissions out of a shared limit.
+  const [hRes, botRes, bRes, pRes, iRes] = await Promise.all([
     supabaseAdmin
       .from("homeowner_requests")
-      .select("*")
+      .select(HOMEOWNER_COLS)
+      .or("source.is.null,source.neq.bot")
       .order("submitted_at", { ascending: false })
-      .limit(pipelineLimit),
+      .limit(limitPerTable),
+    includePipeline
+      ? supabaseAdmin
+          .from("homeowner_requests")
+          .select(HOMEOWNER_COLS)
+          .eq("source", "bot")
+          .order("submitted_at", { ascending: false })
+          .limit(pipelineLimit)
+      : Promise.resolve({ data: [], error: null }),
     supabaseAdmin
       .from("buyer_registrations")
       .select("*")
@@ -359,7 +373,9 @@ export async function fetchAllLeads(limitPerTable = 200): Promise<LeadsBundle> {
   // Split homeowner_requests into homeowners (form-submitted) and pipeline
   // (bot-discovered) based on the source column. mapHomeowner already sets
   // .kind based on source so we can split by that here.
-  const allHomeownerRows = (hRes.data ?? []).map((r) => mapHomeowner(r as HomeownerRow))
+  const failed = [hRes, botRes, bRes, pRes, iRes].find((r) => r.error)
+  if (failed) throw new Error(`Unable to read site leads: ${failed.error?.message}`)
+  const allHomeownerRows = [...(hRes.data ?? []), ...(botRes.data ?? [])].map((r) => mapHomeowner(r as unknown as HomeownerRow))
   const homeowners = allHomeownerRows.filter((l) => l.kind === "homeowner")
   const pipeline = allHomeownerRows.filter((l) => l.kind === "pipeline")
   const buyers = (bRes.data ?? []).map((r) => mapBuyer(r as BuyerRow))
@@ -402,7 +418,8 @@ export async function fetchLast24hLeads(): Promise<{
   partners: Lead[]
   inquiries: Lead[]
 }> {
-  const all = await fetchAllLeads(500)
+  const all = await fetchAllLeads(500, true)
+  if (all.unavailable) throw new Error("Database unavailable")
   return {
     homeowners: all.homeowners.filter((x) => within24h(x.submittedAt)),
     pipeline: all.pipeline.filter((x) => within24h(x.submittedAt)),

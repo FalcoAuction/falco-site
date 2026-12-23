@@ -37,15 +37,12 @@ import {
 } from "@/lib/falco-sales-brain"
 import type { DialerLeadView } from "@/lib/dialer-types"
 import { settleSequenceOnInbound } from "@/lib/sms-outreach"
-import { dncReason, quietHours } from "@/lib/crm-calls"
+import { OPTOUT_RE, dncReason, quietHours } from "@/lib/crm-calls"
 import { outreachEnabled, claimSmsWebhook, reserveSmsAttempt } from "@/lib/message-guards"
 import { paidDataEnabled } from "@/lib/paid-data"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
-
-const OPTOUT_RE =
-  /^\s*(stop|unsubscribe|optout|opt out|quit|cancel|end|remove|do not (text|contact|message))\b/i
 
 // Phrases in the inbound that REQUIRE Patrick's review. Each gets a
 // specific escalation_reason for the daily digest.

@@ -37,7 +37,7 @@ type Row = {
   property_address: string | null
   trustee_sale_date: string | null
   distress_type: string | null
-  raw_payload: { structured?: { substitute_trustee?: unknown } } | null
+  trustee: string | null
 }
 
 function cleanTrustee(v: unknown): string | null {
@@ -57,27 +57,28 @@ function cleanTrustee(v: unknown): string | null {
 export async function getCountyStats(county: string): Promise<CountyStats | null> {
   if (!supabaseAdmin) return null
   const pattern = `${county.toLowerCase()}%`
-  const select = "property_address, trustee_sale_date, distress_type, raw_payload"
+  const select = "property_address, trustee_sale_date, distress_type, trustee:raw_payload->structured->>substitute_trustee"
   try {
-    const [staging, live] = await Promise.all([
-      supabaseAdmin
-        .from("homeowner_requests_staging")
-        .select(select)
-        .ilike("county", pattern)
-        .in("distress_type", FORECLOSURE_TYPES)
-        .not("trustee_sale_date", "is", null)
-        .limit(5000),
-      supabaseAdmin
-        .from("homeowner_requests")
-        .select(select)
-        .eq("source", "bot")
-        .ilike("county", pattern)
-        .in("distress_type", FORECLOSURE_TYPES)
-        .not("trustee_sale_date", "is", null)
-        .limit(5000),
-    ])
-    if (staging.error || live.error || staging.data?.length === 5000 || live.data?.length === 5000) return null
-    const combined = [...(staging.data ?? []), ...(live.data ?? [])] as Row[]
+    // The API returns at most 1,000 rows a request, so read page by page.
+    const db = supabaseAdmin
+    const readAll = async (table: "homeowner_requests_staging" | "homeowner_requests"): Promise<Row[] | null> => {
+      const out: Row[] = []
+      for (let from = 0; from < 10_000; from += 1000) {
+        let q = db.from(table).select(select)
+          .ilike("county", pattern)
+          .in("distress_type", FORECLOSURE_TYPES)
+          .not("trustee_sale_date", "is", null)
+        if (table === "homeowner_requests") q = q.eq("source", "bot")
+        const { data, error } = await q.order("id").range(from, from + 999)
+        if (error) return null
+        out.push(...((data ?? []) as unknown as Row[]))
+        if ((data?.length ?? 0) < 1000) return out
+      }
+      return null
+    }
+    const [staging, live] = await Promise.all([readAll("homeowner_requests_staging"), readAll("homeowner_requests")])
+    if (!staging || !live) return null
+    const combined = [...staging, ...live]
     const unique = new Map<string, Row>()
     for (const row of combined) {
       const address = row.property_address?.toLowerCase().replace(/[^a-z0-9]/g, "")
@@ -106,7 +107,7 @@ export async function getCountyStats(county: string): Promise<CountyStats | null
         if (d < 0 && d >= -90) past90++
         if (d >= 0 && (next === null || t < next)) next = t
       }
-      const name = cleanTrustee(r.raw_payload?.structured?.substitute_trustee)
+      const name = cleanTrustee(r.trustee)
       if (name) trusteeCounts.set(name, (trusteeCounts.get(name) ?? 0) + 1)
     }
 

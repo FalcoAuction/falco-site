@@ -94,10 +94,13 @@ export async function rankedCodeCaseIds() {
   if (latest.error) throw new Error("Unable to read the ranked snapshot day")
   const day = (latest.data?.[0] as { captured_on: string } | undefined)?.captured_on
   if (!day) return ids
-  const { data, error } = await supabaseAdmin.from("crm_visible_opportunities").select("staging_id")
-    .eq("captured_on", day).in("bot_source", rankedCodeCaseSources).limit(5000)
-  if (error) throw new Error("Unable to read ranked city code cases")
-  for (const row of data ?? []) ids.add(String(row.staging_id))
+  for (let from = 0; ; from += 1000) {   // the API caps a response at 1,000 rows
+    const { data, error } = await supabaseAdmin.from("crm_visible_opportunities").select("staging_id")
+      .eq("captured_on", day).in("bot_source", rankedCodeCaseSources).order("staging_id").range(from, from + 999)
+    if (error) throw new Error("Unable to read ranked city code cases")
+    for (const row of data ?? []) ids.add(String(row.staging_id))
+    if ((data?.length ?? 0) < 1000) break
+  }
   return ids
 }
 

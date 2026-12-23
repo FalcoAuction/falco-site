@@ -6,7 +6,7 @@ import { LEAD_STATUSES, type Lead, type LeadStatus } from "@/lib/admin-lead-type
 import { CallButton } from "../leads/[id]/call-actions"
 
 const STATUS_TONE: Record<LeadStatus, string> = { new: "accent", contacted: "blue", qualified: "green", listed: "green", closed: "", lost: "" }
-const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
 export function InboxItem({ lead }: { lead: Lead }) {
   const router = useRouter()

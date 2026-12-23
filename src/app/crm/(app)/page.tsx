@@ -16,7 +16,7 @@ export default async function TodayPage() {
   const { ranking, notes } = brain
   const age = ranking ? brainAgeDays(ranking.day) : 0
   const readyPct = t.quality.total ? Math.round((t.quality.ready / t.quality.total) * 100) : 0
-  const greeting = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
+  const greeting = new Date().toLocaleDateString("en-US", { timeZone: "America/Chicago", weekday: "long", month: "long", day: "numeric" })
   return (
     <>
       <Head title="Today" sub={greeting}>

@@ -267,13 +267,12 @@ export async function sendWeeklyPartnerDigest(options?: {
         text: buildDigestText(unsentListings),
         html: buildDigestHtml(unsentListings),
       })
+      for (const listing of unsentListings) {
+        await recordDigestSend(email, listing, sendAt)
+      }
     }
 
-    for (const listing of unsentListings) {
-      await recordDigestSend(email, listing, sendAt)
-    }
-
-    results.push({ email, listingCount: unsentListings.length, sent: true })
+    results.push({ email, listingCount: unsentListings.length, sent: !options?.dryRun })
   }
 
   return {
