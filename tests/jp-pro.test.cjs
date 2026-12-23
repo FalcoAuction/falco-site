@@ -36,6 +36,17 @@ test('texts go to cells first, never a landline or a held number, and greet the 
   for (const note of ['Sam Other, mobile', 'Mobile Sam', 'Main office']) assert.equal(jp.greetingFor('Pat', note), '', note)
 })
 
+test('tapping a text logs it and moves the lead only as far as that text means', () => {
+  const by = Object.fromEntries(scripts.textScripts(lead()).map((t) => [t.title, t.result]))
+  const after = (stage, title) => jp.afterResult(stage, by[title], '2026-12-23').stage
+  assert.equal(after('new', 'First text'), 'tried')
+  assert.equal(after('talking', 'Follow up'), 'talking')
+  assert.equal(after('tried', 'If they still need someone'), 'talking')
+  assert.equal(after('talking', 'After they agree to a visit'), 'meeting')
+  assert.equal(after('do_not_contact', 'First text'), 'do_not_contact')
+  assert.ok(Object.values(by).every((r) => jp.RESULTS[r].label === 'Sent text'))
+})
+
 test('results move a lead forward, never back, and set the next try on a business day', () => {
   const t = '2026-12-24' // a Thursday
   assert.deepEqual(jp.afterResult('new', 'no_answer', t), { stage: 'tried', next_on: '2026-12-28' })

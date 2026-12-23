@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { smsLink } from "@/lib/jp-pro"
 import { ALWAYS, type CallScript, type TextScript } from "@/lib/jp-scripts"
+import { TextLink } from "./text-link"
 
 export function CopyButton({ text, label = "Copy", quiet = false }: { text: string; label?: string; quiet?: boolean }) {
   const [state, setState] = useState<"" | "ok" | "err">("")
@@ -23,7 +23,7 @@ export function CopyButton({ text, label = "Copy", quiet = false }: { text: stri
 export type SendTo = { number: string; digits: string; label: string; office: boolean; texts: TextScript[] }
 
 /** `sendTo`: the numbers a text can go to. Without it (the Scripts page) texts can only be copied. */
-export function ScriptView({ call, texts, letter, textsHeld, sendTo }: { call: CallScript; texts: TextScript[]; letter?: string | null; textsHeld?: string | null; sendTo?: SendTo[] }) {
+export function ScriptView({ call, texts, letter, textsHeld, sendTo, leadId }: { call: CallScript; texts: TextScript[]; letter?: string | null; textsHeld?: string | null; sendTo?: SendTo[]; leadId?: string }) {
   const [pick, setPick] = useState(0)
   const to = sendTo?.[pick] ?? sendTo?.[0]
   const [tab, setTab] = useState<"call" | "text" | "letter">("call")
@@ -72,7 +72,7 @@ export function ScriptView({ call, texts, letter, textsHeld, sendTo }: { call: C
               <div className="jp-text-body">{t.body}</div>
               {textsHeld ? null : <div className="jp-text-foot">
                 <CopyButton text={t.body} quiet={!!to} />
-                {to ? <a className="crm-btn primary jp-send" href={smsLink(to.digits, t.body)}>Text it</a> : null}
+                {to && leadId ? <TextLink key={to.digits} leadId={leadId} digits={to.digits} text={t} className="crm-btn primary jp-send">Text it</TextLink> : null}
               </div>}
             </article>
           ))}
