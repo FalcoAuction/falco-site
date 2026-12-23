@@ -1,7 +1,9 @@
 // Today: what needs action now (Close's inbox idea). Callbacks due, sales
 // closing in, recent activity, and the health of the data behind it.
 
+import { Suspense } from "react"
 import Link from "next/link"
+import { SaleChanges } from "@/app/crm/sale-results"
 import { getToday } from "@/lib/crm-data"
 import { getBrain } from "@/lib/crm-brain-server"
 import { readPipelineProblems } from "@/lib/pipeline-watch"
@@ -128,6 +130,8 @@ export default async function TodayPage() {
             )}
           </section>
         </div>
+
+        <Suspense fallback={null}><SaleChanges /></Suspense>
 
         <div className="crm-grid two">
           <section className="crm-card">

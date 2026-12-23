@@ -2,6 +2,8 @@
 // source, and what blocks the rest (lead_quality_daily, refreshed nightly
 // at 03:30 UTC by pg_cron).
 
+import { Suspense } from "react"
+import { ForeclosureScorecard } from "@/app/crm/sale-results"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { Head, shortDate } from "@/app/crm/ui"
 
@@ -82,6 +84,7 @@ export default async function HealthPage() {
             </tbody>
           </table>
         </section>
+        <Suspense fallback={null}><ForeclosureScorecard /></Suspense>
       </div>
     </>
   )
