@@ -5,7 +5,8 @@
 export type ScriptKind = "builder" | "restoration" | "homeowner" | "flipper" | "sub" | "permit_owner" | "roof"
 export type ScriptLead = { script: string; first_name: string; ask_for: string; street: string; job: string; opener: string; name: string; caution?: string }
 export type CallScript = { goal: string; hit: string[]; steps: { label: string; say: string }[]; pushback: { they: string; say: string }[]; voicemail: string }
-export type TextScript = { title: string; when: string; body: string }
+/** `result` is what tapping the text logs. */
+export type TextScript = { title: string; when: string; body: string; result: "texted" | "text_reply" | "text_visit" }
 
 export const ALWAYS = [
   "Never quote a price or promise a date. JP does that at the visit.",
@@ -168,13 +169,13 @@ export function textScripts(l: ScriptLead): TextScript[] {
   const about = l.script === "builder" || l.script === "restoration" ? "" : ` about ${l.street || "your street"}`
   const company = ["builder", "restoration", "sub", "roof"].includes(l.script)
   return [
-    { title: "First text", when: company ? "Only if they gave you a cell number" : "Only after the do-not-call check", body: `${hey}, it's Patrick with JP Pro Services. ${saw} ${ask}` },
-    { title: "After no answer", when: "Right after a missed call", body: `${hey}, it's Patrick with JP Pro Services. Just tried calling you${about}. ${ask}` },
-    { title: "Follow up", when: "Two or three days later, one time only", body: `${hey}, it's Patrick with JP Pro again. Just checking back${about}. ${about ? "Did you get it handled?" : "Still good on subs?"} If so, no worries!` },
-    { title: "If they still need someone", when: "When they write back", body: company
+    { title: "First text", result: "texted", when: company ? "Only if they gave you a cell number" : "Only after the do-not-call check", body: `${hey}, it's Patrick with JP Pro Services. ${saw} ${ask}` },
+    { title: "After no answer", result: "texted", when: "Right after a missed call", body: `${hey}, it's Patrick with JP Pro Services. Just tried calling you${about}. ${ask}` },
+    { title: "Follow up", result: "texted", when: "Two or three days later, one time only", body: `${hey}, it's Patrick with JP Pro again. Just checking back${about}. ${about ? "Did you get it handled?" : "Still good on subs?"} If so, no worries!` },
+    { title: "If they still need someone", result: "text_reply", when: "When they write back", body: company
       ? "Awesome, we'd love to help. What do you need done, and is there anything you can send over so JP can price it?"
       : "Awesome, happy to help. JP can swing by and take a look. What day works best for you?" },
-    { title: "After they agree to a visit", when: "Right after", body: `${thanks} JP will see you then. Just text me here if anything changes.` },
+    { title: "After they agree to a visit", result: "text_visit", when: "Right after", body: `${thanks} JP will see you then. Just text me here if anything changes.` },
   ]
 }
 

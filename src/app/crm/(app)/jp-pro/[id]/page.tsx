@@ -2,12 +2,13 @@
 
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { KINDS, STAGES, digits, dncCheckGood, greetingFor, isOpen, phoneHold, smsLink, textable, todayCentral } from "@/lib/jp-pro"
+import { KINDS, STAGES, digits, dncCheckGood, greetingFor, isOpen, phoneHold, textable, todayCentral } from "@/lib/jp-pro"
 import { jpLeads, jpLog, jpStopped } from "@/lib/jp-pro-server"
 import { callScript, letterScript, textScripts } from "@/lib/jp-scripts"
 import { relTime, shortDate } from "@/app/crm/ui"
 import { Icon } from "@/app/crm/icons"
 import { ScriptView } from "../script-view"
+import { TextLink } from "../text-link"
 import { CheckedButton, LogCard } from "./work"
 
 export const dynamic = "force-dynamic"
@@ -68,7 +69,7 @@ export default async function JpLeadPage({ params }: { params: Promise<{ id: str
                       <b>{p.hold === "stopped" ? "Asked us to stop" : p.number}</b>
                       <div className="crm-muted">{[p.line === "office" ? "Office line" : "Personal line", p.note].filter(Boolean).join(" · ")}</div>
                     </div>
-                    {to && p.line === "personal" ? <a className="crm-btn" href={smsLink(to.digits, to.texts[0].body)}><Icon name="text" />Text</a> : null}
+                    {to && p.line === "personal" ? <TextLink leadId={l.id} digits={to.digits} text={to.texts[0]} className="crm-btn"><Icon name="text" />Text</TextLink> : null}
                     {p.hold === null ? <a className="crm-btn primary" href={`tel:+1${digits(p.number)}`}><Icon name="calls" />Call</a>
                       : p.hold === "check" ? <span className="pill amber">Check first</span> : null}
                     <span className={`pill ${SURE[p.confidence].tone}`}>{SURE[p.confidence].label}</span>
@@ -90,7 +91,7 @@ export default async function JpLeadPage({ params }: { params: Promise<{ id: str
         </div>
         <div className="crm-record-main">
           <LogCard id={l.id} stage={l.stage} nextOn={l.next_on} />
-          {allStopped ? null : <ScriptView key={l.id} call={callScript(l)} texts={textScripts(l)} letter={letterScript(l)} textsHeld={held} sendTo={sendTo} />}
+          {allStopped ? null : <ScriptView key={l.id} call={callScript(l)} texts={textScripts(l)} letter={letterScript(l)} textsHeld={held} sendTo={sendTo} leadId={l.id} />}
           <section className="crm-card">
             <div className="crm-card-head"><h2>History</h2></div>
             <div className="crm-card-body">

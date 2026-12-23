@@ -33,6 +33,9 @@ export const RESULTS = {
   no_answer: { label: "No answer", stage: "tried", days: 2 },
   voicemail: { label: "Left voicemail", stage: "tried", days: 3 },
   texted: { label: "Sent text", stage: "tried", days: 2 },
+  // Logged when he taps one of these texts: they wrote back, or they agreed to a visit.
+  text_reply: { label: "Sent text", stage: "talking", days: 3 },
+  text_visit: { label: "Sent text", stage: "meeting", days: 1 },
   mailed: { label: "Mailed letter", stage: "tried", days: 7 },
   talked: { label: "Talked", stage: "talking", days: 3 },
   meeting: { label: "Meeting set", stage: "meeting", days: 1 },
