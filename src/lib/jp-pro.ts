@@ -1,6 +1,8 @@
 // JP Pro jobs desk: lead types, stages, call results and the contact rules.
 // Pure code with no lead data. The leads live in contractor_leads.
 
+import type { Plan } from "./jp-scripts"
+
 export const KINDS = {
   builder: { label: "Builders", one: "Builder", tone: "blue", icon: "landlord" },
   restoration: { label: "Restoration", one: "Restoration", tone: "amber", icon: "health" },
@@ -50,6 +52,7 @@ export type JpLead = {
   id: string; kind: Kind; script: string; rank: number; name: string; first_name: string; place: string; street: string; job: string
   stat: string; stat_label: string; why: string; ask_for: string; opener: string; caution: string; mail_to: string; no_knock: boolean
   phones: Phone[]; facts: [string, string][]; stage: Stage; next_on: string | null; dnc_checked_on: string | null; last_touch_at: string | null
+  plan: Plan | null
 }
 export type LogRow = { id: number; what: string; note: string; created_at: string }
 

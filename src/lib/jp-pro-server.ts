@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 import { stoppedNumbers } from "@/lib/house-opt-outs"
 import { digits, type JpLead, type LogRow } from "@/lib/jp-pro"
 
-const COLS = "id,kind,script,rank,name,first_name,place,street,job,stat,stat_label,why,ask_for,opener,caution,mail_to,no_knock,phones,facts,stage,next_on,dnc_checked_on,last_touch_at"
+const COLS = "id,kind,script,rank,name,first_name,place,street,job,stat,stat_label,why,ask_for,opener,caution,mail_to,no_knock,phones,facts,stage,next_on,dnc_checked_on,last_touch_at,plan"
 
 /** Every lead, or null when the table cannot be read (for example, before its migration). */
 export async function jpLeads(): Promise<JpLead[] | null> {
