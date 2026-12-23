@@ -48,8 +48,13 @@ test('every script fills in, promises nothing it should not, and has no em dash'
     const all = JSON.stringify([scripts.callScript(l), scripts.textScripts(l), scripts.letterScript(l)])
     assert.doesNotMatch(all, /undefined|\$\{|—/, script)
     assert.doesNotMatch(all, /licensed|insured|guarantee/i, script)
-    assert.match(scripts.textScripts(l)[0].body, /Patrick with JP Pro Services[^]*just say stop/, script)
+    const first = scripts.textScripts(l)[0].body
+    assert.match(first, /^Hey[^]*it's Patrick with JP Pro Services\. I noticed [^]*\bhandled\b/, script)
+    assert.ok(first.length <= 200, `${script}: ${first.length}`)
   }
+  const first = (job) => scripts.textScripts(lead({ job }))[0].body
+  assert.match(first('the fire rebuild'), /there was a fire at the house on Oak St\. I hope everyone's okay/)
+  assert.match(first('the city notice'), /open notice on Oak St\. Is that handled/)
   assert.match(scripts.callScript(lead()).steps[1].say, /the deck on Oak St/)
 })
 
