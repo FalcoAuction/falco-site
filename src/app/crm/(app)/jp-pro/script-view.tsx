@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { ALWAYS, type CallScript, type TextScript } from "@/lib/jp-scripts"
 
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+export function CopyButton({ text, label = "Copy", quiet = false }: { text: string; label?: string; quiet?: boolean }) {
   const [state, setState] = useState<"" | "ok" | "err">("")
   async function copy() {
     let ok = await navigator.clipboard?.writeText(text).then(() => true, () => false)
@@ -16,10 +16,15 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
     setState(ok ? "ok" : "err")
     if (ok) setTimeout(() => setState(""), 1800)
   }
-  return <button type="button" className="crm-btn primary" onClick={copy} aria-live="polite">{state === "ok" ? "Copied" : state === "err" ? "Select the text and copy it" : label}</button>
+  return <button type="button" className={quiet ? "crm-btn" : "crm-btn primary"} onClick={copy} aria-live="polite">{state === "ok" ? "Copied" : state === "err" ? "Select the text and copy it" : label}</button>
 }
 
-export function ScriptView({ call, texts, letter, textsHeld, smsTo }: { call: CallScript; texts: TextScript[]; letter?: string | null; textsHeld?: string | null; smsTo?: string | null }) {
+export type SendTo = { number: string; digits: string; label: string; office: boolean; texts: TextScript[] }
+
+/** `sendTo`: the numbers a text can go to. Without it (the Scripts page) texts can only be copied. */
+export function ScriptView({ call, texts, letter, textsHeld, sendTo }: { call: CallScript; texts: TextScript[]; letter?: string | null; textsHeld?: string | null; sendTo?: SendTo[] }) {
+  const [pick, setPick] = useState(0)
+  const to = sendTo?.[pick] ?? sendTo?.[0]
   const [tab, setTab] = useState<"call" | "text" | "letter">("call")
   const tabs = [["call", "Call script"], ["text", "Text scripts"], ...(letter ? [["letter", "Letter"]] : [])] as ["call" | "text" | "letter", string][]
   return (
@@ -53,13 +58,20 @@ export function ScriptView({ call, texts, letter, textsHeld, smsTo }: { call: Ca
       ) : (
         <div className="crm-card-body jp-texts">
           {textsHeld ? <div className="crm-note">{textsHeld}</div> : null}
-          {texts.map((t) => (
+          {!textsHeld && to && sendTo ? (
+            <div className="jp-sendto">
+              {sendTo.length > 1 ? <label>Text to <select className="crm-select" value={sendTo.indexOf(to)} onChange={(e) => setPick(Number(e.target.value))}>{sendTo.map((s, i) => <option key={s.digits} value={i}>{s.number}, {s.label}</option>)}</select></label>
+                : <span>Texts go to <b>{to.number}</b>, {to.label}</span>}
+              {to.office ? <span className="crm-muted">Office lines may not take texts.</span> : null}
+            </div>
+          ) : !textsHeld && sendTo ? <div className="crm-note">No number here can get a text. Copy it if they give you a cell.</div> : null}
+          {(to?.texts ?? texts).map((t) => (
             <article key={t.title} className="jp-text">
               <div className="jp-text-head"><b>{t.title}</b><span className="crm-muted">{t.when}</span></div>
               <div className="jp-text-body">{t.body}</div>
               {textsHeld ? null : <div className="jp-text-foot">
-                {smsTo ? <a className="crm-btn" href={`sms:+1${smsTo}?&body=${encodeURIComponent(t.body)}`}>Open in Messages</a> : null}
-                <CopyButton text={t.body} />
+                <CopyButton text={t.body} quiet={!!to} />
+                {to ? <a className="crm-btn primary jp-send" href={`sms:+1${to.digits}?&body=${encodeURIComponent(t.body)}`}>Text it</a> : null}
               </div>}
             </article>
           ))}

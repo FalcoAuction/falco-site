@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { KINDS, STAGES, digits, dncCheckGood, isOpen, phoneHold, todayCentral } from "@/lib/jp-pro"
+import { KINDS, STAGES, digits, dncCheckGood, greetingFor, isOpen, phoneHold, textable, todayCentral } from "@/lib/jp-pro"
 import { jpLeads, jpLog, jpStopped } from "@/lib/jp-pro-server"
 import { callScript, letterScript, textScripts } from "@/lib/jp-scripts"
 import { relTime, shortDate } from "@/app/crm/ui"
@@ -24,7 +24,11 @@ export default async function JpLeadPage({ params }: { params: Promise<{ id: str
   const phones = l.phones.map((p) => ({ ...p, hold: phoneHold(l, p, stopped, today) }))
   const checked = dncCheckGood(l.dnc_checked_on, today)
   const open = phones.find((p) => p.hold === null)
-  const cell = phones.find((p) => p.hold === null && /mobile/i.test(p.note))
+  const sendTo = unread ? [] : textable(phones).map((p) => ({
+    number: p.number, digits: digits(p.number),
+    label: [p.note || (p.line === "office" ? "Office line" : "Personal line"), p.confidence === "weak" ? "weak match" : ""].filter(Boolean).join(", "),
+    office: p.line === "office", texts: textScripts({ ...l, first_name: greetingFor(l.first_name, p.note) }),
+  }))
   const allStopped = l.stage === "do_not_contact" || (phones.length > 0 && phones.every((p) => p.hold === "stopped"))
   const held = unread ? "Texts are on hold because the stop list could not be read. Reload to try again."
     : allStopped ? "They asked not to be contacted. Do not text them."
@@ -85,7 +89,7 @@ export default async function JpLeadPage({ params }: { params: Promise<{ id: str
         </div>
         <div className="crm-record-main">
           <LogCard id={l.id} stage={l.stage} nextOn={l.next_on} />
-          {allStopped ? null : <ScriptView key={l.id} call={callScript(l)} texts={textScripts(l)} letter={letterScript(l)} textsHeld={held} smsTo={cell ? digits(cell.number) : null} />}
+          {allStopped ? null : <ScriptView key={l.id} call={callScript(l)} texts={textScripts(l)} letter={letterScript(l)} textsHeld={held} sendTo={sendTo} />}
           <section className="crm-card">
             <div className="crm-card-head"><h2>History</h2></div>
             <div className="crm-card-body">

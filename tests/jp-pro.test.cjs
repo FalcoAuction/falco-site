@@ -27,6 +27,14 @@ test('a stop holds every line, checked or not', () => {
   assert.equal(jp.phoneHold(lead(ok), phone(), new Set(['6155550142']), '2026-12-23'), 'stopped')
 })
 
+test('texts go to cells first, never a landline or a held number, and greet the right person', () => {
+  const p = (number, note, o = {}) => phone({ number, note, hold: null, ...o })
+  const got = jp.textable([p('1', '', { line: 'office' }), p('2', 'Landline 2021'), p('3', ''), p('4', 'Mobile'), p('5', 'Mobile', { hold: 'check' }), p('6', 'Toll-free', { line: 'office' })])
+  assert.deepEqual(got.map((x) => x.number), ['4', '3', '1'])
+  for (const note of ['', 'Mobile', 'Mobile Dec 2025', 'Pat, mobile, last seen Oct 2021', 'Jo or Pat, mobile', 'owner, mobile']) assert.equal(jp.greetingFor('Pat', note), 'Pat', note)
+  for (const note of ['Sam Other, mobile', 'Mobile Sam', 'Main office']) assert.equal(jp.greetingFor('Pat', note), '', note)
+})
+
 test('results move a lead forward, never back, and set the next try on a business day', () => {
   const t = '2026-12-24' // a Thursday
   assert.deepEqual(jp.afterResult('new', 'no_answer', t), { stage: 'tried', next_on: '2026-12-28' })
@@ -50,6 +58,7 @@ test('every script fills in, promises nothing it should not, and has no em dash'
     assert.doesNotMatch(all, /licensed|insured|guarantee/i, script)
     const first = scripts.textScripts(l)[0].body
     assert.match(first, /^Hey[^]*it's Patrick with JP Pro Services\. I noticed [^]*\bhandled\b/, script)
+    assert.doesNotMatch(JSON.stringify(scripts.textScripts(l)), /\[[A-Z]/, 'a text has no blank to fill in')
     assert.ok(first.length <= 200, `${script}: ${first.length}`)
   }
   const first = (job) => scripts.textScripts(lead({ job }))[0].body

@@ -88,6 +88,19 @@ export function phoneHold(lead: Pick<JpLead, "stage" | "dnc_checked_on">, phone:
   return null
 }
 
+/** Numbers that can get a text now, cells first. Landlines never. An office line may not take texts. */
+export function textable<T extends Phone & { hold: string | null }>(phones: T[]): T[] {
+  const order = (p: Phone) => (/mobile/i.test(p.note) ? 0 : p.line === "personal" ? 1 : 2)
+  return phones.filter((p) => p.hold === null && !/landline|toll-free/i.test(p.note)).sort((a, b) => order(a) - order(b))
+}
+
+/** The name to greet at this number: none when the number is listed under someone else. */
+export function greetingFor(first: string, note: string): string {
+  if (!first || new RegExp(`\\b${first}\\b`, "i").test(note)) return first
+  const other = note.replace(/\b(mobile|owner|last seen|seen|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/gi, "")
+  return /[a-z]/i.test(other) ? "" : first
+}
+
 const WORK_ORDER: Record<Kind, number> = { restoration: 0, builder: 1, permit: 2, roof: 3, flipper: 4, homeowner: 5 }
 /** New leads with an office number, best first: restoration and builders alternate, then the rest. */
 export function startHere(leads: JpLead[], count: number): JpLead[] {
