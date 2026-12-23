@@ -30,6 +30,7 @@
 // Auth: Vercel cron header check.
 
 import { NextRequest, NextResponse } from "next/server"
+import { passesQualityGate, type StagingRow } from "@/lib/promotion-gate"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 
 export const dynamic = "force-dynamic"
@@ -56,45 +57,6 @@ const AUTO_PROMOTE_SOURCES = [
   "hamilton_county_herald",
   "knoxville_poh",
 ]
-
-type StagingRow = {
-  id: string
-  bot_source: string | null
-  property_address: string | null
-  property_value: number | null
-  mortgage_balance: number | null
-  phone: string | null
-  alternate_phones: unknown
-}
-
-function hasUsableAddress(addr: string | null): boolean {
-  if (!addr) return false
-  return /\d/.test(addr)
-}
-
-function hasUsableContact(row: StagingRow): boolean {
-  const phoneDigits = (row.phone || "").replace(/\D/g, "")
-  if (phoneDigits.length >= 10) return true
-  const alt = row.alternate_phones
-  if (Array.isArray(alt) && alt.length > 0) return true
-  if (typeof alt === "string") {
-    try {
-      const parsed = JSON.parse(alt)
-      if (Array.isArray(parsed) && parsed.length > 0) return true
-    } catch {
-      // ignore
-    }
-  }
-  return false
-}
-
-function passesQualityGate(row: StagingRow): boolean {
-  if (!hasUsableAddress(row.property_address)) return false
-  if (!row.property_value || row.property_value <= 0) return false
-  if (!row.mortgage_balance || row.mortgage_balance <= 0) return false
-  if (!hasUsableContact(row)) return false
-  return true
-}
 
 export async function GET(req: NextRequest) {
   const cronSecret = (process.env.CRON_SECRET || "").trim()

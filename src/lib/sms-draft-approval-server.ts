@@ -30,7 +30,7 @@ export function legacyQuietHourCT(now = new Date()): boolean {
 }
 
 /** The original approve-draft lead check, unchanged. */
-async function legacyLeadBlock(slug: string): Promise<Refusal | null> {
+export async function legacyLeadBlock(slug: string): Promise<Refusal | null> {
   if (!supabaseAdmin) return { status: 503, error: "db not configured" }
   const { data: lead, error } = await supabaseAdmin
     .from("homeowner_requests")

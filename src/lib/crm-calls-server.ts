@@ -99,7 +99,7 @@ export async function deleteRecording(recordingSid: string): Promise<boolean> {
 
 // ─────────────────────────────── OpenAI ──────────────────────────────
 
-async function transcribe(wav: Uint8Array, name: string): Promise<Segment[]> {
+export async function transcribe(wav: Uint8Array, name: string, type = "audio/wav", timeoutMs = 120_000): Promise<Segment[]> {
   if (!await paidDataEnabled()) throw new Error("Paid APIs are disabled")
   if (wav.length > MAX_AUDIO_BYTES) throw new Error("audio too long")
   const apiKey = (process.env.OPENAI_API_KEY || "").trim()
@@ -107,21 +107,21 @@ async function transcribe(wav: Uint8Array, name: string): Promise<Segment[]> {
   const model = (process.env.FALCO_AI_TRANSCRIBE_MODEL || DEFAULT_TRANSCRIBE_MODEL).trim()
   const timed = model === "whisper-1"
   const form = new FormData()
-  form.append("file", new Blob([wav as BlobPart], { type: "audio/wav" }), name)
+  form.append("file", new Blob([wav as BlobPart], { type }), name)
   form.append("model", model)
   form.append("language", "en")
   // whisper-1 returns timed segments, which interleave the two channels into
   // one conversation; the gpt-4o transcribe models return plain json text.
   form.append("response_format", timed ? "verbose_json" : "json")
   const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
-    method: "POST", headers: { Authorization: `Bearer ${apiKey}` }, body: form, signal: AbortSignal.timeout(120_000),
+    method: "POST", headers: { Authorization: `Bearer ${apiKey}` }, body: form, signal: AbortSignal.timeout(timeoutMs),
   })
   if (!res.ok) throw new Error(`OpenAI transcription ${res.status}`)
   const j = (await res.json()) as { text?: string; segments?: { start: number; text: string }[] }
   return timed && Array.isArray(j.segments) ? j.segments.map((s) => ({ start: Number(s.start) || 0, text: String(s.text ?? "") })) : [{ start: 0, text: j.text ?? "" }]
 }
 
-async function complete(messages: ChatMessage[]): Promise<string> {
+export async function complete(messages: ChatMessage[], format: { name: string; schema: object } = { name: "call_log", schema: CALL_SUMMARY_SCHEMA }, timeoutMs = 60_000): Promise<string> {
   if (!await paidDataEnabled()) throw new Error("Paid APIs are disabled")
   const apiKey = (process.env.OPENAI_API_KEY || "").trim()
   if (!apiKey) throw new Error("OPENAI_API_KEY not set")
@@ -131,9 +131,9 @@ async function complete(messages: ChatMessage[]): Promise<string> {
     body: JSON.stringify({
       model: process.env.FALCO_AI_CALL_MODEL || process.env.FALCO_AI_COMPOSE_MODEL || DEFAULT_MODEL,
       messages,
-      response_format: { type: "json_schema", json_schema: { name: "call_log", strict: true, schema: CALL_SUMMARY_SCHEMA } },
+      response_format: { type: "json_schema", json_schema: { name: format.name, strict: true, schema: format.schema } },
     }),
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.timeout(timeoutMs),
   })
   if (!res.ok) throw new Error(`OpenAI ${res.status}`)
   const j = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> }
@@ -325,7 +325,7 @@ export function callDeps(): CallDeps {
   return {
     store: { claim, update: updateCall },
     audio: { fetch: fetchRecordingWav },
-    ai: { transcribe, complete },
+    ai: { transcribe: (wav, name) => transcribe(wav, name), complete: (m) => complete(m) },
     crm: {
       facts: leadFacts,
       guard: async (slug, noteOnly) => (await activityRefusal(slug, noteOnly))?.error ?? null,

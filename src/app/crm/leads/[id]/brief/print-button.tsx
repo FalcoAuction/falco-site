@@ -1,5 +1,5 @@
 "use client"
 
-export function PrintButton() {
-  return <button className="primary" type="button" onClick={() => window.print()}>Print or save as PDF</button>
+export function PrintButton({ className = "primary" }: { className?: string }) {
+  return <button className={className} type="button" onClick={() => window.print()}>Print or save as PDF</button>
 }

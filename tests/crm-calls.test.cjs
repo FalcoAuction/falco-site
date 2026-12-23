@@ -344,7 +344,7 @@ test('a specific number: only one of the lead own numbers can be dialed; inbox c
   assert.equal(lib.callRefusal({ ...ok, needsSlug: false }), null)
   assert.equal(lib.callRefusal({ ...ok, needsSlug: false, dnc: 'This lead is flagged do not call.' }).status, 403)
   assert.match(lib.callRefusal({ ...ok, needsSlug: false, quiet: true }).error, /calling hours/)
-  const route = fs.readFileSync('src/app/api/crm/calls/route.ts', 'utf8')
+  const route = fs.readFileSync('src/lib/crm-call-target.ts', 'utf8')
   assert.match(route, /pickLeadPhone\(phones, requested\)/)
   assert.match(route, /dncReason\(\{ dialed: phone,/, 'do-not-call checked for the number being dialed')
 })

@@ -8,14 +8,9 @@ import { Fragment } from "react"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { readAdminSessionFromCookies } from "@/lib/admin-session"
-import { supabaseAdmin } from "@/lib/supabase-admin"
 import { getLead } from "@/lib/crm-data"
-import { isOwnerContactHeld } from "@/lib/lead-contact"
-import { churchRecord } from "@/app/crm/closure-receiver-record"
-import { rankedCodeCaseSources } from "@/lib/chattanooga-research"
-import { landEvidence } from "@/lib/land-evidence"
 import { listRoutings } from "@/lib/partner-routing-server"
-import { buildPartnerBrief } from "@/lib/partner-brief"
+import { briefWithheld, loadPartnerBrief } from "@/lib/partner-brief-server"
 import { PrintButton } from "./print-button"
 import "./brief.css"
 
@@ -27,39 +22,13 @@ export default async function BriefPage({ params }: { params: Promise<{ id: stri
   const { id } = await params
   const data = await getLead(id)
   if (!data) notFound()
-  const { lead, opp, workflow } = data
-  const back = `/crm/leads/${lead.id}`
-  // Research-only records have no lead page to work from, so they get no brief.
-  if (churchRecord(lead) || lead.bot_source === "hud_reo" || (lead.bot_source === "hamilton_county_herald" && lead.herald_elapsed_sale_date)) {
+  const back = `/crm/leads/${data.lead.id}`
+  if (briefWithheld(data)) {
     return <div className="brief-page"><div className="brief-bar"><Link href={back}>Back to lead</Link></div>
       <div className="brief-hold">This is a research-only record. No partner brief is made for it.</div></div>
   }
-
-  // Same holds the lead record applies before it shows a sale date or a Call button.
-  const land = landEvidence(lead, { origin: lead.raw_payload?.source, lane: lead.raw_payload?.property_lane, land: lead.raw_payload?.land, roll: lead.raw_payload?.comptroller_parcel })
-  const codeCase = rankedCodeCaseSources.includes(lead.bot_source)
-  const hold = isOwnerContactHeld(data) ? "Owner contact or sale date is under review on the lead record"
-    : land !== null && !land.corroborated ? "Land ownership is still in research" : null
-  const saleDate = codeCase || hold ? null : lead.trustee_sale_date || opp?.sale_date || null
-
-  // Where a stored loan figure came from. Read by primary key; a failed read
-  // leaves the basis as "source not recorded".
-  const extra = supabaseAdmin ? await supabaseAdmin.from("homeowner_requests_staging")
-    .select("property_value_as_of,signal:phone_metadata->mortgage_signal,amortized:phone_metadata->mortgage_balance_amortized,rod:phone_metadata->rod_lookup")
-    .eq("id", lead.id).maybeSingle() : { data: null }
-  const meta = (extra.data ?? null) as { property_value_as_of: string | null; signal: unknown; amortized: unknown; rod: unknown } | null
-  const routing = (await listRoutings(lead.id)).rows[0] ?? null
-
-  // Named fields only: the lead's phone, email and notes never reach the builder.
-  const brief = buildPartnerBrief({
-    id: lead.id, bot_source: lead.bot_source, staged_at: lead.staged_at, property_address: lead.property_address, county: lead.county,
-    property_value: lead.property_value ?? opp?.property_value ?? null, property_value_source: lead.property_value_source,
-    property_value_as_of: meta?.property_value_as_of ?? null, mortgage_balance: lead.mortgage_balance, distress_type: lead.distress_type,
-    year_built: lead.year_built, owner_name_records: lead.owner_name_records, full_name: lead.full_name, raw_payload: lead.raw_payload,
-  }, {
-    saleDate, hold, mortgage: meta ?? undefined, workflowStatus: workflow?.status ?? null,
-    routing: routing ? { firmName: routing.firmName, routedAt: routing.routedAt, outcome: routing.outcome } : null,
-  })
+  const routing = (await listRoutings(data.lead.id)).rows[0] ?? null
+  const { brief, hold } = await loadPartnerBrief(data, routing ? { firmName: routing.firmName, routedAt: routing.routedAt, outcome: routing.outcome } : null)
 
   return (
     <div className="brief-page">

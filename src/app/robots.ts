@@ -16,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
           "/crm",
           "/admin",
           "/api/",
+          "/desk",
           "/dialer",
           "/operator",
           "/pilot/",

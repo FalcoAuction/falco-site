@@ -28,6 +28,7 @@ import { Head, SalePill, StatusPill, money, relTime, shortDate, titleCase } from
 import { LogForm } from "./log-form"
 import { SheetThumb } from "./sheet-thumb"
 import { StreetView } from "./street-view"
+import { SaleHistory } from "@/app/crm/sale-results"
 import MathSheetContent from "@/app/crm/math-sheet/[id]/math-sheet-content"
 import { loadHomeownerSnapshot } from "@/app/crm/math-sheet/[id]/load-snapshot"
 import { ContentsForm } from "./contents-form"
@@ -40,6 +41,7 @@ import { AUCTION_FIRMS } from "@/lib/auction-firms"
 import { routedLabel, ROUTING_OUTCOME_TONE } from "@/lib/partner-routing"
 import { listRoutings } from "@/lib/partner-routing-server"
 import { RoutingCard } from "./routing-card"
+import { ProofAndHeirs } from "./proof-heirs"
 import { getBrain } from "@/lib/crm-brain-server"
 import { brainForLead } from "@/lib/crm-brain"
 import { disagreements } from "@/lib/same-property"
@@ -221,6 +223,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           ) : null}
 
           <Suspense fallback={null}><StreetView address={lead.property_address} /></Suspense>
+          <Suspense fallback={null}><SaleHistory id={lead.id} saleDate={sale} /></Suspense>
 
           <dl className="crm-keynums">
             <div><dt>Value</dt><dd>{money(keyValue) || "Not valued"}</dd></div>
@@ -258,6 +261,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           ) : null}
 
           <RoutingCard id={lead.id} firms={AUCTION_FIRMS.map((f) => ({ slug: f.slug, name: f.name }))} history={routing.rows} ready={routing.ready} />
+
+          <Suspense fallback={null}><ProofAndHeirs data={data} sale={sale} /></Suspense>
 
           <CallLog calls={calls} drafts={Object.fromEntries([...callDrafts].map(([k, d]) => [k, { status: d.status, body: d.body }]))} />
 

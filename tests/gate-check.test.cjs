@@ -1,0 +1,125 @@
+// The daily safety check, run over the real site modules. Each hold is then
+// broken in a copy of its source, and the check must say so by name.
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), ts = require('typescript')
+const compiled = new Map()
+const compile = (file, text) => {
+  if (!compiled.has(text)) compiled.set(text, new vm.Script(`(function (module, exports, require, process, console, fetch) {${ts.transpileModule(text, { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText}\n})`, { filename: file }))
+  return compiled.get(text)
+}
+/** A fresh copy of the site's own modules, with `edits` ([file, from, to]) made to the source first. */
+function site(edits = [], { env = {}, stubs = {}, rpc } = {}) {
+  const modules = new Map()
+  const real = { rpc: rpc ?? (() => { throw Error('real database call') }), from: () => { throw Error('real database read') } }
+  const outside = { 'server-only': {}, react: { cache: (f) => f }, '@supabase/supabase-js': { createClient: () => real }, ...stubs }
+  const get = (id) => {
+    if (id in outside) return outside[id]
+    if (!id.startsWith('@/')) return require(id)
+    if (modules.has(id)) return modules.get(id).exports
+    const base = `src/${id.slice(2)}`, file = [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((f) => fs.existsSync(f))
+    if (!file) throw Error(`cannot load ${id}`)
+    let text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
+    for (const [where, from, to] of edits) if (where === file) {
+      assert.ok(text.includes(from), `${file} no longer contains: ${from}`)
+      text = text.replaceAll(from, to)
+    }
+    const m = { exports: {} }
+    modules.set(id, m)
+    compile(file, text).runInThisContext()(m, m.exports, get, { cwd: () => process.cwd(), env: { NEXT_PUBLIC_SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k', ...env } }, { error() {}, warn() {}, log() {}, info() {} }, () => { throw Error('network') })
+    return m.exports
+  }
+  return get
+}
+const problems = (edits, options) => site(edits, options)('@/lib/gate-check').checkGates()
+
+test('every gate holds what it must and passes the clean lead', async () => {
+  assert.deepEqual(await problems(), [])
+  for (const at of ['2026-01-01T00:30:00Z', '2026-07-04T18:00:00Z', '2026-12-31T23:30:00Z']) assert.deepEqual(await site()('@/lib/gate-check').checkGates(new Date(at)).then((p) => p.filter((x) => !/Sunday|Lead list|Letters/.test(x))), [], at)
+  assert.deepEqual(await problems([], { env: { FALCO_OUTREACH_ENABLED: '1' } }), [], 'also with outreach on: nothing is sent, and the budget table refuses')
+})
+
+const L = 'src/lib/'
+const BROKEN = [
+  ['letters: opt-out', L + 'mail-letters.ts', 'if (lead.doNotContact) return', 'if (false) return', /^Letters: a do-not-call lead was not held/],
+  ['letters: logged opt-out', L + 'mail-letters-server.ts', 'noContact.add(r.listing_slug)', 'void r', /^Letters: a lead with a logged do-not-call request was not held/],
+  ['letters: other record of the house', L + 'mail-letters-server.ts', '...(l.others ?? []).map((o) => o.slug)', '', /^Letters: a house whose other record opted out was not held/],
+  ['letters: probate', L + 'mail-letters-server.ts', `s.probate_hold === "true" ?`, 'false ?', /^Letters: a lead on a probate contact hold was not held/],
+  ['letters: trustee notice', L + 'mail-letters-server.ts', 's.mackie_notice_hold ?', 'false ?', /^Letters: a lead whose trustee notice is on hold was not held/],
+  ['letters: closed', L + 'mail-letters.ts', 'if (lead.closedLost) return', 'if (false) return', /^Letters: a closed lead was not held/],
+  ['letters: sale passed', L + 'mail-letters.ts', 'if (days < 0) return', 'if (false) return', /^Letters: a lead whose sale date has passed was held for the wrong reason/],
+  ['letters: no house number', L + 'mail-letters.ts', `!(/\\d/.test(street) || /\\bBOX\\b/i.test(street))`, 'false', /^Letters: an address with no house number was not held/],
+  ['letters: bankruptcy lane', L + 'crm-data.ts', 'return q.ilike("fit_label", "Foreclosure%")', 'return q', /^Letters: a bankruptcy lead was held for the wrong reason/],
+  ['letters: refuses everyone', L + 'mail-letters.ts', 'if (lead.closedLost) return', 'if (true) return', /^Letters: the clean lead was refused/],
+  ['letters: failed read ignored', L + 'mail-letters-server.ts', 'if (staged.error || live.error || optOuts.error || letters.error || closed.error) throw', 'if (staged.error) throw', /^Letters: a lead was cleared while dialer_activities could not be read/],
+  ['list: notice holds', L + 'crm-data.ts', 'opps.filter(o => !holds.stagingIds.has(o.staging_id) && ', 'opps.filter(o => ', /^Lead list: a lead whose sale notice is under review was not held/],
+  ['list: past sale', L + 'crm-data.ts', '.gte("sale_date", today)', '', /^Lead list: a sale date that has passed shows as coming up/],
+  ['list: combining', L + 'same-property.ts', 'street: "st"', 'street: "street"', /^Lead list: two records of one house were not combined/],
+  ['list: numberless', L + 'same-property.ts', 'if (!/^\\d+[a-z]?$/.test(words[0]) || /^0+$/.test(words[0]) || words.length < 2) return null', '', /^Lead list: two addresses with no house number were combined/],
+  ['calls: lead flag', L + 'crm-calls.ts', 'if (flagged(pm.dnc) || flagged(pm.dnc_status)) return', 'if (false) return', /^Calls: a do-not-call lead was not held/],
+  ['calls: logged', L + 'crm-calls.ts', 'if (o.doNotCallLogged) return', 'if (false) return', /^Calls: a lead with a logged do-not-call request was not held/],
+  ['calls: STOP', L + 'crm-call-target.ts', '(await textedStop(phone) ? STOP_REASON : null)', 'null', /^Calls: a number that texted STOP was not held/],
+  ['calls: holds', L + 'crm-calls.ts', 'if (g.holdReason) return', 'if (false) return', /^Calls: a lead on a probate contact hold was not held/],
+  ['calls: probate', L + 'lead-contact.ts', 'probate?.contact_hold === true', 'false', /^Calls: a lead on a probate contact hold was not held/],
+  ['calls: notice', L + 'lead-contact.ts', '!!data.noticeHold', 'false', /^Calls: a lead whose sale notice is under review was not held/],
+  ['calls: elapsed notice', L + 'lead-contact.ts', 'lead.herald_elapsed_sale_date) return', 'false) return', /^Calls: a newspaper notice .* was not held/],
+  ['calls: hours', L + 'crm-calls.ts', 'return h < 8 || h >= 21', 'return h < 6 || h >= 23', /^Calls: the hours before 8am/],
+  ['calls: refuses everyone', L + 'crm-calls.ts', 'if (g.quiet) return', 'if (true) return', /^Calls: the clean lead was refused/],
+  ['calls: failed read ignored', L + 'crm-calls-server.ts', 'if (error) throw new Error("Unable to read text history")', '', /^Calls: a lead was cleared while sms_messages could not be read/],
+  ['call log: elapsed notice', L + 'crm-activity-guard.ts', 'if (herald.data?.length) return', 'if (false) return', /^Call log: a newspaper notice .* was not held/],
+  ['texts: lead flag', L + 'sms-draft-approval-server.ts', 'if (dnc) return', 'if (false) return', /^Texts: a do-not-call lead was not held/],
+  ['texts: STOP', L + 'sms-draft-approval-server.ts', 'if (await textedStop(toPhone)) return', 'if (false) return', /^Texts: a number that texted STOP was not held/],
+  ['texts: drip opt-out', L + 'sms-draft-approval-server.ts', 's.status === "opted_out"', 'false', /^Texts: an owner who opted out of texts was not held/],
+  ['texts: contact holds', L + 'sms-draft-approval-server.ts', 'if (hold) return { status: 409, error: `Owner contact', 'if (false) return { status: 409, error: `Owner contact', /^Texts: a lead on a probate contact hold was not held/],
+  ['texts: old page flag', L + 'sms-draft-approval-server.ts', 'if (pm["dnc"] === true || pm["dnc"] === "true") return', 'if (false) return', /^Texts, old approval page: a do-not-call lead was not held/],
+  ['texts: approval skips the lead check', L + 'sms-draft-approval.ts', 'if (block) return', 'if (false) return', /^Texts: approving a draft for a do-not-call lead was not held/],
+  ['texts: budget', L + 'message-guards.ts', 'if (error || !data || typeof data.ok !== "boolean") return { ok: false, reason: "unavailable" }', 'if (error) return { ok: true, id: "x" }', /^Texts: a send was cleared without a daily budget/, { FALCO_OUTREACH_ENABLED: '1' }],
+  ['sheet: lead flag', L + 'call-sheet.ts', '!l.dncFlag &&', '', /^Sunday call sheet: a do-not-call lead was not held/],
+  ['sheet: notice', L + 'call-sheet.ts', '!l.noticeHold &&', '', /^Sunday call sheet: a lead whose sale notice is under review was not held/],
+  ['sheet: history', L + 'call-sheet.ts', '!finished.has(l.pipeline_lead_key)', 'true', /^Sunday call sheet: a closed lead was not held/],
+  ['sheet: past sale', L + 'call-sheet.ts', '.gte("trustee_sale_date", today)', '', /^Sunday call sheet: a lead whose sale date has passed was not held/],
+  ['sheet: failed read ignored', L + 'call-sheet.ts', 'if (refused.error || closed.error)', 'if (false)', /^Sunday call sheet: a lead was cleared while dialer_activities/],
+  ['promotion: no house number', L + 'promotion-gate.ts', 'if (!hasUsableAddress(row.property_address)) return false', '', /^Promotion: an address with no house number was not held/],
+  ['promotion: refuses everyone', L + 'promotion-gate.ts', 'if (!hasUsableContact(row)) return false', 'return false', /^Promotion: the clean lead was refused/],
+]
+for (const [name, file, from, to, expected, env] of BROKEN) test(`a broken gate is reported: ${name}`, async () => {
+  const found = await problems([[file, from, to]], { env })
+  assert.ok(found.some((p) => expected.test(p)), JSON.stringify(found, null, 1))
+})
+
+test('a gate the check can no longer follow is a problem, not a pass', async () => {
+  assert.match((await problems([[L + 'call-sheet.ts', '.eq("source", "bot")', '.contains("source", "bot")']]))[0], /^Sunday call sheet: this check could not run/)
+  assert.match((await problems([[L + 'call-sheet.ts', 'const now = Date.now()', 'await supabaseAdmin.from("dialer_activities").insert({}); const now = Date.now()']]))[0], /could not run \(dialer_activities\.insert/)
+  assert.ok((await problems([], { env: { SUPABASE_SERVICE_ROLE_KEY: '' } })).length > 5, 'no database configured')
+})
+
+test('only the check itself sees the stand-in database', async () => {
+  const get = site([], { rpc: async () => 'real' }), { supabaseAdmin, withStandInDatabase } = get('@/lib/supabase-admin')
+  let release
+  const inside = withStandInDatabase({ rpc: async () => 'stand-in' }, async () => { const first = await supabaseAdmin.rpc(); await new Promise((r) => { release = r }); return [first, await supabaseAdmin.rpc()] })
+  await new Promise((r) => setImmediate(r))
+  assert.equal(await supabaseAdmin.rpc(), 'real')
+  release()
+  assert.deepEqual(await inside, ['stand-in', 'stand-in'])
+  await assert.rejects(withStandInDatabase({}, async () => { throw Error('x') }))
+  assert.equal(await supabaseAdmin.rpc(), 'real')
+})
+
+const answer = (result) => ({ rpc: () => ({ abortSignal: async () => result }) })
+const good = { ran: 19, failures: [], left_behind: false }
+for (const [name, result, expected] of [
+  ['all well', { data: good, error: null }, null],
+  ['a failure', { data: { ...good, failures: ['ranking did not hold x.'] }, error: null }, /^Database rules: ranking did not hold x/],
+  ['not installed', { data: null, error: { code: 'PGRST202' } }, /not installed yet/],
+  ['a timeout', { data: null, error: { code: '57014' } }, /could not run \(57014\)/],
+  ['no answer', { data: null, error: null }, /could not run/],
+  ['a crash inside', { data: { error: 'P0001 boom', left_behind: false }, error: null }, /could not run \(P0001 boom\)/],
+  ['rows left behind', { data: { ...good, left_behind: true }, error: null }, /could not confirm/],
+  ['fewer checks than expected', { data: { ...good, ran: 3 }, error: null }, /3 of 19 checks ran/],
+]) test(`database half: ${name}`, async () => {
+  const found = await site([], answer(result))('@/lib/gate-check-server').runGateChecks()
+  if (expected) assert.match(found[0], expected); else assert.deepEqual(found, [])
+  assert.equal(found.length, expected ? 1 : 0)
+})
+test('a check that throws is a problem', async () => {
+  const get = site([], { ...answer({ data: good, error: null }), stubs: { '@/lib/gate-check': { checkGates: async () => { throw Error('x') } } } })
+  assert.deepEqual(await get('@/lib/gate-check-server').runGateChecks(), ['Site rules: this check could not run.'])
+})

@@ -5,31 +5,45 @@ import "server-only"
 // breaking the lead lists.
 
 import { supabaseAdmin } from "@/lib/supabase-admin"
-import { latestByLead, type RoutedTag, type Routing, type RoutingOutcome } from "@/lib/partner-routing"
+import { isWindowPassed, latestByLead, type PassReason, type RoutedTag, type Routing, type RoutingOutcome } from "@/lib/partner-routing"
 
 const COLS = "id,staging_id,firm_slug,firm_name,note,routed_by,routed_at,outcome,outcome_note,outcome_by,outcome_at"
-type Row = { id: string; staging_id: string; firm_slug: string; firm_name: string; note: string | null; routed_by: string; routed_at: string
-  outcome: RoutingOutcome | null; outcome_note: string | null; outcome_by: string | null; outcome_at: string | null }
-const toRouting = (r: Row): Routing => ({ id: r.id, stagingId: r.staging_id, firmSlug: r.firm_slug, firmName: r.firm_name, note: r.note ?? "",
-  routedBy: r.routed_by, routedAt: r.routed_at, outcome: r.outcome, outcomeNote: r.outcome_note ?? "", outcomeBy: r.outcome_by, outcomeAt: r.outcome_at })
+// Added by migration 20261224000500. Until it is applied the reads below fall
+// back to the older columns, so routing history never disappears.
+export const WINDOW_COLS = `${COLS},respond_hours,respond_by,pass_reason`
+export const missingColumn = (e: { code?: string } | null | undefined): boolean => e?.code === "42703" || e?.code === "PGRST204"
+export type RoutingRow = { id: string; staging_id: string; firm_slug: string; firm_name: string; note: string | null; routed_by: string; routed_at: string
+  outcome: RoutingOutcome | null; outcome_note: string | null; outcome_by: string | null; outcome_at: string | null
+  respond_hours?: number | null; respond_by?: string | null; pass_reason?: PassReason | null }
+export const toRouting = (r: RoutingRow): Routing => ({ id: r.id, stagingId: r.staging_id, firmSlug: r.firm_slug, firmName: r.firm_name, note: r.note ?? "",
+  routedBy: r.routed_by, routedAt: r.routed_at, outcome: r.outcome, outcomeNote: r.outcome_note ?? "", outcomeBy: r.outcome_by, outcomeAt: r.outcome_at,
+  respondHours: r.respond_hours ?? null, respondBy: r.respond_by ?? null, passReason: r.pass_reason ?? null,
+  windowPassed: isWindowPassed({ outcome: r.outcome, respondBy: r.respond_by }, new Date()) })
 
 /** Routing history for one lead, newest first. ready is false when the read
  *  failed, so the lead record can say so instead of showing an empty history. */
 export async function listRoutings(stagingId: string): Promise<{ ready: boolean; rows: Routing[] }> {
   if (!supabaseAdmin) return { ready: false, rows: [] }
-  const r = await supabaseAdmin.from("lead_partner_routings").select(COLS).eq("staging_id", stagingId).order("routed_at", { ascending: false }).limit(50)
+  const db = supabaseAdmin
+  const read = (cols: string) => db.from("lead_partner_routings").select(cols).eq("staging_id", stagingId).order("routed_at", { ascending: false }).limit(50)
+  let r = await read(WINDOW_COLS)
+  if (missingColumn(r.error)) r = await read(COLS)
   if (r.error) return { ready: false, rows: [] }
-  return { ready: true, rows: ((r.data ?? []) as Row[]).map(toRouting) }
+  return { ready: true, rows: ((r.data ?? []) as unknown as RoutingRow[]).map(toRouting) }
 }
 
 /** Latest routing for each of a page of leads, for the list badge. */
 export async function routedTags(stagingIds: string[]): Promise<Map<string, RoutedTag>> {
   const rows: Routing[] = []
   const ids = [...new Set(stagingIds)]
-  for (let i = 0; supabaseAdmin && i < ids.length; i += 80) {
-    const r = await supabaseAdmin.from("lead_partner_routings").select(COLS).in("staging_id", ids.slice(i, i + 80)).order("routed_at", { ascending: false }).limit(500)
+  const db = supabaseAdmin
+  let cols = WINDOW_COLS
+  for (let i = 0; db && i < ids.length; i += 80) {
+    const read = () => db.from("lead_partner_routings").select(cols).in("staging_id", ids.slice(i, i + 80)).order("routed_at", { ascending: false }).limit(500)
+    let r = await read()
+    if (missingColumn(r.error)) { cols = COLS; r = await read() }
     if (r.error) return new Map()
-    rows.push(...((r.data ?? []) as Row[]).map(toRouting))
+    rows.push(...((r.data ?? []) as unknown as RoutingRow[]).map(toRouting))
   }
   return latestByLead(rows)
 }
