@@ -16,6 +16,7 @@ import { getLead, otherRecords } from "@/lib/crm-data"
 import { contactHoldReason, leadPhones, type LeadData } from "@/lib/lead-contact"
 import { dncInputs, textedStop } from "@/lib/crm-calls-server"
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
+import { isBankruptcy } from "@/lib/door-routes"
 import { pilotReview } from "@/lib/pilot-review"
 import { scrubContact } from "@/lib/partner-brief"
 import { briefHold, briefWithheld, loadPartnerBrief } from "@/lib/partner-brief-server"
@@ -128,6 +129,8 @@ export async function deskHeld(data: LeadData): Promise<boolean> {
   const route = pilotReview(lead.raw_payload)?.route
   const check = (lead.raw_payload?.pretrace_check ?? {}) as { queue?: unknown }
   if (lead.staging_status === "rejected" || route === "research_hold" || route === "removed" || check.queue === "remove") return true
+  // A bankruptcy holds by itself, dismissed ones included, as on a door route.
+  if (isBankruptcy({ ...lead, fit_label: data.opp?.fit_label, raw: lead.raw_payload })) return true
   const slugs = [...new Set([lead.pipeline_lead_key, ...(await otherRecords(lead.id)).map((o) => o.slug)].filter((s): s is string => !!s))]
   if (slugs.length) {
     const [work, texts] = await Promise.all([
@@ -141,7 +144,7 @@ export async function deskHeld(data: LeadData): Promise<boolean> {
     const { metadata, doNotCallLogged } = await dncInputs(slug)
     if (doNotCallLogged || metadata.some((pm) => {
       const m = (pm ?? {}) as Record<string, unknown>
-      return flagged(m.dnc) || flagged(m.dnc_status) || (slug === lead.pipeline_lead_key && !!trusteeNoticeHold(m))
+      return flagged(m.dnc) || flagged(m.dnc_status) || isBankruptcy({ stack: m.distress_stack }) || (slug === lead.pipeline_lead_key && !!trusteeNoticeHold(m))
     })) return true
   }
   for (const phone of leadPhones(data)) if (await textedStop(phone)) return true

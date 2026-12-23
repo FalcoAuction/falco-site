@@ -73,6 +73,7 @@ function setup({ data = leadData(), dnc = {}, stop = false, others = [], fail = 
   s['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', s)
   s['@/lib/dialer-types'] = load('src/lib/dialer-types.ts')
   s['@/lib/trustee-notice'] = load('src/lib/trustee-notice.ts')
+  s['@/lib/door-routes'] = load('src/lib/door-routes.ts')
   s['@/lib/partner-routing'] = load('src/lib/partner-routing.ts')
   s['@/lib/partner-routing-server'] = load('src/lib/partner-routing-server.ts', s)
   s['@/lib/partner-desk'] = load('src/lib/partner-desk.ts', s)
@@ -247,6 +248,8 @@ test('every kind of hold shows only "On hold" and blocks the answer', async () =
   const raw = leadData().lead.raw_payload, held = { metadata: [{ dnc: true }], doNotCallLogged: false }
   const cases = { notice: { data: leadData({}, { noticeHold: 'cancelled' }) }, metro: { data: leadData({}, { metroDisposition: 'done' }) }, rejected: { data: leadData({ staging_status: 'rejected' }) },
     probate: { data: leadData({ raw_payload: { ...raw, probate_review: { contact_hold: true } } }) }, research: { data: leadData({ raw_payload: { ...raw, pilot_review: { ...raw.pilot_review, route: 'research_hold' } } }) },
+    bankruptcy: { data: leadData({ distress_type: 'BANKRUPTCY' }) }, bankruptcyDismissed: { data: leadData({ distress_type: 'BK_DISMISSED' }) },
+    bankruptcyAtAddress: { dnc: { 'slug-1': { metadata: [{ distress_stack: { signal_types: ['FORECLOSURE', 'BANKRUPTCY'] } }], doNotCallLogged: false } } },
     remove: { data: leadData({ raw_payload: { ...raw, pretrace_check: { queue: 'remove' } } }) }, dnc: { dnc: { 'slug-1': held } }, logged: { dnc: { 'slug-1': { metadata: [], doNotCallLogged: true } } },
     dncOnTwin: { others: [{ slug: 'slug-2' }], dnc: { 'slug-2': held } }, stop: { stop: true }, cancelled: { dnc: { 'slug-1': { metadata: [{ sale_status: { status: 'cancelled' } }], doNotCallLogged: false } } }, hud: { data: leadData({ bot_source: 'hud_reo' }) } }
   for (const [name, over] of Object.entries(cases)) {

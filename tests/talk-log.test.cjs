@@ -179,9 +179,9 @@ test('a failed transcription says so; a failed fill still hands back the words',
 
 test('only the CRM may ask for the microphone', async () => {
   const { default: config } = load('next.config.ts', { './src/app/foreclosure/county-list': { COUNTIES: [] } })
-  const rules = (await config.headers()).map((r) => [r.source, r.headers.find((h) => h.key === 'Permissions-Policy').value])
+  const rules = (await config.headers()).map((r) => [r.source, r.headers.find((h) => h.key === 'Permissions-Policy')?.value]).filter((r) => r[1])
   assert.match(rules[0][1], /microphone=\(\)/); assert.equal(rules[0][0], '/:path*')
-  assert.equal(rules[1][0], '/crm/:path*'); assert.match(rules[1][1], /microphone=\(self\)/)
+  assert.equal(rules.length, 2); assert.equal(rules[1][0], '/crm/:path*'); assert.match(rules[1][1], /microphone=\(self\)/)
 })
 
 // ── Saving, and the Today nudge ──
