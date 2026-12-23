@@ -17,13 +17,11 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { getAdminSession } from "@/lib/admin-session"
-import { getLead } from "@/lib/crm-data"
-import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
-import { contactHoldReason, leadPhones } from "@/lib/lead-contact"
+import { leadTarget, STOP_REASON, type CallFailure, type CallTarget } from "@/lib/crm-call-target"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { outreachEnabled, OUTREACH_DISABLED } from "@/lib/message-guards"
-import { callEnv, callRefusal, digits10, dncReason, envRefusal, pickLeadPhone, quietHours, toE164 } from "@/lib/crm-calls"
-import { dncInputs, textedStop, insertCall, ownerLabel, placeBridgeCall, siteBase, updateCall } from "@/lib/crm-calls-server"
+import { callEnv, callRefusal, digits10, dncReason, envRefusal, quietHours, toE164 } from "@/lib/crm-calls"
+import { textedStop, insertCall, ownerLabel, placeBridgeCall, siteBase, updateCall } from "@/lib/crm-calls-server"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -58,40 +56,12 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true, callId, message: "Calling your phone. Answer it to be connected." })
 }
 
-type Target = { slug: string | null; stagingId: string | null; phone: string | null; holdReason: string | null; dnc: string | null; label: string; needsSlug: boolean; inbox?: { kind: string; id: string } }
-type Failure = { error: string; status: number }
-const STOP_REASON = "This number texted us to stop."
-
-/** A CRM lead: the requested number must be one of the lead's own, and the
- *  hold and do-not-call checks run for that number. */
-async function leadTarget(id: string, requested: unknown): Promise<Target | Failure> {
-  const data = await getLead(id)
-  if (!data) return { error: "Lead not found.", status: 404 }
-  const slug = data.lead.pipeline_lead_key
-  let holdReason: string | null
-  try { holdReason = contactHoldReason(data, await rankedCodeCaseIds()) } catch { return { error: "Unable to verify research holds.", status: 503 } }
-  const phones = leadPhones(data)
-  const phone = pickLeadPhone(phones, requested)
-  if (!phone && phones.length && requested) return { error: "That number is not on this lead.", status: 400 }
-  let dnc: string | null = null
-  if (slug && phone && !holdReason) {
-    try {
-      const inputs = await dncInputs(slug)
-      dnc = dncReason({ dialed: phone, primary: data.lead.phone, metadata: inputs.metadata, alternatePhones: data.lead.alternate_phones, doNotCallLogged: inputs.doNotCallLogged })
-        ?? (await textedStop(phone) ? STOP_REASON : null)
-    } catch {
-      return { error: "Could not verify do-not-call flags.", status: 503 }
-    }
-  }
-  return { slug, stagingId: data.lead.id, phone, holdReason, dnc, label: ownerLabel(data.lead.owner_name_records || data.lead.full_name, data.lead.property_address), needsSlug: true }
-}
-
 const INBOX_TABLE: Record<string, string> = { homeowner: "homeowner_requests", buyer: "buyer_registrations", partner: "partner_inquiries", inquiry: "general_inquiries" }
 
 /** A site-form contact from the CRM inbox. Not a pipeline lead, so the
  *  call is logged on its own (unmatched); the do-not-call flags a homeowner
  *  request carries still apply. */
-async function inboxTarget(kind: string, id: string): Promise<Target | Failure> {
+async function inboxTarget(kind: string, id: string): Promise<CallTarget | CallFailure> {
   const table = INBOX_TABLE[kind]
   if (!table || !/^[0-9a-f-]{1,36}$/i.test(id)) return { error: "Inbox record not found.", status: 404 }
   if (!supabaseAdmin) return { error: "Database unavailable.", status: 503 }
