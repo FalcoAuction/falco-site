@@ -28,6 +28,7 @@ import { Head, SalePill, StatusPill, money, relTime, shortDate, titleCase } from
 import { LogForm } from "./log-form"
 import { SheetThumb } from "./sheet-thumb"
 import { StreetView } from "./street-view"
+import { SaleHistory } from "@/app/crm/sale-results"
 import MathSheetContent from "@/app/crm/math-sheet/[id]/math-sheet-content"
 import { loadHomeownerSnapshot } from "@/app/crm/math-sheet/[id]/load-snapshot"
 import { ContentsForm } from "./contents-form"
@@ -222,6 +223,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           ) : null}
 
           <Suspense fallback={null}><StreetView address={lead.property_address} /></Suspense>
+          <Suspense fallback={null}><SaleHistory id={lead.id} saleDate={sale} /></Suspense>
 
           <dl className="crm-keynums">
             <div><dt>Value</dt><dd>{money(keyValue) || "Not valued"}</dd></div>

@@ -4,6 +4,7 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { MissingOutcomes } from "./missing-outcomes"
+import { SaleChanges } from "@/app/crm/sale-results"
 import { getToday } from "@/lib/crm-data"
 import { getBrain } from "@/lib/crm-brain-server"
 import { readPipelineProblems } from "@/lib/pipeline-watch"
@@ -132,6 +133,8 @@ export default async function TodayPage() {
             )}
           </section>
         </div>
+
+        <Suspense fallback={null}><SaleChanges /></Suspense>
 
         <div className="crm-grid two">
           <section className="crm-card">
