@@ -65,6 +65,12 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // The CRM's talk-to-log button records the operator's own memo, so the
+      // CRM alone may ask for the microphone. A later match wins in Next.js.
+      {
+        source: "/crm/:path*",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=()" }],
+      },
     ];
   },
 };

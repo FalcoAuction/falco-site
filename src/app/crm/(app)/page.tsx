@@ -1,7 +1,9 @@
 // Today: what needs action now (Close's inbox idea). Callbacks due, sales
 // closing in, recent activity, and the health of the data behind it.
 
+import { Suspense } from "react"
 import Link from "next/link"
+import { MissingOutcomes } from "./missing-outcomes"
 import { getToday } from "@/lib/crm-data"
 import { getBrain } from "@/lib/crm-brain-server"
 import { readPipelineProblems } from "@/lib/pipeline-watch"
@@ -30,6 +32,8 @@ export default async function TodayPage() {
             <div className="crm-card-body">{problems.map((p) => <div key={p}>{p}</div>)}</div>
           </section>
         ) : null}
+
+        <Suspense fallback={null}><MissingOutcomes /></Suspense>
 
         {ranking ? (
           <section className="crm-card">
