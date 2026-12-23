@@ -62,7 +62,7 @@ export async function mailQueue(query: MailQuery, env: Record<string, string | u
   const ids = leads.flatMap((l) => [l.staging_id, ...(l.others ?? []).map((o) => o.staging_id)])
   const slugs = [...new Set(leads.flatMap(slugsOf))]
 
-  const [staged, live, optOuts, letters] = await Promise.all([
+  const [staged, live, optOuts, letters, closed] = await Promise.all([
     supabaseAdmin.from("homeowner_requests_staging").select(STAGED_COLS).in("id", ids),
     slugs.length ? supabaseAdmin.from("homeowner_requests").select("pipeline_lead_key,dnc:phone_metadata->dnc,dnc_status:phone_metadata->dnc_status")
       .eq("source", "bot").in("pipeline_lead_key", slugs).limit(200) : Promise.resolve({ data: [], error: null }),
@@ -70,9 +70,11 @@ export async function mailQueue(query: MailQuery, env: Record<string, string | u
       .in("listing_slug", slugs).eq("outcome", "do_not_call").limit(200) : Promise.resolve({ data: [], error: null }),
     slugs.length ? supabaseAdmin.from("dialer_activities").select("listing_slug,notes,occurred_at")
       .in("listing_slug", slugs).like("notes", "Mail letter %").order("occurred_at").limit(300) : Promise.resolve({ data: [], error: null }),
+    slugs.length ? supabaseAdmin.from("dialer_lead_workflow").select("listing_slug")
+      .in("listing_slug", slugs).eq("status", "closed_lost").limit(200) : Promise.resolve({ data: [], error: null }),
   ])
   // A failed read must not look like "no opt-out on file".
-  if (staged.error || live.error || optOuts.error || letters.error) throw new Error("Unable to read lead holds.")
+  if (staged.error || live.error || optOuts.error || letters.error || closed.error) throw new Error("Unable to read lead holds.")
 
   const stagedOf = new Map((staged.data as unknown as Staged[]).map((s) => [s.id, s]))
   const noContact = new Set<string>()
@@ -80,6 +82,7 @@ export async function mailQueue(query: MailQuery, env: Record<string, string | u
     if (flagged(r.dnc) || flagged(r.dnc_status)) noContact.add(r.pipeline_lead_key)
   }
   for (const r of (optOuts.data ?? []) as { listing_slug: string }[]) noContact.add(r.listing_slug)
+  const closedLost = new Set(((closed.data ?? []) as { listing_slug: string }[]).map((r) => r.listing_slug))
   const mailedOf = new Map<string, MailRow["mailed"]>()
   for (const r of (letters.data ?? []) as { listing_slug: string; notes: string; occurred_at: string }[]) {
     const template = mailedTemplate(r.notes)
@@ -112,7 +115,7 @@ export async function mailQueue(query: MailQuery, env: Record<string, string | u
       ownerOccupied: s?.owner_occupied === "true",
       saleDate: lead.sale_date,
       doNotContact: records.some((r) => flagged(r?.dnc) || flagged(r?.dnc_status)) || slugsOf(lead).some((slug) => noContact.has(slug)),
-      closedLost: lead.status === "closed_lost",
+      closedLost: lead.status === "closed_lost" || slugsOf(lead).some((slug) => closedLost.has(slug)),
       hold,
       mailed: mailed.map((m) => m.template),
     }, env)

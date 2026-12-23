@@ -24,9 +24,11 @@ export function propertyKey(address: string | null, county: string | null): stri
   // The street ends at its last type word, so a city run on without a comma drops off.
   let end = words.findIndex((w, i) => i >= 2 && TYPES.has(w))
   if (end < 0) end = words.length - 1
-  else if (TYPES.has(words[end + 1])) end++
+  else if (TYPES.has(words[end + 1]) || (words[end] === "hwy" && /^\d/.test(words[end + 1] ?? ""))) end++
   if (DIRECTIONS.has(words[end + 1])) end++
-  const unit = full.match(/\b(?:apt|apartment|unit|ste|suite)\s+([a-z0-9-]+)/)?.[1] ?? ""
+  // "1234 5th Ave A" and "1234 5th Ave B" are two homes on one split lot.
+  const bare = /^([a-z]|\d{1,4}[a-z]?)$/.test(words[end + 1] ?? "") ? words[end + 1] : ""
+  const unit = full.match(/\b(?:apt|apartment|unit|ste|suite)\s+([a-z0-9-]+)/)?.[1] ?? bare
   return [words.slice(0, end + 1).filter((w, i, all) => !/^(apt|apartment|unit|ste|suite)$/.test(w) && !/^(apt|apartment|unit|ste|suite)$/.test(all[i - 1] ?? "")).join(" "),
     unit, (county ?? "").toLowerCase().replace(/\s+county$/, "").trim()].join("|")
 }

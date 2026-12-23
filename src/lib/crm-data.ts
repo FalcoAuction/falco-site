@@ -223,7 +223,12 @@ const rankedToday = cache(async (day: string): Promise<Ranked[] | null> => {
   return seen.filter((x) => !holds.stagingIds.has(x.staging_id)).map((x) => codeCaseSource(x.bot_source) ? { ...x, sale_date: null } : x)
 })
 
-const sameProperty = cache(async (day: string) => groupSameProperty(await rankedToday(day) ?? []))
+const sameProperty = cache(async (day: string) => {
+  const ranked = await rankedToday(day)
+  // "No other record" clears a letter, so a failed read must not pass as that.
+  if (!ranked) throw new Error("The ranked list could not be read.")
+  return groupSameProperty(ranked)
+})
 
 async function filesOf(ids: string[]): Promise<Map<string, OnFile>> {
   const out = new Map<string, OnFile>()

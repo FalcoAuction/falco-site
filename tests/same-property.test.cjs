@@ -8,12 +8,12 @@ const row = (id, rank, over = {}) => ({ ...rec(id, rank), status: null, has_phon
 
 test('the same house written differently matches', () => {
   for (const [a, b] of [['4 Oak Street, Memphis, TN 38104', '4 OAK ST'], ['12 N. Main Street', '12 North Main St, Memphis'], ['9 Park Ave Apt 3', '9 Park Avenue, Unit 3, Memphis'],
-    ['9 Park Ave #3', '9 Park Ave Apt 3'], ['77 Elm Cove Memphis TN', '77 Elm Cv'], ['5 Court Street', '5 Court St']]) assert.equal(key(a), key(b), `${a} / ${b}`)
+    ['9 Park Ave #3', '9 Park Ave Apt 3'], ['77 Elm Cove Memphis TN', '77 Elm Cv'], ['5 Court Street', '5 Court St'], ['4 Oak St 38104', '4 Oak Street, Memphis'], ['1200 Old Highway 70 S, Nashville', '1200 Old Hwy 70 South'], ['1234 5th Ave A', '1234 5th Avenue Unit A, Nashville']]) assert.equal(key(a), key(b), `${a} / ${b}`)
   assert.equal(key('4 Oak St', 'Shelby County'), key('4 Oak St', 'shelby'))
 })
 test('different houses never match', () => {
   for (const [a, b] of [['4 Oak St', '4 Oak Dr'], ['4 Oak St', '14 Oak St'], ['12 N Main St', '12 S Main St'], ['9 Park Ave Apt 3', '9 Park Ave Apt 4'], ['9 Park Ave Apt 3', '9 Park Ave'],
-    ['4 Main St E', '4 Main St W'], ['4 Oak Hill', '4 Oak'], ['6 Avenue A', '6 Avenue B']]) assert.notEqual(key(a), key(b), `${a} / ${b}`)
+    ['4 Main St E', '4 Main St W'], ['4 Oak Hill', '4 Oak'], ['1234 5th Ave A', '1234 5th Ave B'], ['1200 Old Hwy 70 N', '1200 Old Hwy 70 S'], ['1200 Old Hwy 70', '1200 Old Hwy 96'], ['1234 5th Ave A, Nashville', '1234 5th Ave'], ['6 Avenue A', '6 Avenue B']]) assert.notEqual(key(a), key(b), `${a} / ${b}`)
   assert.notEqual(key('4 Oak St', 'shelby'), key('4 Oak St', 'davidson'))
 })
 test('an address without a real house number is never grouped', () => {
@@ -45,11 +45,11 @@ test('disagreements are said out loud; small differences and blanks are not', ()
 })
 
 test('an opt-out or a letter under either record holds for the house', async () => {
-  const run = async ({ activities = [], staged = {} }) => {
+  const run = async ({ activities = [], staged = {}, closed = [] }) => {
     const seen = []
-    const tables = { homeowner_requests_staging: [{ id: 'a' }, { id: 'b', ...staged }], homeowner_requests: [], dialer_activities: activities }
+    const tables = { homeowner_requests_staging: [{ id: 'a' }, { id: 'b', ...staged }], homeowner_requests: [], dialer_activities: activities, dialer_lead_workflow: closed }
     const db = { from: (t) => { let rows = tables[t]; const q = { select: () => q, order: () => q, limit: () => q,
-      in: (k, v) => { rows = rows.filter((r) => v.includes(r[k])); return q }, eq: (k, v) => { if (k === 'outcome') rows = rows.filter((r) => r[k] === v); return q },
+      in: (k, v) => { rows = rows.filter((r) => v.includes(r[k])); return q }, eq: (k, v) => { if (k === 'outcome' || k === 'status') rows = rows.filter((r) => r[k] === v); return q },
       like: () => { rows = rows.filter((r) => r.notes?.startsWith('Mail letter')); return q }, then: (ok) => ok({ data: rows, error: null }) }; return q } }
     const mod = { exports: {} }
     const stubs = { 'server-only': {}, '@/lib/supabase-admin': { supabaseAdmin: db },
@@ -64,5 +64,7 @@ test('an opt-out or a letter under either record holds for the house', async () 
   assert.equal((await run({})).doNotContact, false)
   assert.equal((await run({ activities: [{ listing_slug: 'kb', outcome: 'do_not_call' }] })).doNotContact, true)
   assert.equal((await run({ staged: { dnc: true } })).doNotContact, true)
+  assert.equal((await run({})).closedLost, false)
+  assert.equal((await run({ closed: [{ listing_slug: 'kb', status: 'closed_lost' }] })).closedLost, true)
   assert.deepEqual([...(await run({ activities: [{ listing_slug: 'kb', notes: 'Mail letter first', occurred_at: 'x' }] })).mailed], ['first'])
 })
