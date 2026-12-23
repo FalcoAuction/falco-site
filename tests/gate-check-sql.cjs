@@ -26,7 +26,9 @@ const ok = (value, label) => { assert(value, label); passed++ }
     property_value numeric, mortgage_balance numeric, alternate_phones jsonb, phone_metadata jsonb, raw_payload jsonb, trustee_sale_date date, distress_type text, admin_notes text`
   await c.query(`create role anon; create role authenticated; create role service_role bypassrls;
     create table homeowner_requests_staging (${lead}, bot_source text, staging_status text default 'pending', rejection_reason text, staged_at timestamptz default now(), reviewed_by text, reviewed_at timestamptz);
-    create table homeowner_requests (${lead}, source text, status text, last_contacted_at timestamptz, skiptrace_fetched_at timestamptz, sale_date_last_seen_at timestamptz, submitted_at timestamptz, updated_at timestamptz);`)
+    create table homeowner_requests (${lead}, source text, status text, last_contacted_at timestamptz, skiptrace_fetched_at timestamptz, sale_date_last_seen_at timestamptz, submitted_at timestamptz, updated_at timestamptz);
+    -- Required in production, and promote_staged_lead writes it from the staged row.
+    alter table homeowner_requests alter column admin_notes set default '', alter column admin_notes set not null;`)
   await c.query(block('20261108_lead_opportunities.sql', 'CREATE TABLE public.lead_opportunities', '\n);'))
   for (const [file, name] of [['20261122_nashville_code_evidence.sql', 'nashville_code_disposition'], ['20261123000100_mackie_notice_visibility.sql', 'mackie_notice_hold'],
     ['20261123000400_herald_elapsed_sale.sql', 'herald_elapsed_sale_date'], ['20261127000100_code_severity_other_cities.sql', 'lead_code_severity'],

@@ -51,9 +51,9 @@ begin
     select array_agg(t.id), array_agg(t.key) into ids, keys from _gate_cases t;
 
     insert into public.homeowner_requests_staging (id, bot_source, pipeline_lead_key, distress_type, property_address, county, full_name, phone,
-      property_value, mortgage_balance, trustee_sale_date, staging_status, staged_at, raw_payload, phone_metadata)
+      property_value, mortgage_balance, trustee_sale_date, staging_status, staged_at, raw_payload, phone_metadata, admin_notes)
     select t.id, t.bot_source, t.key, t.distress_type, t.address, 'Davidson', 'Casey Testowner', '6155550110',
-      300000, 100000, t.sale_date, 'pending', now(), t.payload, t.metadata from _gate_cases t;
+      300000, 100000, t.sale_date, 'pending', now(), t.payload, t.metadata, 'Safety check' from _gate_cases t;
     if (select count(*) from public.homeowner_requests_staging s where s.id = any(ids)) <> cardinality(ids) then
       raise exception 'the test leads were not stored';
     end if;
