@@ -4,7 +4,7 @@ import "server-only"
 // and the lead checks.
 //
 // Two reviewers, one path. "legacy" is /api/sms/approve-draft exactly as it
-// was. "crm" is the CRM review (lead page call card, /crm/drafts) and is
+// was, plus the opt-outs of the whole address. "crm" is the CRM review (lead page call card, /crm/drafts) and is
 // stricter, never looser: Central quiet hours plus its existing earlier
 // winter cutoff, and the lead check reads every do-not-call signal the click
 // to call reads (live and staging flags, registry flags on the number, a
@@ -21,6 +21,7 @@ import { getLead } from "@/lib/crm-data"
 import { contactHoldReason } from "@/lib/lead-contact"
 import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
 import { dncReason, quietHours } from "@/lib/crm-calls"
+import { houseRefusal } from "@/lib/house-opt-outs"
 import { dncInputs, textedStop, isCallFollowUpDraft } from "@/lib/crm-calls-server"
 import type { ApprovalDeps, DraftRow, Refusal, SequenceRow } from "@/lib/sms-draft-approval"
 
@@ -29,8 +30,8 @@ export function legacyQuietHourCT(now = new Date()): boolean {
   return quietHours(now)
 }
 
-/** The original approve-draft lead check, unchanged. */
-export async function legacyLeadBlock(slug: string): Promise<Refusal | null> {
+/** The original approve-draft lead check, plus every opt-out at the address. */
+export async function legacyLeadBlock(slug: string, toPhone: string): Promise<Refusal | null> {
   if (!supabaseAdmin) return { status: 503, error: "db not configured" }
   const { data: lead, error } = await supabaseAdmin
     .from("homeowner_requests")
@@ -43,7 +44,15 @@ export async function legacyLeadBlock(slug: string): Promise<Refusal | null> {
   if (hold) return { status: 409, error: `Trustee notice on hold (${hold}).` }
   const pm = (lead?.phone_metadata ?? {}) as Record<string, unknown>
   if (pm["dnc"] === true || pm["dnc"] === "true") return { status: 403, error: "Lead is DNC-flagged. Not sending." }
-  return null
+  return houseBlock(slug, toPhone)
+}
+
+/** An opt-out under any record of the address. Unreadable means refused. */
+async function houseBlock(slug: string, toPhone: string): Promise<Refusal | null> {
+  try {
+    const refusal = await houseRefusal(slug, toPhone)
+    return refusal ? { status: 403, error: refusal } : null
+  } catch { return { status: 503, error: "Could not verify do-not-call flags." } }
 }
 
 /** Every signal that says this owner must not be texted at this number. */
@@ -66,6 +75,8 @@ export async function crmLeadBlock(slug: string, toPhone: string): Promise<Refus
   if (dnc) return { status: 403, error: `Do not contact. ${dnc}` }
   try { if (await textedStop(toPhone)) return { status: 403, error: "This number texted us to stop." } } catch { return { status: 503, error: "Could not verify do-not-call flags." } }
   if (((seq.data ?? []) as { status: string }[]).some((s) => s.status === "opted_out")) return { status: 403, error: "This owner opted out of texts." }
+  const house = await houseBlock(slug, toPhone)
+  if (house) return house
   const staging = rows.find((r) => r.staging_status !== "rejected") ?? rows[0]
   if (staging) {
     const data = await getLead(staging.id)
@@ -95,7 +106,7 @@ export function approvalDeps(o: { host: string; mode: "legacy" | "crm" }): Appro
     },
     leadBlock: async (slug, toPhone) => !outreachEnabled()
       ? { status: 409, error: OUTREACH_DISABLED }
-      : (o.mode === "crm" ? crmLeadBlock(slug, toPhone) : legacyLeadBlock(slug)),
+      : (o.mode === "crm" ? crmLeadBlock(slug, toPhone) : legacyLeadBlock(slug, toPhone)),
     noLeadRefusal: () => !outreachEnabled() ? { status: 409, error: OUTREACH_DISABLED }
       : (o.mode === "crm" ? { status: 409, error: "This draft is not tied to a lead, so do-not-call cannot be verified. Not sending." } : null),
     claim: async (id, body) => {

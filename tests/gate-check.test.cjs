@@ -38,6 +38,11 @@ test('every gate holds what it must and passes the clean lead', async () => {
 })
 
 const L = 'src/lib/'
+// The lead's own checks and the whole-address check cover for each other, so each is
+// broken here with the other switched off.
+const HOUSE_OFF = [L + 'house-opt-outs.ts', 'if (!supabaseAdmin) throw new Error("Database unavailable")\n  const keys', 'return new Map()\n  const keys'], NUMBER_OFF = [L + 'house-opt-outs.ts', 'return d.length === 10 && (await stoppedNumbers([d])).size', 'return false']
+const ALONE = new Set(['calls: lead flag', 'calls: logged', 'calls: STOP', 'calls: failed read ignored', 'texts: lead flag', 'texts: STOP', 'texts: drip opt-out', 'texts: old page flag', 'sheet: lead flag', 'sheet: failed read ignored'])
+const H = L + 'house-opt-outs.ts'
 const BROKEN = [
   ['letters: opt-out', L + 'mail-letters.ts', 'if (lead.doNotContact) return', 'if (false) return', /^Letters: a do-not-call lead was not held/],
   ['letters: logged opt-out', L + 'mail-letters-server.ts', 'noContact.add(r.listing_slug)', 'void r', /^Letters: a lead with a logged do-not-call request was not held/],
@@ -77,11 +82,23 @@ const BROKEN = [
   ['sheet: history', L + 'call-sheet.ts', '!finished.has(l.pipeline_lead_key)', 'true', /^Sunday call sheet: a closed lead was not held/],
   ['sheet: past sale', L + 'call-sheet.ts', '.gte("trustee_sale_date", today)', '', /^Sunday call sheet: a lead whose sale date has passed was not held/],
   ['sheet: failed read ignored', L + 'call-sheet.ts', 'if (refused.error || closed.error)', 'if (false)', /^Sunday call sheet: a lead was cleared while dialer_activities/],
+  ['house: calls', L + 'crm-call-target.ts', ' ?? await houseRefusal(slug)', '', /^Calls: a house whose other record opted out was not held/],
+  ['house: calls, texted opt-out state', L + 'crm-call-target.ts', ' ?? await houseRefusal(slug)', '', /^Calls: an owner who opted out of texts was not held/],
+  ['house: texts', L + 'sms-draft-approval-server.ts', 'if (house) return house', '', /^Texts: a house whose other record opted out was not held/],
+  ['house: old approval page', L + 'sms-draft-approval-server.ts', 'return houseBlock(slug, toPhone)', 'return null', /^Texts, old approval page: a house whose other record opted out was not held/],
+  ['house: old approval page, STOP', L + 'sms-draft-approval-server.ts', 'return houseBlock(slug, toPhone)', 'return null', /^Texts, old approval page: a number that texted STOP was not held/],
+  ['house: sheet, other record', L + 'call-sheet.ts', '!optedOut.has(l.pipeline_lead_key)', 'true', /^Sunday call sheet: a house whose other record opted out was not held/],
+  ['house: sheet, STOP', L + 'call-sheet.ts', '!optedOut.has(l.pipeline_lead_key)', 'true', /^Sunday call sheet: a number that texted STOP was not held/],
+  ['house: address lookup', H, 'sameHouse(h, n.house)', 'false', /^Sunday call sheet: a house whose other record opted out was not held/],
+  ['house: refuses everyone', H, 'sameHouse(h, n.house)', 'true', /^Sunday call sheet: the clean lead is missing/],
+  ['house: failed address read', H, 'if (error || !Array.isArray(data)) throw new Error("Unable to read the records of this address")', 'if (!Array.isArray(data)) return out', /^Sunday call sheet: a lead was cleared while homeowner_requests_staging could not be read/],
+  ['house: failed text read', H, 'if (error) throw new Error("Unable to read text history")', '', /^Sunday call sheet: a lead was cleared while sms_messages could not be read/],
+  ['house: failed history read', H, 'if (error) throw new Error("Unable to read contact history")', '', /^Sunday call sheet: a lead was cleared while sms_outreach_state could not be read/],
   ['promotion: no house number', L + 'promotion-gate.ts', 'if (!hasUsableAddress(row.property_address)) return false', '', /^Promotion: an address with no house number was not held/],
   ['promotion: refuses everyone', L + 'promotion-gate.ts', 'if (!hasUsableContact(row)) return false', 'return false', /^Promotion: the clean lead was refused/],
 ]
 for (const [name, file, from, to, expected, env] of BROKEN) test(`a broken gate is reported: ${name}`, async () => {
-  const found = await problems([[file, from, to]], { env })
+  const found = await problems([[file, from, to], ...(ALONE.has(name) ? [HOUSE_OFF, NUMBER_OFF] : [])], { env })
   assert.ok(found.some((p) => expected.test(p)), JSON.stringify(found, null, 1))
 })
 

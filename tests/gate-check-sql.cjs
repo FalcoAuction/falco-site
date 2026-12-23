@@ -37,7 +37,8 @@ const ok = (value, label) => { assert(value, label); passed++ }
   await c.query(block('20261123000100_mackie_notice_visibility.sql', 'create or replace view public.crm_ranked_opportunities', "'mackie_wolf_trustee';"))
   await c.query(block('20261123000400_herald_elapsed_sale.sql', 'create or replace view public.crm_visible_opportunities', "eligible where o.bot_source = 'hamilton_county_herald';"))
   for (const file of ['20261123000500_church_closure_research.sql', '20261128000100_staging_suppression.sql', '20261128000200_current_code_cases.sql', '20261128000300_pretrace_invalidation.sql',
-    '20261224000200_check_safety_gates.sql', '20261224000200_check_safety_gates.sql']) await c.query(sql(file))
+    '20261224000200_check_safety_gates.sql', '20261224000200_check_safety_gates.sql',
+    '20261224000600_promote_without_notes.sql', '20261224000600_promote_without_notes.sql']) await c.query(sql(file))
   await c.query('grant all on all tables in schema public to service_role; grant execute on all functions in schema public to service_role; revoke all on function check_safety_gates() from public, anon, authenticated; grant execute on function check_safety_gates() to service_role')
 
   // The site calls it as service_role, and nobody else can.
@@ -81,6 +82,25 @@ const ok = (value, label) => { assert(value, label); passed++ }
   await breakRule('refresh_lead_quality()', 'WHERE cardinality(g.reasons) = 0 AND', 'WHERE', /no longer reads as dropping held leads/)
   await breakRule('refresh_lead_quality()', "WHERE s.staging_status <> 'rejected'", '', /no longer reads as skipping rejected/)
   assert.deepEqual((await check()).failures, [])
+
+  // A lead with no notes is promoted, and the check notices if that stops.
+  const promoteText = (await c.query(`select pg_get_functiondef('${promote}'::regprocedure) t`)).rows[0].t
+  const noNotes = async () => (await c.query("insert into homeowner_requests_staging (pipeline_lead_key, property_address, bot_source, admin_notes) values (gen_random_uuid()::text, '1 No Notes St', 'x', null) returning id")).rows[0].id
+  const promoted = (await c.query('select promote_staged_lead($1, $2) r', [await noNotes(), 'test'])).rows[0].r
+  ok(promoted.ok === true, 'a lead with no notes is promoted')
+  ok((await c.query('select admin_notes n from homeowner_requests')).rows[0].n === '', 'with empty notes')
+  await c.query(promoteText.replace("COALESCE(v_staged.admin_notes, '')", 'v_staged.admin_notes'))
+  const old = await check()
+  ok(/admin_notes/.test(old.error) && old.left_behind === false, 'the check reports the old promotion bug')
+  await assert.rejects(c.query('select promote_staged_lead($1, $2)', [await noNotes(), 'test']), /admin_notes/); passed++
+  await c.query(promoteText)
+  await c.query('delete from homeowner_requests; delete from homeowner_requests_staging')
+
+  // The opt-out check looks records up by house number; the index must serve it.
+  await c.query("insert into homeowner_requests_staging (property_address) select (i % 9000 + 1) || ' Test St' from generate_series(1, 60000) i; analyze homeowner_requests_staging")
+  const plan = (await c.query(`explain select id from homeowner_requests_staging where property_address ilike '104 %' or property_address ilike '4021 %'`)).rows.map((r) => r['QUERY PLAN']).join(' ')
+  ok(/address_prefix/.test(plan) && !/Seq Scan/.test(plan), plan)
+  await c.query('truncate homeowner_requests_staging')
 
   // A crash half way: the answer is an error, never a pass, and nothing stays.
   const text = (await c.query(`select pg_get_functiondef('${promote}'::regprocedure) t`)).rows[0].t

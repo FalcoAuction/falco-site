@@ -14,6 +14,7 @@ function load(file, stubs = {}) {
   const req = (id) => {
     if (id in stubs) return stubs[id]
     if (id === '@/lib/message-guards') return { outreachEnabled: () => true }
+    if (id === '@/lib/house-opt-outs') return { houseRefusal: async () => null }
     if (id === '@/lib/paid-data') return { paidDataEnabled: async () => false }
     if (id.startsWith('@/')) throw new Error(`unstubbed import ${id}`)
     return require(id)
@@ -93,7 +94,7 @@ test('the CRM route and the old route call the same functions; the send is sendT
   }
   assert.match(crm, /mode: "crm"/); assert.match(old, /mode: "legacy"/)
   // the CRM mode never relaxes a check
-  assert.match(server, /o\.mode === "crm" \? crmLeadBlock\(slug, toPhone\) : legacyLeadBlock\(slug\)/)
+  assert.match(server, /o\.mode === "crm" \? crmLeadBlock\(slug, toPhone\) : legacyLeadBlock\(slug, toPhone\)/)
 })
 
 test('a do-not-call or opted-out lead blocks the send; nothing goes out, the draft stays pending', async () => {

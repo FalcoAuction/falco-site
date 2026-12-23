@@ -67,7 +67,7 @@ export function standInDatabase(tables: StandInTables, failing: string | null = 
       select: (c = "*", o: { count?: string; head?: boolean } = {}) => { columns = c; count = Boolean(o.count); head = Boolean(o.head); return q },
       not: (c: string, op: string, b: unknown) => add(c, op, b, true),
       or: (text: string) => {
-        const parts = text.split(",").map((p) => p.match(/^([\w>-]+)\.(not\.)?(is|eq)\.([^()]+)$/) ?? fault(`or(${text})`))
+        const parts = text.split(",").map((p) => p.match(/^([\w>-]+)\.(not\.)?(is|eq|ilike)\."?([^()"]+)"?$/) ?? fault(`or(${text})`))
         filters.push((r) => parts.some(([, c, not, op, b]) => { const t = test(op, value(r, c), b); return t !== null && t !== Boolean(not) }))
         return q
       },

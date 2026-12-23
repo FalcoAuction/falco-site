@@ -319,6 +319,7 @@ function inboundWorld(o = {}) {
       '@/lib/supabase-admin': { supabaseAdmin: db }, '@/lib/crm-calls': smsCalls,
       '@/lib/trustee-notice': { trusteeNoticeHold: (pm) => pm?.hold || null },
       '@/lib/sms-outreach': { settleSequenceOnInbound: async (...args) => w.settled.push(args) },
+      '@/lib/house-opt-outs': { houseRefusal: async () => null },
       '@/lib/paid-data': { paidDataEnabled: async () => true },
       '@/lib/falco-sales-brain': { FALCO_SALES_BRAIN_SYSTEM_PROMPT: 'Synthetic', buildLeadContext: () => ({}), buildComposeUserMessage: () => 'Synthetic' },
     },

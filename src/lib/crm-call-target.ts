@@ -7,6 +7,7 @@ import { getLead } from "@/lib/crm-data"
 import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
 import { contactHoldReason, leadPhones } from "@/lib/lead-contact"
 import { dncReason, pickLeadPhone } from "@/lib/crm-calls"
+import { houseRefusal } from "@/lib/house-opt-outs"
 import { dncInputs, ownerLabel, textedStop } from "@/lib/crm-calls-server"
 
 export type CallTarget = { slug: string | null; stagingId: string | null; phone: string | null; holdReason: string | null; dnc: string | null; label: string; needsSlug: boolean; inbox?: { kind: string; id: string } }
@@ -29,7 +30,7 @@ export async function leadTarget(id: string, requested: unknown): Promise<CallTa
     try {
       const inputs = await dncInputs(slug)
       dnc = dncReason({ dialed: phone, primary: data.lead.phone, metadata: inputs.metadata, alternatePhones: data.lead.alternate_phones, doNotCallLogged: inputs.doNotCallLogged })
-        ?? (await textedStop(phone) ? STOP_REASON : null)
+        ?? (await textedStop(phone) ? STOP_REASON : null) ?? await houseRefusal(slug)
     } catch {
       return { error: "Could not verify do-not-call flags.", status: 503 }
     }

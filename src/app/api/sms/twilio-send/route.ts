@@ -39,6 +39,7 @@ import { getDialerOrOperatorSession } from "@/lib/dialer-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { quietHours } from "@/lib/crm-calls"
 import { outreachEnabled, OUTREACH_DISABLED, reserveSmsAttempt } from "@/lib/message-guards"
+import { houseRefusal } from "@/lib/house-opt-outs"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -166,6 +167,10 @@ export async function POST(req: NextRequest) {
         { status: 403 }
       )
     }
+    try {
+      const refusal = await houseRefusal(slug, toPhone)
+      if (refusal) return NextResponse.json({ error: refusal }, { status: 403 })
+    } catch { return NextResponse.json({ error: "Could not verify do-not-call flags." }, { status: 503 }) }
   }
 
   // ───── Send via Twilio REST API ────────────────────────────────────
