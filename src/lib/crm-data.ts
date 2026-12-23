@@ -20,6 +20,7 @@ import { distressTypeLabel } from "@/lib/dialer-types"
 import { getWorkflow, listActivities } from "@/lib/dialer-data"
 import type { RoutedTag } from "@/lib/partner-routing"
 import { routedLeadIds, routedTags } from "@/lib/partner-routing-server"
+import { combineSameProperty, groupSameProperty, withFile, type Member, type OnFile, type OtherRecord } from "@/lib/same-property"
 
 export type Opportunity = {
   rank: number; staging_id: string; bot_source: string; distress_type: string | null; county: string | null
@@ -31,7 +32,9 @@ export type LeadRow = Opportunity & { slug: string | null; status: DialerStatus 
   /** A phone on file. Without one the lead waits for paid skip tracing. */
   has_phone: boolean
   /** Latest hand-off to an auction firm (lead_partner_routings), if any. */
-  routed?: RoutedTag | null }
+  routed?: RoutedTag | null
+  /** Other ranked records of the same property, combined into this row. */
+  others?: OtherRecord[] }
 
 // Saved views, Close-style: each is a filter you work top to bottom.
 // crm_visible_opportunities holds ranked rows only, so a city code case found
@@ -202,6 +205,43 @@ async function attachWorkflow(opps: Opportunity[], existingWorkflow = false): Pr
   })
 }
 
+type Ranked = Member & { fit_label: string }
+
+/** The day's ranked list in brief (about 700 rows), read once per request.
+ *  Null when it cannot be read. */
+const rankedToday = cache(async (day: string): Promise<Ranked[] | null> => {
+  const seen: Ranked[] = []
+  // The API returns at most 1,000 rows a request, whatever the limit says.
+  for (let from = 0; ; from += 1000) {
+    const r = await supabaseAdmin!.from("crm_visible_opportunities").select("staging_id,rank,bot_source,fit_label,sale_date,county,property_address,property_value")
+      .not("bot_source", "in", researchSourceFilter).eq("captured_on", day).order("staging_id").range(from, from + 999)
+    if (r.error) return null
+    seen.push(...((r.data ?? []) as unknown as Ranked[]))
+    if ((r.data?.length ?? 0) < 1000) break
+  }
+  const holds = await noticeHolds()
+  return seen.filter((x) => !holds.stagingIds.has(x.staging_id)).map((x) => codeCaseSource(x.bot_source) ? { ...x, sale_date: null } : x)
+})
+
+const sameProperty = cache(async (day: string) => groupSameProperty(await rankedToday(day) ?? []))
+
+async function filesOf(ids: string[]): Promise<Map<string, OnFile>> {
+  const out = new Map<string, OnFile>()
+  for (let i = 0; i < ids.length; i += 80) {
+    const { data, error } = await supabaseAdmin!.from("homeowner_requests_staging").select("id,phone,pipeline_lead_key").in("id", ids.slice(i, i + 80))
+    // The keys carry do-not-contact history, so a failed read must not pass as none.
+    if (error) throw new Error(error.message)
+    for (const r of (data ?? []) as { id: string; phone: string | null; pipeline_lead_key: string | null }[]) out.set(r.id, { slug: r.pipeline_lead_key, has_phone: Boolean((r.phone ?? "").trim()) })
+  }
+  return out
+}
+
+async function onePerProperty(day: string, rows: LeadRow[]): Promise<LeadRow[]> {
+  const groups = await sameProperty(day)
+  const ids = [...new Set(rows.flatMap((r) => (groups.get(r.staging_id) ?? []).map((m) => m.staging_id)))]
+  return ids.length ? combineSameProperty(rows, groups, await filesOf(ids)) : rows
+}
+
 // Filter each ordered workflow page before applying the visible-list limit.
 const workingSlugs = cache(async () => {
   const slugs: string[] = []
@@ -283,11 +323,15 @@ export async function listLeads(view: ViewKey, opts: { county?: string; q?: stri
   q = view === "soon" ? q.order("sale_date").order("rank") : q.order("rank")
   const limit = opts.limit ?? 200
   q = q.order("staging_id")
-  const rows: LeadRow[] = []
+  // A combined pair leaves the page a row short, and callers read a short
+  // page as the last one, so the limit counts properties.
+  const read: LeadRow[] = []
+  let rows: LeadRow[] = []
   for (let offset = 0; rows.length < limit; offset += limit) {
     const { data, error } = await q.range(offset, offset + limit - 1)
     if (error) return { day, rows: [], error: error.message }
-    rows.push(...await attachWorkflow((data ?? []) as Opportunity[]))
+    read.push(...await attachWorkflow((data ?? []) as Opportunity[]))
+    rows = await onePerProperty(day, read)
     if ((data?.length ?? 0) < limit) break
   }
   return { day, rows: rows.slice(0, limit) }
@@ -295,29 +339,31 @@ export async function listLeads(view: ViewKey, opts: { county?: string; q?: stri
 
 export async function viewCounts(day: string | null): Promise<Partial<Record<ViewKey, number>>> {
   if (!supabaseAdmin || !day) return {}
-  // The API returns at most 1,000 rows a request, whatever the limit says.
-  const seen: { staging_id: string }[] = []
-  for (let from = 0; ; from += 1000) {
-    const r = await supabaseAdmin.from("crm_visible_opportunities").select("staging_id,bot_source,fit_label,sale_date,county").not("bot_source", "in", researchSourceFilter).eq("captured_on", day).order("staging_id").range(from, from + 999)
-    if (r.error) return {}
-    seen.push(...(r.data ?? []))
-    if ((r.data?.length ?? 0) < 1000) break
-  }
-  const holds = await noticeHolds()
-  const all = seen.filter(x => !holds.stagingIds.has(x.staging_id)) as unknown as { bot_source: string; fit_label: string; sale_date: string | null; county: string | null }[]
+  const ranked = await rankedToday(day)
+  if (!ranked) return {}
+  const groups = await sameProperty(day)
   const fl = new Set(FL_COUNTIES)
-  const rows = all.filter((x) => !fl.has(x.county ?? ""))
+  // Each view counts a property once, as its list shows it.
+  const seen = new Set<string>()
+  const add = (view: ViewKey, x: Ranked) => {
+    const id = `${view}|${groups.get(x.staging_id)?.[0].staging_id ?? x.staging_id}`
+    if (seen.has(id)) return
+    seen.add(id)
+    c[view] = (c[view] ?? 0) + 1
+  }
   const today = isoDay(new Date()), soon = isoDay(addDays(14))
-  const c: Partial<Record<ViewKey, number>> = { all: rows.length, soon: 0, foreclosure: 0, estate: 0, tax: 0, court: 0, bankruptcy: 0, code: 0,
-    florida: all.length - rows.length }
-  for (const x of rows) {
-    if (!codeCaseSource(x.bot_source) && x.sale_date && x.sale_date >= today && x.sale_date <= soon) c.soon!++
-    if (x.fit_label.startsWith("Foreclosure")) c.foreclosure!++
-    else if (x.fit_label.startsWith("Estate")) c.estate!++
-    else if (x.fit_label === "Tax sale") c.tax!++
-    else if (x.fit_label.startsWith("Court")) c.court!++
-    else if (x.fit_label.startsWith("Bankruptcy")) c.bankruptcy!++
-    else if (x.fit_label.startsWith("Code violation")) c.code!++
+  const c: Partial<Record<ViewKey, number>> = { all: 0, soon: 0, foreclosure: 0, estate: 0, tax: 0, court: 0, bankruptcy: 0, code: 0,
+    florida: 0 }
+  for (const x of ranked) {
+    if (fl.has(x.county ?? "")) { add("florida", x); continue }
+    add("all", x)
+    if (!codeCaseSource(x.bot_source) && x.sale_date && x.sale_date >= today && x.sale_date <= soon) add("soon", x)
+    if (x.fit_label.startsWith("Foreclosure")) add("foreclosure", x)
+    else if (x.fit_label.startsWith("Estate")) add("estate", x)
+    else if (x.fit_label === "Tax sale") add("tax", x)
+    else if (x.fit_label.startsWith("Court")) add("court", x)
+    else if (x.fit_label.startsWith("Bankruptcy")) add("bankruptcy", x)
+    else if (x.fit_label.startsWith("Code violation")) add("code", x)
   }
   return c
 }
@@ -340,6 +386,15 @@ export async function mathSheetIdFor(slug: string | null): Promise<string | null
   if (!supabaseAdmin || !slug) return null
   const r = await supabaseAdmin.from("homeowner_requests").select("id").eq("pipeline_lead_key", slug).limit(1)
   return (r.data?.[0] as { id: string } | undefined)?.id ?? null
+}
+
+/** The other ranked records of this lead's property. */
+export async function otherRecords(id: string): Promise<OtherRecord[]> {
+  const day = supabaseAdmin ? await latestOpportunityDay() : null
+  const others = day ? ((await sameProperty(day)).get(id) ?? []).filter((m) => m.staging_id !== id) : []
+  if (!others.length) return []
+  const files = await filesOf(others.map((m) => m.staging_id))
+  return others.map((m) => withFile(m, files))
 }
 
 export async function getLead(id: string): Promise<{ metroDisposition: string | null; noticeHold: string | null; lead: StagedLead; opp: Opportunity | null; workflow: DialerWorkflow | null; activities: DialerActivity[] } | null> {
@@ -418,7 +473,7 @@ export async function getToday(reviewSales = true): Promise<TodayData> {
   return {
     due: dueRows.filter(d => !holds.slugs.has(d.listing_slug) && !where.get(d.listing_slug)?.hold && !metroHeld(metro, where.get(d.listing_slug)?.id ?? "")).map((d) => ({ slug: d.listing_slug, status: d.status, next_action: d.next_action, next_action_at: d.next_action_at, summary_notes: d.summary_notes ?? "",
       staging_id: where.get(d.listing_slug)?.id ?? null, address: where.get(d.listing_slug)?.address ?? null })),
-    sales: reviewSales ? await attachWorkflow((sales.data ?? []) as Opportunity[]) : [],
+    sales: reviewSales && day ? await onePerProperty(day, await attachWorkflow((sales.data ?? []) as Opportunity[])) : [],
     recent: recentRows.filter(r => !researchHeld(where.get(r.listingSlug)?.bot_source, where.get(r.listingSlug)?.id, rankedCases)).map((r) => ({ ...r, staging_id: where.get(r.listingSlug)?.id ?? null, address: where.get(r.listingSlug)?.address ?? null })),
     quality,
     outreach: { sentToday: sent.count ?? 0, suppressed: supp.count ?? 0, contacts: contacts.count ?? 0 },

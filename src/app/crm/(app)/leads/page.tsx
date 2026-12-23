@@ -165,7 +165,7 @@ function RankedTable({ rows }: { rows: LeadRow[] }) {
           <RowLink key={r.staging_id} href={`/crm/leads/${r.staging_id}`}>
             <td>
               <div className="primary-cell">{r.property_address}</div>
-              <div className="secondary">{titleCase(r.owner_name) || "Owner unknown"} · {titleCase(r.county)}</div>
+              <div className="secondary">{titleCase(r.owner_name) || "Owner unknown"} · {titleCase(r.county)}{r.others?.length ? ` · ${r.others.length + 1} records` : ""}</div>
             </td>
             <td className="hide-sm"><span className="crm-muted">{r.fit_label}</span></td>
             <td><StatusPill status={r.status} /><RoutedPill routed={r.routed} /></td>

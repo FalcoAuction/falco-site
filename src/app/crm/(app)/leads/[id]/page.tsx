@@ -21,7 +21,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { aircraftAsset } from "@/lib/aircraft-evidence"
 import { memphisValuation, shelbyEstimateSource } from "@/lib/memphis-valuation"
-import { PP_LANE_LABEL, addressText, getLead, mathSheetIdFor, type AircraftTag, type LaneTag, type OperatorContents } from "@/lib/crm-data"
+import { PP_LANE_LABEL, addressText, getLead, mathSheetIdFor, otherRecords, type AircraftTag, type LaneTag, type OperatorContents } from "@/lib/crm-data"
 import { CHANNEL_LABELS, OUTCOME_LABELS, NEXT_ACTION_LABELS, distressTypeLabel } from "@/lib/dialer-types"
 import { Icon } from "@/app/crm/icons"
 import { Head, SalePill, StatusPill, money, relTime, shortDate, titleCase } from "@/app/crm/ui"
@@ -42,6 +42,7 @@ import { listRoutings } from "@/lib/partner-routing-server"
 import { RoutingCard } from "./routing-card"
 import { getBrain } from "@/lib/crm-brain-server"
 import { brainForLead } from "@/lib/crm-brain"
+import { disagreements } from "@/lib/same-property"
 
 export const dynamic = "force-dynamic"
 
@@ -180,6 +181,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     }) : []
   const PILOT_TONE: Record<string, string> = { first_trace_review: "green", professional_relationship: "blue", research_hold: "amber", removed: "" }
 
+  const others = opp ? await otherRecords(lead.id) : []
+
   return (
     <>
       <Head title={lead.property_address ?? (estate?.docket ? "Estate case " + estate.docket : "Lead")}>
@@ -205,6 +208,15 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               {pilot?.routeReason ? <p>{pilot.routeReason}</p> : null}
               {pilot?.availability.firstCallQuestion && pilot.route !== "removed" ? <p><strong>Ask first:</strong> {pilot.availability.firstCallQuestion}</p> : null}
               {check ? <p><strong>Before paid trace: {check.label}.</strong> {check.reason}{check.queue === "verify_first" && check.fact ? ` Verify: ${check.fact}` : ""}</p> : null}
+            </div>
+          ) : null}
+
+          {others.length ? (
+            <div className="crm-lead-why">
+              <p><strong>Also on file for this property</strong></p>
+              {others.map((o) => <p key={o.staging_id}><Link href={`/crm/leads/${o.staging_id}`}>{titleCase(o.bot_source.replaceAll("_", " "))}</Link>
+                {`: ${money(o.property_value) || "not valued"}, ${o.sale_date ? `sale ${shortDate(o.sale_date)}` : "no sale date"}, ${o.has_phone ? "phone on file" : "no phone"}`}</p>)}
+              {disagreements({ property_value: lead.property_value, sale_date: opp?.sale_date ?? null }, others).map((d) => <p key={d}>{d}</p>)}
             </div>
           ) : null}
 

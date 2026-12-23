@@ -56,8 +56,11 @@ export async function mailQueue(query: MailQuery, env: Record<string, string | u
   if (listed.error) throw new Error(listed.error)
   const leads = listed.rows.slice(page * MAIL_PAGE_SIZE, limit)
   if (!leads.length) return { rows: [], hasMore: false }
-  const ids = leads.map((l) => l.staging_id)
-  const slugs = [...new Set(leads.map((l) => l.slug).filter(Boolean))] as string[]
+  // Every record of a house counts: an opt-out or a letter logged under one
+  // of them holds for the household.
+  const slugsOf = (l: (typeof leads)[number]) => [l.slug, ...(l.others ?? []).map((o) => o.slug)].filter((s): s is string => Boolean(s))
+  const ids = leads.flatMap((l) => [l.staging_id, ...(l.others ?? []).map((o) => o.staging_id)])
+  const slugs = [...new Set(leads.flatMap(slugsOf))]
 
   const [staged, live, optOuts, letters] = await Promise.all([
     supabaseAdmin.from("homeowner_requests_staging").select(STAGED_COLS).in("id", ids),
@@ -85,7 +88,8 @@ export async function mailQueue(query: MailQuery, env: Record<string, string | u
 
   const rows = leads.map((lead): MailRow => {
     const s = stagedOf.get(lead.staging_id)
-    const mailed = (lead.slug && mailedOf.get(lead.slug)) || []
+    const mailed = slugsOf(lead).flatMap((slug) => mailedOf.get(slug) ?? [])
+    const records = [s, ...(lead.others ?? []).map((o) => stagedOf.get(o.staging_id))]
     const ownerName = s?.owner_name_records ?? s?.full_name ?? lead.owner_name
     const propertyAddress = s?.property_address ?? lead.property_address
     const mailing: MailingCandidate[] = s ? [
@@ -107,7 +111,7 @@ export async function mailQueue(query: MailQuery, env: Record<string, string | u
       ownerName, propertyAddress, mailing,
       ownerOccupied: s?.owner_occupied === "true",
       saleDate: lead.sale_date,
-      doNotContact: flagged(s?.dnc) || flagged(s?.dnc_status) || (!!lead.slug && noContact.has(lead.slug)),
+      doNotContact: records.some((r) => flagged(r?.dnc) || flagged(r?.dnc_status)) || slugsOf(lead).some((slug) => noContact.has(slug)),
       closedLost: lead.status === "closed_lost",
       hold,
       mailed: mailed.map((m) => m.template),
