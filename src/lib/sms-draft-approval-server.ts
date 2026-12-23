@@ -21,7 +21,7 @@ import { getLead } from "@/lib/crm-data"
 import { contactHoldReason } from "@/lib/lead-contact"
 import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
 import { dncReason, quietHours } from "@/lib/crm-calls"
-import { dncInputs, isCallFollowUpDraft } from "@/lib/crm-calls-server"
+import { dncInputs, textedStop, isCallFollowUpDraft } from "@/lib/crm-calls-server"
 import type { ApprovalDeps, DraftRow, Refusal, SequenceRow } from "@/lib/sms-draft-approval"
 
 /** The legacy approval route uses the same DST-aware Central window. */
@@ -64,6 +64,7 @@ export async function crmLeadBlock(slug: string, toPhone: string): Promise<Refus
   const rows = (stage.data ?? []) as { id: string; alternate_phones: unknown; staging_status: string | null }[]
   const dnc = dncReason({ dialed: toPhone, primary: null, metadata: inputs.metadata, alternatePhones: rows.flatMap((r) => (Array.isArray(r.alternate_phones) ? r.alternate_phones : [])), doNotCallLogged: inputs.doNotCallLogged })
   if (dnc) return { status: 403, error: `Do not contact. ${dnc}` }
+  try { if (await textedStop(toPhone)) return { status: 403, error: "This number texted us to stop." } } catch { return { status: 503, error: "Could not verify do-not-call flags." } }
   if (((seq.data ?? []) as { status: string }[]).some((s) => s.status === "opted_out")) return { status: 403, error: "This owner opted out of texts." }
   const staging = rows.find((r) => r.staging_status !== "rejected") ?? rows[0]
   if (staging) {

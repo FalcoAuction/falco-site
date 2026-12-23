@@ -181,7 +181,22 @@ export async function GET(req: NextRequest) {
       return b.equity - a.equity
     })
 
-  const top = candidates.slice(0, leadLimit)
+  // Outcomes logged in the CRM live in the call history, not on the lead.
+  const slugs = candidates.map((l) => l.pipeline_lead_key).filter(Boolean) as string[]
+  const finished = new Set<string>()
+  for (let i = 0; i < slugs.length; i += 80) {
+    const part = slugs.slice(i, i + 80)
+    const [refused, closed] = await Promise.all([
+      supabaseAdmin.from("dialer_activities").select("listing_slug").eq("outcome", "do_not_call").in("listing_slug", part),
+      supabaseAdmin.from("dialer_lead_workflow").select("listing_slug").in("status", ["closed_lost", "closed_won"]).in("listing_slug", part),
+    ])
+    if (refused.error || closed.error) {
+      return NextResponse.json({ error: "Could not verify call history." }, { status: 500 })
+    }
+    for (const r of [...(refused.data ?? []), ...(closed.data ?? [])]) finished.add(r.listing_slug as string)
+  }
+  const callable = candidates.filter((l) => !l.pipeline_lead_key || !finished.has(l.pipeline_lead_key))
+  const top = callable.slice(0, leadLimit)
 
   // ── Pipeline pulse ───────────────────────────────────────────────
   const weekAgoIso = new Date(now - 7 * 86400000).toISOString()
@@ -198,7 +213,7 @@ export async function GET(req: NextRequest) {
   ])
   const stagedWeek = stagedRes.count ?? 0
   const promotedWeek = promotedRes.count ?? 0
-  const totalEquityAtRisk = candidates.reduce((s, l) => s + l.equity, 0)
+  const totalEquityAtRisk = callable.reduce((s, l) => s + l.equity, 0)
 
   // ── Email ────────────────────────────────────────────────────────
   const leadBlocks = top

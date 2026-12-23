@@ -8,7 +8,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ROUTING_OUTCOMES, ROUTING_OUTCOME_LABEL, ROUTING_OUTCOME_TONE, type Routing, type RoutingOutcome } from "@/lib/partner-routing"
 
-const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
+const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
 
 export function RoutingCard({ id, firms, history, ready }: { id: string; firms: { slug: string; name: string }[]; history: Routing[]; ready: boolean }) {
   const router = useRouter()

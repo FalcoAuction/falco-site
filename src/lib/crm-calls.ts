@@ -19,6 +19,10 @@ export const AI_CREATED_BY = "falco_ai"
 export const AI_NOTE_PREFIX = "[AI call log]"
 export const CALL_TZ = "America/Chicago"
 
+/** A text asking us to stop: a keyword first, or a plain request anywhere. */
+export const OPTOUT_RE =
+  /^\s*(stop|unsubscribe|optout|opt out|quit|cancel|end|remove|do not (text|contact|message))\b|\b(stop|quit) (texting|messaging|contacting|calling|bothering)\b|\b(do not|don['\u2019]?t) (text|contact|message|call) (me|us|this)\b/i
+
 // The outcomes a phone call can have: the dialer's own values, minus the
 // internal note. Typed against DialerOutcome so a rename breaks the build.
 export const CALL_OUTCOMES = [

@@ -195,7 +195,7 @@ function fakeDb(tables) {
     },
   }
 }
-function serverStubs({ metadata = [{}], logged = false, tables = {}, hold = null }) {
+function serverStubs({ metadata = [{}], logged = false, stopped = false, tables = {}, hold = null }) {
   return {
     'server-only': {},
     '@/lib/supabase-admin': { supabaseAdmin: fakeDb({ homeowner_requests_staging: [{ id: 'st1', alternate_phones: [], staging_status: 'staged' }], sms_outreach_state: [], ...tables }) },
@@ -205,7 +205,7 @@ function serverStubs({ metadata = [{}], logged = false, tables = {}, hold = null
     '@/lib/lead-contact': { contactHoldReason: () => hold },
     '@/lib/chattanooga-research': { rankedCodeCaseIds: async () => new Set() },
     '@/lib/crm-calls': calls,
-    '@/lib/crm-calls-server': { dncInputs: async () => ({ metadata, doNotCallLogged: logged }), isCallFollowUpDraft: async () => false },
+    '@/lib/crm-calls-server': { dncInputs: async () => ({ metadata, doNotCallLogged: logged }), textedStop: async () => { if (stopped === 'down') throw Error('down'); return stopped }, isCallFollowUpDraft: async () => false },
   }
 }
 
@@ -213,6 +213,8 @@ test('CRM lead check: do not call, registry, logged do_not_call, opted out, hold
   const check = (o) => load('src/lib/sms-draft-approval-server.ts', serverStubs(o)).crmLeadBlock('slug-1', OWNER)
   assert.equal(await check({}), null)
   assert.equal((await check({ metadata: [{ dnc: true }] })).status, 403)
+  assert.equal((await check({ stopped: true })).status, 403)
+  assert.equal((await check({ stopped: 'down' })).status, 503)
   assert.equal((await check({ metadata: [{}, { dnc_status: 'dnc' }] })).status, 403, 'staging flag counts too')
   assert.match((await check({ metadata: [{ batchdata_skip_trace: { all_phones: [{ phone: '6155550122', dnc: true }] } }] })).error, /registry/)
   assert.match((await check({ logged: true })).error, /do not call/)

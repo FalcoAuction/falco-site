@@ -251,7 +251,7 @@ test('legitimate inbox calls still reach the mocked bridge after form-source and
     const a = auth()
     const route = load('src/app/api/crm/calls/route.ts', { effects, env: { FALCO_OUTREACH_ENABLED: '1', TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'synthetic', TWILIO_FROM_NUMBER: '+16155550100', FALCO_OPERATOR_PHONE: '+16155550122' }, stubs: {
       '@/lib/admin-session': a.admin, '@/lib/supabase-admin': { supabaseAdmin: db }, '@/lib/crm-calls': { ...calls, quietHours: () => false },
-      '@/lib/crm-calls-server': { ownerLabel: () => 'Synthetic', insertCall: async () => 'synthetic-call', siteBase: () => ORIGIN,
+      '@/lib/crm-calls-server': { ownerLabel: () => 'Synthetic', insertCall: async () => 'synthetic-call', textedStop: async () => false, siteBase: () => ORIGIN,
         placeBridgeCall: async (o) => { placed.push(o); return { ok: true, sid: 'CAsynthetic' } }, updateCall: async () => {} },
     } })
     const res = await route.POST(request('/api/crm/calls', { cookie: a.cookie, body: { kind, inboxId: 'a1b2' } }))

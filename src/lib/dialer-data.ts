@@ -140,6 +140,20 @@ export async function listAllWorkflows(): Promise<Map<string, DialerWorkflow>> {
   return map
 }
 
+/** For callers that write back what they read. A failed read must not look
+ *  like a new lead: saving that default would erase the real history. */
+export async function readWorkflow(slug: string): Promise<DialerWorkflow> {
+  if (!supabaseAdmin) throw new Error("Database unavailable")
+  const { data, error } = await supabaseAdmin
+    .from("dialer_lead_workflow")
+    .select("*")
+    .eq("listing_slug", slug)
+    .maybeSingle()
+  if (error) throw new Error(`Unable to read the lead's workflow: ${error.message}`)
+  return data ? rowToWorkflow(data as WorkflowRow) : DEFAULT_WORKFLOW(slug)
+}
+
+/** Display only; writers use readWorkflow. */
 export async function getWorkflow(slug: string): Promise<DialerWorkflow> {
   if (!supabaseAdmin) return DEFAULT_WORKFLOW(slug)
   const { data, error } = await supabaseAdmin
@@ -204,7 +218,11 @@ export async function upsertWorkflow(
   patch: WorkflowUpdate
 ): Promise<DialerWorkflow | null> {
   if (!supabaseAdmin) return null
-  const existing = await getWorkflow(slug)
+  let existing: DialerWorkflow
+  try { existing = await readWorkflow(slug) } catch (e) {
+    console.error("upsertWorkflow:", (e as Error).message)
+    return null
+  }
   const merged = {
     listing_slug: slug,
     status: patch.status ?? existing.status,
@@ -252,6 +270,13 @@ export type ActivityInput = {
 export async function recordActivity(input: ActivityInput): Promise<DialerActivity | null> {
   if (!supabaseAdmin) return null
   const occurredAt = input.occurredAt ?? new Date().toISOString()
+  // Read before the insert, so a failed read saves nothing and a retry
+  // cannot log the same activity twice.
+  let existing: DialerWorkflow
+  try { existing = await readWorkflow(input.listingSlug) } catch (e) {
+    console.error("recordActivity:", (e as Error).message)
+    return null
+  }
   const insert = {
     listing_slug: input.listingSlug,
     occurred_at: occurredAt,
@@ -278,7 +303,6 @@ export async function recordActivity(input: ActivityInput): Promise<DialerActivi
   // concurrent activities can't lose increments via read-modify-write.
   // Status transitions still need a read because the rule depends on the
   // current state — but counters are bumped atomically.
-  const existing = await getWorkflow(input.listingSlug)
   const isAttempt = input.channel !== "note"
   const isRpc = input.outcome === "connected" || input.outcome === "booked"
   const newStatus: DialerStatus = (() => {
@@ -352,6 +376,18 @@ export async function recordActivity(input: ActivityInput): Promise<DialerActivi
           updated_by: input.createdBy ?? existing.updatedBy ?? "",
         })
         .eq("listing_slug", input.listingSlug)
+    }
+    // The RPC keeps the stored follow-up when none is passed. One that was
+    // already due is finished once the owner was contacted with no new date.
+    if (
+      input.nextActionAt === null && isAttempt && input.outcome !== "no_answer" &&
+      existing.nextActionAt && Date.parse(existing.nextActionAt) <= Date.parse(occurredAt)
+    ) {
+      const { error: clearErr } = await supabaseAdmin
+        .from("dialer_lead_workflow")
+        .update({ next_action_at: null })
+        .eq("listing_slug", input.listingSlug)
+      if (clearErr) console.error("follow-up not cleared:", clearErr.message)
     }
   }
 

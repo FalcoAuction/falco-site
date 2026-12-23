@@ -9,7 +9,7 @@ import type { NextRequest } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { paidDataEnabled } from "@/lib/paid-data"
 import { outreachEnabled } from "@/lib/message-guards"
-import { getWorkflow, recordActivity, upsertWorkflow } from "@/lib/dialer-data"
+import { readWorkflow, recordActivity, upsertWorkflow } from "@/lib/dialer-data"
 import { activityRefusal } from "@/lib/crm-activity-guard"
 import { getLead } from "@/lib/crm-data"
 import { contactHoldReason } from "@/lib/lead-contact"
@@ -19,7 +19,7 @@ import { distressTypeLabel } from "@/lib/dialer-types"
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
 import { humanizeDraft, settleSequenceOnInbound } from "@/lib/sms-outreach"
 import {
-  CALL_SUMMARY_SCHEMA, digits10, validTwilioSignature,
+  CALL_SUMMARY_SCHEMA, OPTOUT_RE, digits10, validTwilioSignature,
   type CallDeps, type CallRow, type ChatMessage, type LeadFacts, type Segment, type UndoDeps, type WorkflowSnap,
 } from "@/lib/crm-calls"
 
@@ -222,6 +222,19 @@ export async function dncInputs(slug: string): Promise<{ metadata: unknown[]; do
   return { metadata, doNotCallLogged: (logged.data ?? []).length > 0 }
 }
 
+/** True when this number ever texted an opt-out. The STOP handler flags one
+ *  lead by its main phone; this covers a second phone, a second lead on the
+ *  same number, and a lead that was not promoted yet. */
+export async function textedStop(phone: string): Promise<boolean> {
+  const d = digits10(phone)
+  if (!supabaseAdmin) throw new Error("Database unavailable")
+  if (d.length !== 10) return false
+  const { data, error } = await supabaseAdmin.from("sms_messages").select("body").eq("direction", "in")
+    .in("from_phone", [`+1${d}`, `1${d}`, d]).limit(1000)
+  if (error) throw new Error("Unable to read text history")
+  return ((data ?? []) as { body: string | null }[]).some((m) => OPTOUT_RE.test(m.body ?? ""))
+}
+
 const isDnc = (pm: unknown) => {
   const m = (pm ?? {}) as Record<string, unknown>
   return m.dnc === true || m.dnc === "true" || m.dnc === "dnc" || m.dnc_status === "dnc" || m.dnc_status === true
@@ -232,14 +245,21 @@ async function setDoNotCall(slug: string): Promise<void> {
   if (!supabaseAdmin) throw new Error("Database unavailable")
   const flag = { dnc: true, dnc_at: new Date().toISOString(), dnc_reason: "Asked on a call (AI call log)" }
   const live = await supabaseAdmin.from("homeowner_requests").select("id,phone_metadata").eq("source", "bot").eq("pipeline_lead_key", slug).limit(5)
+  // Any failure throws: the caller records the request as applied only after this returns.
+  if (live.error) throw new Error("Unable to read the lead's do-not-call flag")
   const rows = (live.data ?? []) as { id: string; phone_metadata: Record<string, unknown> | null }[]
   if (rows.length) {
-    for (const r of rows) await supabaseAdmin.from("homeowner_requests").update({ phone_metadata: { ...(r.phone_metadata ?? {}), ...flag } }).eq("id", r.id)
+    for (const r of rows) {
+      const { error } = await supabaseAdmin.from("homeowner_requests").update({ phone_metadata: { ...(r.phone_metadata ?? {}), ...flag } }).eq("id", r.id)
+      if (error) throw new Error("Unable to save the do-not-call flag")
+    }
     return
   }
   const stage = await supabaseAdmin.from("homeowner_requests_staging").select("id,phone_metadata").eq("pipeline_lead_key", slug).limit(20)
+  if (stage.error) throw new Error("Unable to read the lead's do-not-call flag")
   for (const r of (stage.data ?? []) as { id: string; phone_metadata: Record<string, unknown> | null }[]) {
-    await supabaseAdmin.from("homeowner_requests_staging").update({ phone_metadata: { ...(r.phone_metadata ?? {}), ...flag } }).eq("id", r.id)
+    const { error } = await supabaseAdmin.from("homeowner_requests_staging").update({ phone_metadata: { ...(r.phone_metadata ?? {}), ...flag } }).eq("id", r.id)
+    if (error) throw new Error("Unable to save the do-not-call flag")
   }
 }
 
@@ -309,7 +329,7 @@ export function callDeps(): CallDeps {
     crm: {
       facts: leadFacts,
       guard: async (slug, noteOnly) => (await activityRefusal(slug, noteOnly))?.error ?? null,
-      getWorkflow: async (slug) => snap(await getWorkflow(slug)),
+      getWorkflow: async (slug) => snap(await readWorkflow(slug)),
       recordActivity: async (a) => {
         const row = await recordActivity(a)
         return row ? { id: row.id } : null
@@ -343,7 +363,7 @@ export function undoDeps(): UndoDeps {
   return {
     get: getCall,
     update: updateCall,
-    getWorkflow: async (slug) => snap(await getWorkflow(slug)),
+    getWorkflow: async (slug) => snap(await readWorkflow(slug)),
     restoreWorkflow: async (slug, w) => !!(await upsertWorkflow(slug, { status: w.status, nextAction: w.nextAction, nextActionAt: w.nextActionAt, updatedBy: "patrick" })),
     markActivityUndone: async (id) => {
       if (!supabaseAdmin) return

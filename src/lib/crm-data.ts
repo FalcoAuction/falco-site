@@ -79,7 +79,14 @@ export const VIEWS: { key: ViewKey; label: string }[] = [
 // 89.7%). FALCO fee = value x 0.90 x 10% buyer's premium x 20% share.
 export const AUCTION_REALIZATION = 0.9
 const OPP_COLS = "rank,staging_id,bot_source,distress_type,county,property_address,owner_name,property_value,expected_fee,fit_label,score,sale_date,contact"
-const isoDay = (d: Date) => d.toISOString().slice(0, 10)
+const centralDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" })
+/** The Central calendar day, so "today" does not turn over at 6 PM. */
+const isoDay = (d: Date) => centralDate.format(d)
+/** The instant a Central day starts: 05:00Z in summer, 06:00Z in winter. */
+const centralMidnight = (day: string) => {
+  const summer = new Date(`${day}T05:00:00Z`)
+  return isoDay(summer) === day ? summer : new Date(`${day}T06:00:00Z`)
+}
 const addDays = (n: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d }
 
 export async function latestOpportunityDay(): Promise<string | null> {
@@ -288,9 +295,16 @@ export async function listLeads(view: ViewKey, opts: { county?: string; q?: stri
 
 export async function viewCounts(day: string | null): Promise<Partial<Record<ViewKey, number>>> {
   if (!supabaseAdmin || !day) return {}
-  const r = await supabaseAdmin.from("crm_visible_opportunities").select("staging_id,bot_source,fit_label,sale_date,county").not("bot_source", "in", researchSourceFilter).eq("captured_on", day).limit(5000)
+  // The API returns at most 1,000 rows a request, whatever the limit says.
+  const seen: { staging_id: string }[] = []
+  for (let from = 0; ; from += 1000) {
+    const r = await supabaseAdmin.from("crm_visible_opportunities").select("staging_id,bot_source,fit_label,sale_date,county").not("bot_source", "in", researchSourceFilter).eq("captured_on", day).order("staging_id").range(from, from + 999)
+    if (r.error) return {}
+    seen.push(...(r.data ?? []))
+    if ((r.data?.length ?? 0) < 1000) break
+  }
   const holds = await noticeHolds()
-  const all = (r.data ?? []).filter(x => !holds.stagingIds.has(x.staging_id)) as { bot_source: string; fit_label: string; sale_date: string | null; county: string | null }[]
+  const all = seen.filter(x => !holds.stagingIds.has(x.staging_id)) as unknown as { bot_source: string; fit_label: string; sale_date: string | null; county: string | null }[]
   const fl = new Set(FL_COUNTIES)
   const rows = all.filter((x) => !fl.has(x.county ?? ""))
   const today = isoDay(new Date()), soon = isoDay(addDays(14))
@@ -369,7 +383,8 @@ export async function getToday(reviewSales = true): Promise<TodayData> {
   const empty: TodayData = { due: [], sales: [], recent: [], quality: { total: 0, ready: 0, day: null }, outreach: { sentToday: 0, suppressed: 0, contacts: 0 }, counts: { leads: 0, landlords: 0, working: 0 } }
   if (!supabaseAdmin) return empty
   const db = supabaseAdmin
-  const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999)
+  const today = isoDay(new Date())
+  const endOfToday = new Date(centralMidnight(isoDay(new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000))).getTime() - 1)
   const day = await latestOpportunityDay()
   const [dueRows, sales, recent, qDay, sent, supp, contacts, oppCount, llCount, working] = await Promise.all([
     dueWorkflows(endOfToday.toISOString()),
@@ -378,7 +393,7 @@ export async function getToday(reviewSales = true): Promise<TodayData> {
     db.from("dialer_activities").select("id,listing_slug,occurred_at,channel,outcome,notes,next_action,next_action_at,created_by,created_at")
       .order("occurred_at", { ascending: false }).limit(10),
     db.from("lead_quality_daily").select("captured_on").order("captured_on", { ascending: false }).limit(1),
-    db.from("outreach_sends").select("id", { count: "exact", head: true }).eq("status", "sent").gte("sent_at", isoDay(new Date())),
+    db.from("outreach_sends").select("id", { count: "exact", head: true }).eq("status", "sent").gte("sent_at", centralMidnight(today).toISOString()),
     db.from("outreach_suppressions").select("email", { count: "exact", head: true }),
     db.from("outreach_contacts").select("id", { count: "exact", head: true }),
     day ? db.from("crm_visible_opportunities").select("rank", { count: "exact", head: true }).not("bot_source", "in", researchSourceFilter).eq("captured_on", day) : Promise.resolve({ count: 0 }),

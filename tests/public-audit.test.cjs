@@ -141,7 +141,7 @@ test('county records deduplicate staging/live identities and exclude missing add
   const rows=[{property_address:'123 Main St.',trustee_sale_date:'2026-12-15',raw_payload:null},
     {property_address:'123 MAIN ST',trustee_sale_date:'2026-12-15',raw_payload:null},
     {property_address:null,trustee_sale_date:'2026-12-15',raw_payload:null}];
-  const db={from(){return{select(){return this},ilike(){return this},eq(){return this},in(){return this},not(){return this},async limit(){return{data:rows,error:null}}}}};
+  const db={from(){return{select(){return this},ilike(){return this},eq(){return this},in(){return this},not(){return this},order(){return this},async range(){return{data:rows,error:null}}}}};
   const stats=load('src/lib/county-stats.ts',{'server-only':{},'./supabase-admin':{supabaseAdmin:db}});
   assert.equal((await stats.getCountyStats('Davidson')).tracked,1);
 });

@@ -215,7 +215,7 @@ function webhookWorld({ enabled = '1', status = false, rpcResult, stopFailure = 
       stubs: {
         '@/lib/sms-outreach': { settleSequenceOnInbound: async (...args) => w.settled.push(args) },
         '@/lib/paid-data': { paidDataEnabled: async () => paid },
-        '@/lib/crm-calls': { dncReason: () => null, quietHours: () => false },
+        '@/lib/crm-calls': { OPTOUT_RE: /^\s*stop\b/i, dncReason: () => null, quietHours: () => false },
         '@/lib/trustee-notice': { trusteeNoticeHold: () => null },
         '@/lib/falco-sales-brain': { buildLeadContext: () => ({}), buildComposeUserMessage: () => 'Synthetic', FALCO_SALES_BRAIN_SYSTEM_PROMPT: 'Synthetic' },
       }, fetchImpl: async (url, init) => {
