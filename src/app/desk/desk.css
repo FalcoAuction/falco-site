@@ -1,0 +1,36 @@
+/* Partner desk. Same ink, paper and rust as the property brief. */
+.desk { --ink: #0c0c0b; --muted: #5d5c57; --line: rgba(12, 12, 11, .14); --loss: #8d3f31; min-height: 100vh; padding: 24px 16px 40px; background: #f3f2f0; color: var(--ink);
+  font: 15px/1.5 var(--font-sans), "Inter", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; color-scheme: light; }
+.desk * { box-sizing: border-box; }
+.desk > * { max-width: 860px; margin: 0 auto 14px; }
+.desk header { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--ink); padding-bottom: 10px; }
+.desk .brand { letter-spacing: .14em; }
+.desk header span, .desk footer, .desk p, .desk dt, .desk .time span, .desk .figures span { color: var(--muted); }
+.desk footer { font-size: 12.5px; padding-top: 10px; }
+.desk a { color: var(--ink); text-underline-offset: 3px; }
+.desk nav { display: flex; gap: 18px; }
+.desk nav a { text-decoration: none; padding: 4px 0; }
+.desk nav a[aria-current] { border-bottom: 2px solid var(--ink); font-weight: 600; }
+.desk .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.desk .row { display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; }
+.desk h1 { font: inherit; font-size: 24px; font-weight: 500; letter-spacing: -.02em; margin: 0; color: var(--ink); }
+.desk h2 { font: inherit; font-size: 16px; font-weight: 600; margin: 0 0 4px; color: var(--ink); }
+.desk p { margin: 2px 0; overflow-wrap: anywhere; }
+.desk .time { display: grid; align-content: start; font-size: 14px; max-width: 340px; overflow-wrap: anywhere; }
+.desk .loss, .desk p.loss { color: var(--loss); }
+.desk .missing { color: var(--muted); font-weight: 400; }
+.desk .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; padding: 12px 0; border-block: 1px solid var(--line); }
+.desk .figures div { display: grid; align-content: start; }
+.desk .figures b { font-size: 18px; font-weight: 500; }
+.desk .figures span { font-size: 12.5px; }
+.desk .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 28px; }
+.desk dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); font-size: 14px; }
+.desk dt, .desk dd { margin: 0; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.desk dd { text-align: right; overflow-wrap: anywhere; }
+.desk .answer { display: grid; gap: 12px; margin-top: 8px; }
+.desk .choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.desk button { font: inherit; padding: 9px 16px; border: 1px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); cursor: pointer; justify-self: start; }
+.desk button[aria-pressed="true"], .desk button.primary { background: var(--ink); color: #fff; }
+.desk button:disabled { opacity: .45; cursor: default; }
+.desk label { display: grid; gap: 4px; font-size: 14px; }
+.desk select, .desk textarea { font: inherit; font-size: 16px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }

@@ -3,12 +3,14 @@
 // table, note, source and method sits in one collapsed "All details" block.
 // Nothing here is estimated; medians are taken over the deed-checked rows.
 
+import { Suspense } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { findFirm, PARTNER_CONTACT_SOURCE, telHref, TRACK_RECORD_META, type AuctionFirm, type McLemoreSales, type TrackRecord } from "@/lib/auction-firms"
 import { Head, money, titleCase } from "@/app/crm/ui"
 import { Icon } from "@/app/crm/icons"
+import { DeskPanel } from "./desk-panel"
 
 export const dynamic = "force-dynamic"
 
@@ -180,6 +182,7 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
             </div>
           ) : null}
         </section>
+        <Suspense fallback={null}><DeskPanel slug={firm.slug} /></Suspense>
 
         {t ? <TrackRecordStats t={t} /> : null}
         {s ? <PublishedStats s={s} /> : null}
