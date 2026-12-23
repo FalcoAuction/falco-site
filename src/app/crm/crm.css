@@ -350,9 +350,9 @@
 .jp-push > div { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
 .jp-push dt { font-weight: 500; }
 .jp-push dd { margin: 0; color: var(--ink-2); font-size: 14px; }
-.jp-texts { display: grid; gap: 14px; }
+.jp-texts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .jp-sendto { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-.jp-sendto label { display: flex; align-items: center; gap: 8px; min-width: 0; } .jp-sendto select { min-width: 0; max-width: 100%; }
+.jp-sendto label { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; white-space: nowrap; } .jp-sendto select { min-width: 0; max-width: 100%; }
 .jp-text { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 10px; }
 .jp-text-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .jp-text-body { font-size: 15px; line-height: 1.5; white-space: pre-wrap; max-width: 62ch; }

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { smsLink } from "@/lib/jp-pro"
 import { ALWAYS, type CallScript, type TextScript } from "@/lib/jp-scripts"
 
 export function CopyButton({ text, label = "Copy", quiet = false }: { text: string; label?: string; quiet?: boolean }) {
@@ -71,7 +72,7 @@ export function ScriptView({ call, texts, letter, textsHeld, sendTo }: { call: C
               <div className="jp-text-body">{t.body}</div>
               {textsHeld ? null : <div className="jp-text-foot">
                 <CopyButton text={t.body} quiet={!!to} />
-                {to ? <a className="crm-btn primary jp-send" href={`sms:+1${to.digits}?&body=${encodeURIComponent(t.body)}`}>Text it</a> : null}
+                {to ? <a className="crm-btn primary jp-send" href={smsLink(to.digits, t.body)}>Text it</a> : null}
               </div>}
             </article>
           ))}

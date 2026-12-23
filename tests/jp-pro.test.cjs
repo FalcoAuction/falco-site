@@ -31,6 +31,7 @@ test('texts go to cells first, never a landline or a held number, and greet the 
   const p = (number, note, o = {}) => phone({ number, note, hold: null, ...o })
   const got = jp.textable([p('1', '', { line: 'office' }), p('2', 'Landline 2021'), p('3', ''), p('4', 'Mobile'), p('5', 'Mobile', { hold: 'check' }), p('6', 'Toll-free', { line: 'office' })])
   assert.deepEqual(got.map((x) => x.number), ['4', '3', '1'])
+  assert.equal(jp.smsLink('6155550142', "Hey Pat, it's me. Is that handled?"), "sms:+16155550142?&body=Hey%20Pat%2C%20it's%20me.%20Is%20that%20handled%3F")
   for (const note of ['', 'Mobile', 'Mobile Dec 2025', 'Pat, mobile, last seen Oct 2021', 'Jo or Pat, mobile', 'owner, mobile']) assert.equal(jp.greetingFor('Pat', note), 'Pat', note)
   for (const note of ['Sam Other, mobile', 'Mobile Sam', 'Main office']) assert.equal(jp.greetingFor('Pat', note), '', note)
 })

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { KINDS, STAGES, digits, dncCheckGood, greetingFor, isOpen, phoneHold, textable, todayCentral } from "@/lib/jp-pro"
+import { KINDS, STAGES, digits, dncCheckGood, greetingFor, isOpen, phoneHold, smsLink, textable, todayCentral } from "@/lib/jp-pro"
 import { jpLeads, jpLog, jpStopped } from "@/lib/jp-pro-server"
 import { callScript, letterScript, textScripts } from "@/lib/jp-scripts"
 import { relTime, shortDate } from "@/app/crm/ui"
@@ -62,17 +62,18 @@ export default async function JpLeadPage({ params }: { params: Promise<{ id: str
             {l.ask_for && !allStopped ? <div style={{ marginBottom: 8 }}>Ask for <b>{l.ask_for.replace(/^(The|Whoever)/, (w) => w.toLowerCase())}</b></div> : null}
             {unread ? <div className="crm-error">The stop list could not be read, so numbers are hidden. Reload to try again.</div>
               : allStopped ? <div className="crm-error">They asked not to be contacted.</div>
-                : phones.length ? <ul className="jp-phones">{phones.map((p) => (
+                : phones.length ? <ul className="jp-phones">{phones.map((p) => { const to = sendTo.find((s) => s.number === p.number); return (
                   <li key={p.number}>
                     <div style={{ minWidth: 0 }}>
                       <b>{p.hold === "stopped" ? "Asked us to stop" : p.number}</b>
                       <div className="crm-muted">{[p.line === "office" ? "Office line" : "Personal line", p.note].filter(Boolean).join(" · ")}</div>
                     </div>
+                    {to && p.line === "personal" ? <a className="crm-btn" href={smsLink(to.digits, to.texts[0].body)}><Icon name="text" />Text</a> : null}
                     {p.hold === null ? <a className="crm-btn primary" href={`tel:+1${digits(p.number)}`}><Icon name="calls" />Call</a>
                       : p.hold === "check" ? <span className="pill amber">Check first</span> : null}
                     <span className={`pill ${SURE[p.confidence].tone}`}>{SURE[p.confidence].label}</span>
                   </li>
-                ))}</ul> : <div className="crm-note">{l.kind === "builder" || l.kind === "restoration" ? "No number yet." : l.no_knock ? "No number found. Mail a letter." : "No number found. Mail a letter or visit."}</div>}
+                ) })}</ul> : <div className="crm-note">{l.kind === "builder" || l.kind === "restoration" ? "No number yet." : l.no_knock ? "No number found. Mail a letter." : "No number found. Mail a letter or visit."}</div>}
             {!allStopped && !unread && l.phones.some((p) => p.line === "personal") ? (
               <div className="jp-check">
                 <span>{checked ? `Do-not-call checked ${shortDate(l.dnc_checked_on)}. Good for 31 days.` : "Personal lines need a check against the Tennessee and national do-not-call lists before you call or text."}</span>

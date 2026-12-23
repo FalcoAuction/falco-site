@@ -94,6 +94,9 @@ export function textable<T extends Phone & { hold: string | null }>(phones: T[])
   return phones.filter((p) => p.hold === null && !/landline|toll-free/i.test(p.note)).sort((a, b) => order(a) - order(b))
 }
 
+/** Opens the phone's own texting app, filled in. "?&body=" is the form both iPhone and Android read. */
+export const smsLink = (tenDigits: string, body: string) => `sms:+1${tenDigits}?&body=${encodeURIComponent(body)}`
+
 /** The name to greet at this number: none when the number is listed under someone else. */
 export function greetingFor(first: string, note: string): string {
   if (!first || new RegExp(`\\b${first}\\b`, "i").test(note)) return first
