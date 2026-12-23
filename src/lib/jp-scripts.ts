@@ -146,42 +146,36 @@ export function callScript(l: ScriptLead): CallScript {
   }
 }
 
-export function textScripts(l: ScriptLead): TextScript[] {
-  const first = l.first_name, hi = first ? `Hi ${first}, this` : "Hi, this", street = l.street || "your street", job = l.job || "your project"
-  const stop = " If you'd rather not hear from me, just say stop."
-  const after: TextScript = { title: "After they agree to a visit", when: "Right after the call", body: "Thanks for talking with me. JP will come by [DAY] at [TIME]. If anything changes, text me here. Patrick, JP Pro Services" }
-  const nudge = (body: string): TextScript => ({ title: "Follow up", when: "Two or three days later, one time only", body })
+/** What Patrick noticed, and is it handled. Said the way he would text a neighbor. */
+function noticed(l: ScriptLead): { saw: string; ask: string } {
+  const street = l.street || "your street", job = l.job || "your project"
   switch (l.script as ScriptKind) {
-    case "builder": return [
-      { title: "First text", when: "Only if they gave you a cell number", body: `${hi} is Patrick with JP Pro Services. We're a local crew for roofing, siding, windows and drywall. Which trade is hardest for you to get right now? We'd like to price your next job.${stop}` },
-      nudge("Patrick with JP Pro again. Do you have a job coming up you'd want a second price on?"),
-      { title: "After \"send me your info\"", when: "Same day, with JP's flyer", body: "Good talking to you. JP's info is attached. What's the next job you'd want a number on? Send me the plans and I'll get JP on it. Patrick" }, after,
-    ]
-    case "restoration": return [
-      { title: "First text", when: "Only if they gave you a cell number", body: `${hi} is Patrick with JP Pro Services. We do roofing, siding, windows, electric, plumbing and drywall, and we'd like to be on your sub list for rebuilds. What paperwork do you need from us?${stop}` },
-      nudge("Patrick with JP Pro again. Where are you short on crews this month? We can price one now."),
-      { title: "After you send paperwork", when: "Same day", body: "I just sent over JP's paperwork. Anything missing? If we're good, which rebuild should we price first? Patrick" }, after,
-    ]
-    case "homeowner": case "permit_owner": return [
-      { title: "First text", when: "Only after the do-not-call check", body: `${hi} is Patrick with JP Pro Services, a local contractor. ${l.opener || `I saw in the permit records that you're planning ${job} on ${street}. Do you still need someone for any part of it?`} JP can come look and give you a price at no cost.${stop}` },
-      { title: "After no answer", when: "Right after a missed call", body: `${hi} is Patrick with JP Pro Services. I just tried you about ${job} on ${street}. Are you still looking for anyone on it?${stop}` },
-      nudge(`${hi} is Patrick with JP Pro one last time about ${street}. If you've got it covered, no reply needed. If not, what day could JP come look?`), after,
-    ]
-    case "flipper": return [
-      { title: "First text", when: "Only after the do-not-call check", body: `${hi} is Patrick with JP Pro Services. ${l.opener || `I saw you picked up the house on ${street}. Do you have your crews lined up?`}${stop}` },
-      nudge(`Patrick with JP Pro again about ${street}. JP can walk it and give you one price. What day are you there?`),
-      { title: "Next house", when: "A month after a job or a no", body: `${hi} is Patrick with JP Pro. Do you have another house coming up? JP can walk it before you line up crews.` }, after,
-    ]
-    case "sub": return [
-      { title: "First text", when: "Only if they gave you a cell number", body: `${hi} is Patrick with JP Pro Services. ${l.opener || `Are you still taking bids on ${street}?`}${stop}` },
-      nudge(`Patrick with JP Pro again about ${street}. Which trades are still open, and when do you need prices?`),
-      { title: "When that job is full", when: "Same day", body: "Thanks for letting me know. What do you have starting next? We'd like to price it early. Patrick, JP Pro Services" }, after,
-    ]
-    default: return [
-      { title: "First text", when: "Only if they gave you a cell number", body: `${hi} is Patrick with JP Pro Services. I'm asking about the roof at ${street}. Do you know when it was last replaced? JP can look at it and give you a price for your files.${stop}` },
-      nudge(`Patrick with JP Pro again about the roof at ${street}. Who would need to approve a quick look?`), after,
-    ]
+    case "builder": return { saw: "I noticed you've got work going around Nashville.", ask: "Are your subs handled, or could you use a hand?" }
+    case "restoration": return { saw: "I noticed you all do rebuilds around Nashville.", ask: "Are your subs handled, or could you use another crew?" }
+    case "flipper": return { saw: `I noticed you picked up the house on ${street}.`, ask: "Do you have the work handled, or still need someone?" }
+    case "sub": return { saw: `I noticed you've got a job going on ${street}.`, ask: "Are your subs handled, or is anything still open?" }
+    case "roof": return { saw: `I noticed the roof on your building on ${street} looks like it's been up there a while.`, ask: "Is that handled, or do you need someone to take a look?" }
+    default:
+      if (/city notice/i.test(job)) return { saw: `I noticed the city has an open notice on ${street}.`, ask: "Is that handled, or could you use a hand?" }
+      if (/fire/i.test(job)) return { saw: `I noticed there was a fire at the house on ${street}. I hope everyone's okay.`, ask: "Is the repair work handled, or do you still need someone?" }
+      return { saw: `I noticed the permit for ${job} on ${street}.${/water|storm/i.test(job) ? " I hope everyone's okay." : ""}`, ask: "Is that handled, or do you still need someone?" }
   }
+}
+
+export function textScripts(l: ScriptLead): TextScript[] {
+  const hey = l.first_name ? `Hey ${l.first_name}` : "Hey", thanks = l.first_name ? `Thanks ${l.first_name}!` : "Thanks!"
+  const { saw, ask } = noticed(l)
+  const about = l.script === "builder" || l.script === "restoration" ? "" : ` about ${l.street || "your street"}`
+  const company = ["builder", "restoration", "sub", "roof"].includes(l.script)
+  return [
+    { title: "First text", when: company ? "Only if they gave you a cell number" : "Only after the do-not-call check", body: `${hey}, it's Patrick with JP Pro Services. ${saw} ${ask}` },
+    { title: "After no answer", when: "Right after a missed call", body: `${hey}, it's Patrick with JP Pro Services. Just tried calling you${about}. ${ask}` },
+    { title: "Follow up", when: "Two or three days later, one time only", body: `${hey}, it's Patrick with JP Pro again. Just checking back${about}. ${about ? "Did you get it handled?" : "Still good on subs?"} If so, no worries!` },
+    { title: "If they still need someone", when: "When they write back", body: company
+      ? "Awesome, we'd love to help. What do you need done, and is there anything you can send over so JP can price it?"
+      : "Awesome, happy to help. JP can swing by and take a look. Does [DAY] or [DAY] work better for you?" },
+    { title: "After they agree to a visit", when: "Right after", body: `${thanks} JP will swing by [DAY] around [TIME]. Just text me here if anything changes.` },
+  ]
 }
 
 export function letterScript(l: ScriptLead): string | null {
