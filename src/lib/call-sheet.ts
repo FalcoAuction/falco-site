@@ -4,6 +4,7 @@ import "server-only"
 
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
+import { houseOptOuts } from "@/lib/house-opt-outs"
 
 const FORECLOSURE_DISTRESS = [
   "PRE_FORECLOSURE",
@@ -121,6 +122,10 @@ export async function callSheet() {
     }
     for (const r of [...(refused.data ?? []), ...(closed.data ?? [])]) finished.add(r.listing_slug as string)
   }
-  const callable = candidates.filter((l) => !l.pipeline_lead_key || !finished.has(l.pipeline_lead_key))
+  // Do-not-call flags, logged refusals and STOP texts under any record of the address.
+  let optedOut: Map<string, string>
+  try { optedOut = await houseOptOuts(slugs) } catch { return { error: "Could not verify opt-outs." } }
+  // A lead with no key cannot be checked, so it is left off.
+  const callable = candidates.filter((l) => l.pipeline_lead_key && !finished.has(l.pipeline_lead_key) && !optedOut.has(l.pipeline_lead_key))
   return { candidates, callable }
 }

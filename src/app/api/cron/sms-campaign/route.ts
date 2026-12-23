@@ -29,6 +29,7 @@
 // Auth: CRON_SECRET bearer.
 
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
+import { houseRefusal } from "@/lib/house-opt-outs"
 import { NextRequest, NextResponse } from "next/server"
 import { outreachEnabled } from "@/lib/message-guards"
 import { paidDataEnabled } from "@/lib/paid-data"
@@ -473,6 +474,13 @@ export async function GET(req: NextRequest) {
       if (!fresh.data || fresh.error || trusteeNoticeHold(fresh.data.phone_metadata)
           || fresh.data.trustee_sale_date !== l.trustee_sale_date
           || fresh.data.phone_metadata?.dnc === true || fresh.data.phone_metadata?.dnc === "true") {
+        summary.skipped++
+        continue
+      }
+      // An opt-out under any record of the address stops the drip. A failed
+      // read throws, which lands in this lead's catch and sends nothing.
+      if (await houseRefusal(seq.listing_slug, seq.to_phone)) {
+        await supabaseAdmin.from("sms_outreach_state").update({ status: "paused", updated_at: new Date().toISOString() }).eq("id", seq.id)
         summary.skipped++
         continue
       }

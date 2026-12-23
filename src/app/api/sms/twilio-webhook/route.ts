@@ -39,6 +39,7 @@ import type { DialerLeadView } from "@/lib/dialer-types"
 import { settleSequenceOnInbound } from "@/lib/sms-outreach"
 import { OPTOUT_RE, dncReason, quietHours } from "@/lib/crm-calls"
 import { outreachEnabled, claimSmsWebhook, reserveSmsAttempt } from "@/lib/message-guards"
+import { houseRefusal } from "@/lib/house-opt-outs"
 import { paidDataEnabled } from "@/lib/paid-data"
 
 export const dynamic = "force-dynamic"
@@ -597,6 +598,14 @@ export async function POST(req: NextRequest) {
 
   // ───── Auto-send via Twilio ─────────────────────────────────────────
   if (!outreachEnabled()) return twimlResponse(EMPTY_TWIML)
+  // No automatic reply once anyone at the address has opted out, or when
+  // that cannot be read. Patrick still hears that this person wrote in.
+  let houseHeld: string | null
+  try { houseHeld = await houseRefusal(leadSlug, fromPhone) } catch { houseHeld = "opt-outs unreadable" }
+  if (houseHeld) {
+    await notifyPatrick({ ownerName: ownerLabel, addressSnippet: addrSnip, inboundBody: messageBody, botAction: "no_draft", escalationReason: "house_opt_out" })
+    return twimlResponse(EMPTY_TWIML)
+  }
   const statusCallback = `https://${req.headers.get("host") || "falco.llc"}/api/sms/twilio-status`
   const reservation = await reserveSmsAttempt()
   if (!reservation.ok) return twimlResponse(EMPTY_TWIML)

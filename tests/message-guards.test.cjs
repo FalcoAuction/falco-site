@@ -215,6 +215,7 @@ function webhookWorld({ enabled = '1', status = false, rpcResult, stopFailure = 
       stubs: {
         '@/lib/sms-outreach': { settleSequenceOnInbound: async (...args) => w.settled.push(args) },
         '@/lib/paid-data': { paidDataEnabled: async () => paid },
+        '@/lib/house-opt-outs': { houseRefusal: async (...args) => { w.house = args; return w.houseAnswer ? w.houseAnswer() : null } },
         '@/lib/crm-calls': { OPTOUT_RE: /^\s*stop\b/i, dncReason: () => null, quietHours: () => false },
         '@/lib/trustee-notice': { trusteeNoticeHold: () => null },
         '@/lib/falco-sales-brain': { buildLeadContext: () => ({}), buildComposeUserMessage: () => 'Synthetic', FALCO_SALES_BRAIN_SYSTEM_PROMPT: 'Synthetic' },
@@ -244,6 +245,22 @@ test('callback status remains logged while notifications are disabled or dedupli
     assert.equal(w.writes.length, 3)
     assert.deepEqual(w.providers, enabled === '1' ? [NOTIFY] : [])
     assert.equal(w.budgets.length, enabled === '1' ? 1 : 0)
+  }
+})
+
+test('an opt-out at the address, or one that cannot be read, stops the automatic reply and the direct text', async () => {
+  for (const answer of [() => 'Someone at this address asked not to be contacted.', () => { throw new Error('down') }]) {
+    const w = webhookWorld()
+    w.houseAnswer = answer
+    assert.equal((await w.run()).status, 200)
+    assert.deepEqual(w.providers, ['ai', NOTIFY], 'Patrick still hears about the message; the owner gets nothing')
+    assert.equal(w.house[1], PHONE)
+    const db = queryDb(() => ({ data: { phone_metadata: {} } }))
+    db.rpc = async () => assert.fail('No send may be reserved')
+    const route = load('src/app/api/sms/twilio-send/route.ts', { env: ENV, db, stubs: { '@/lib/trustee-notice': { trusteeNoticeHold: () => null },
+      '@/lib/crm-calls': { quietHours: () => false }, '@/lib/house-opt-outs': { houseRefusal: async () => answer() } } })
+    const res = await route.POST(request('/api/sms/twilio-send', { slug: 'slug', to_phone: PHONE, body: 'Synthetic' }))
+    assert.ok([403, 503].includes(res.status))
   }
 })
 
@@ -336,7 +353,7 @@ test('SMS helper, approval provider hook and direct route never call Twilio on r
       assert.equal((await deps.send(PHONE, 'Synthetic')).ok, false)
     } else {
       const route = load('src/app/api/sms/twilio-send/route.ts', { ...options, stubs: {
-        '@/lib/trustee-notice': { trusteeNoticeHold: () => null }, '@/lib/crm-calls': { quietHours: () => false },
+        '@/lib/trustee-notice': { trusteeNoticeHold: () => null }, '@/lib/crm-calls': { quietHours: () => false }, '@/lib/house-opt-outs': { houseRefusal: async () => null },
       } })
       const res = await route.POST(request('/api/sms/twilio-send', { slug: 'slug', to_phone: PHONE, body: 'Synthetic' }))
       assert.ok([409, 503].includes(res.status))

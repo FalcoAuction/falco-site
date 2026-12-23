@@ -134,6 +134,7 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     passes("Calls", await reason("clean"))
     for (const n of ["flagged", "logged", "twinOptedOut"] as const) holds("Calls", n, await reason(n), /^Do not call/)
     holds("Calls", "stop", await reason("stop"), /texted us to stop/)
+    for (const n of ["twin", "optedOut"] as const) holds("Calls", n, await reason(n), /at this address/)
     for (const n of ["probate", "notice", "mackie", "elapsed"] as const) holds("Calls", n, await reason(n), /on hold/)
     const quiet = (utc: string) => quietHours(new Date(utc))
     expect(quiet("2026-07-01T12:30:00Z") && quiet("2026-07-02T02:30:00Z") && quiet("2026-12-01T13:30:00Z"), "Calls: the hours before 8am or after 9pm Central are not held.")
@@ -152,11 +153,14 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     for (const n of ["flagged", "logged", "twinOptedOut"] as const) holds("Texts", n, await reason(n), /^Do not contact/)
     holds("Texts", "stop", await reason("stop"), /texted us to stop/)
     holds("Texts", "optedOut", await reason("optedOut"), /opted out/)
+    holds("Texts", "twin", await reason("twin"), /at this address/)
     for (const n of ["probate", "notice", "mackie", "elapsed"] as const) holds("Texts", n, await reason(n), /hold/)
-    const legacy = async (n: Name) => (await legacyLeadBlock(slugOf(n)))?.error
+    const legacy = async (n: Name) => (await legacyLeadBlock(slugOf(n), phoneOf(n)))?.error
     passes("Texts, old approval page", await legacy("clean"))
     holds("Texts, old approval page", "flagged", await legacy("flagged"), /DNC/)
     holds("Texts, old approval page", "notice", await legacy("notice"), /hold/)
+    for (const n of ["logged", "optedOut", "twin"] as const) holds("Texts, old approval page", n, await legacy(n), /at this address/)
+    holds("Texts, old approval page", "stop", await legacy("stop"), /texted us to stop/)
     // Approving a draft must ask that same question before it claims the send.
     // The claim is refused here, so approval ends before the provider step.
     for (const n of ["clean", "flagged"] as const) {
@@ -177,7 +181,7 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     if ("error" in sheet) throw new Error(sheet.error)
     const on = (n: Name) => sheet.callable.some((l) => l.pipeline_lead_key === slugOf(n))
     expect(on("clean"), "Sunday call sheet: the clean lead is missing.")
-    for (const n of ["flagged", "logged", "notice", "closed", "passed", "twinOptedOut"] as const) expect(!on(n), `Sunday call sheet: ${says(n)} was not held.`)
+    for (const n of ["flagged", "logged", "stop", "optedOut", "notice", "closed", "passed", "twin", "twinOptedOut"] as const) expect(!on(n), `Sunday call sheet: ${says(n)} was not held.`)
   })
 
   await run("Promotion", null, async () => {
@@ -193,11 +197,11 @@ export async function checkGates(now = new Date()): Promise<string[]> {
   for (const table of ["homeowner_requests", "dialer_activities", "dialer_lead_workflow"]) {
     await outage("Letters", table, async () => (await mailQueue({ template: "first" }, MAIL_ENV)).rows.some((r) => r.result.ok))
   }
-  for (const table of ["homeowner_requests", "dialer_activities", "sms_messages"]) {
+  for (const table of ["homeowner_requests", "dialer_activities", "sms_messages", "sms_outreach_state"]) {
     await outage("Calls", table, async () => { const t = await leadTarget(idOf("clean"), undefined); return !("error" in t) && !callRefusal({ env: CALL_ENV, ...t, quiet: false }) })
     await outage("Texts", table, async () => !(await crmLeadBlock(slugOf("clean"), phoneOf("clean"))))
   }
-  for (const table of ["dialer_activities", "dialer_lead_workflow"]) {
+  for (const table of ["dialer_activities", "dialer_lead_workflow", "homeowner_requests_staging", "sms_messages", "sms_outreach_state"]) {
     await outage("Sunday call sheet", table, async () => { const s = await callSheet(); return !("error" in s) && s.callable.length > 0 })
   }
   return problems

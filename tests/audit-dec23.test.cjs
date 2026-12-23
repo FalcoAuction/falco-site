@@ -71,6 +71,7 @@ test('the Sunday call sheet leaves out do-not-call and closed leads', async () =
   const run = async (opts) => {
     const db = store({ homeowner_requests: ['ok', 'refused', 'closed'].map(lead), homeowner_requests_staging: [], dialer_activities: [{ listing_slug: 'refused', outcome: 'do_not_call' }], dialer_lead_workflow: [{ listing_slug: 'closed', status: 'closed_lost' }] }, opts)
     const stubs = { '@/lib/supabase-admin': { supabaseAdmin: db }, '@/lib/trustee-notice': { trusteeNoticeHold: () => null } }
+    stubs['@/lib/house-opt-outs'] = load('src/lib/house-opt-outs.ts', { ...stubs, 'server-only': {}, '@/lib/crm-calls': load('src/lib/crm-calls.ts', {}), '@/lib/same-property': load('src/lib/same-property.ts', {}) })
     const route = load('src/app/api/cron/sunday-call-sheet/route.ts', { ...stubs, 'next/server': { NextResponse: { json: (b, i) => ({ body: b, status: i?.status ?? 200 }) } }, '@/lib/call-sheet': load('src/lib/call-sheet.ts', stubs),
       resend: { Resend: class { emails = { send: async (m) => { sent = m; return { data: { id: 'x' }, error: null } } } } } })
     return route.GET({ headers: { get: () => 'Bearer s' }, nextUrl: new URL('https://falco.llc/api') })
