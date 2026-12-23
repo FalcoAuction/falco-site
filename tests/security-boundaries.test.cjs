@@ -59,7 +59,7 @@ function auth(env = {}) {
   return { admin, dialer, guard, signing, cookie: `falco_admin_session=${token('admin')}`, dialerCookie: `falco_dialer_session=${token('dialer')}`, operatorCookie: `falco_operator_session=${token('operator')}` }
 }
 
-const crons = ['auto-promote-staging', 'sale-date-sync', 'sunday-call-sheet', 'sms-digest', 'sms-campaign', 'inbound-digest', 'refresh-dialer', 'call-recordings', 'outreach-signals', 'partner-digest']
+const crons = ['auto-promote-staging', 'sale-date-sync', 'sunday-call-sheet', 'sms-digest', 'sms-campaign', 'inbound-digest', 'refresh-dialer', 'call-recordings', 'outreach-signals', 'partner-digest', 'pipeline-watch']
 for (const name of crons) test(`cron ${name}: missing/blank configuration, invalid bearer and query-only credentials never run work`, async () => {
   for (const [secret, headers, query] of [[undefined, {}, ''], ['   ', { authorization: 'Bearer ' }, ''], ['test-cron', {}, ''], ['test-cron', { authorization: 'Bearer wrong' }, ''], ['test-cron', {}, '?secret=test-cron']]) {
     const effects = []
