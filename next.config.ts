@@ -65,6 +65,24 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // The partner desk is private to one auction firm: never cached,
+        // never indexed, and its address is never passed on.
+        source: "/desk/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Referrer-Policy", value: "same-origin" },
+        ],
+      },
+      {
+        // The page a private link lands on holds the secret in its address, so
+        // it may load nothing and call nowhere but this site.
+        source: "/desk/open",
+        headers: [
+          { key: "Content-Security-Policy", value: "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
+        ],
+      },
     ];
   },
 };
