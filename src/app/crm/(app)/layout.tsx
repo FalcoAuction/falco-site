@@ -44,6 +44,9 @@ export default async function CrmAppLayout({ children }: { children: React.React
             { href: "/crm/firms", label: "Auction firms", icon: "landlord" },
             { href: "/crm/social", label: "Social", icon: "note" },
           ] },
+          { label: "Contractor jobs", items: [
+            { href: "/crm/jp-pro", label: "JP Pro", icon: "leads" },
+          ] },
           { label: "System", items: [
             { href: "/crm/health", label: "Data health", icon: "health" },
           ] },

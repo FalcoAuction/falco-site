@@ -64,7 +64,7 @@ async function slugsWith(table: string, column: string, value: string, slugs: st
   return out
 }
 
-async function stoppedNumbers(phones: string[]): Promise<Set<string>> {
+export async function stoppedNumbers(phones: string[]): Promise<Set<string>> {
   const out = new Set<string>()
   for (const part of chunks(phones, 40)) {
     for (let from = 0; ; from += PAGE) {
