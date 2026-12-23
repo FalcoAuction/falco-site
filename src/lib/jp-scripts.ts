@@ -1,9 +1,12 @@
-// What Patrick says for JP Pro: one call script and a few texts per lead type,
-// filled in from the lead. Pure text, no lead data. Patrick only books the
+// What Patrick says for JP Pro. Each lead type has a general script, and a lead
+// with its own plan (written for that job, kept in the database) uses that
+// instead. Pure text, no lead data. Patrick only books the
 // visit. JP prices the work, so no script quotes a number or a date.
 
 export type ScriptKind = "builder" | "restoration" | "homeowner" | "flipper" | "sub" | "permit_owner" | "roof"
-export type ScriptLead = { script: string; first_name: string; ask_for: string; street: string; job: string; opener: string; name: string; caution?: string }
+/** One job's own script: what to open with, what we still need to find out, and the likely pushback. */
+export type Plan = { saw: string; ask: string; find: { label: string; ask: string }[]; they: string; say: string }
+export type ScriptLead = { script: string; first_name: string; ask_for: string; street: string; job: string; opener: string; name: string; plan?: Plan | null }
 export type CallScript = { goal: string; hit: string[]; steps: { label: string; say: string }[]; pushback: { they: string; say: string }[]; voicemail: string }
 /** `result` is what tapping the text logs. */
 export type TextScript = { title: string; when: string; body: string; result: "texted" | "text_reply" | "text_visit" }
@@ -23,7 +26,26 @@ const PAID = { they: "How do you get paid?", say: "JP pays me if they get the jo
 const WHO = { they: "Where did you get my number?", say: "The job is in public records and I looked up a number for it. If you'd rather I not call, I'll take you off my list right now." }
 const SIGN = "This is Patrick with JP Pro Services."
 
+/** The general script, with the job's own opening, questions and pushback worked in. */
 export function callScript(l: ScriptLead): CallScript {
+  const base = generalScript(l), p = l.plan
+  if (!p) return base
+  const hi = l.first_name && !["builder", "restoration", "sub", "roof"].includes(l.script) ? `Hi ${l.first_name}` : "Hi"
+  return {
+    goal: base.goal,
+    hit: [...p.find.map((f) => f.label), base.goal.replace(/\.$/, "")],
+    steps: [
+      base.steps[0],
+      { label: "Why you're calling", say: `${p.saw} ${p.ask}` },
+      ...p.find.map((f) => ({ label: `Find out: ${f.label}`, say: f.ask })),
+      ...base.steps.slice(base.steps.findIndex((s) => s.label === "Close")),
+    ],
+    pushback: [{ they: p.they, say: p.say }, ...base.pushback.filter((b) => b.they !== p.they)],
+    voicemail: `${hi}, this is Patrick with JP Pro Services. ${p.saw} ${p.ask} Call or text me at [YOUR NUMBER]. Thanks.`,
+  }
+}
+
+function generalScript(l: ScriptLead): CallScript {
   const first = l.first_name || "there", street = l.street || "your street", job = l.job || "your project"
   const person = l.ask_for || "whoever hires the subs"
   const isPerson = /^[A-Z][a-z]+ [A-Z]/.test(person)
@@ -149,6 +171,7 @@ export function callScript(l: ScriptLead): CallScript {
 
 /** What Patrick noticed, and is it handled. Said the way he would text a neighbor. */
 function noticed(l: ScriptLead): { saw: string; ask: string } {
+  if (l.plan) return l.plan
   const street = l.street || "your street", job = l.job || "your project"
   switch (l.script as ScriptKind) {
     case "builder": return { saw: "I noticed you've got work going around Nashville.", ask: "Are your subs handled, or could you use a hand?" }
@@ -172,7 +195,8 @@ export function textScripts(l: ScriptLead): TextScript[] {
     { title: "First text", result: "texted", when: company ? "Only if they gave you a cell number" : "Only after the do-not-call check", body: `${hey}, it's Patrick with JP Pro Services. ${saw} ${ask}` },
     { title: "After no answer", result: "texted", when: "Right after a missed call", body: `${hey}, it's Patrick with JP Pro Services. Just tried calling you${about}. ${ask}` },
     { title: "Follow up", result: "texted", when: "Two or three days later, one time only", body: `${hey}, it's Patrick with JP Pro again. Just checking back${about}. ${about ? "Did you get it handled?" : "Still good on subs?"} If so, no worries!` },
-    { title: "If they still need someone", result: "text_reply", when: "When they write back", body: company
+    ...(l.plan ? [{ title: "When they write back", result: "text_reply" as const, when: "Asks what we still need to know", body: `Thanks for getting back to me! ${l.plan.find.slice(0, 2).map((f) => f.ask).join(" ")}` }] : []),
+    { title: "If they still need someone", result: "text_reply", when: l.plan ? "Once you know what they need" : "When they write back", body: company
       ? "Awesome, we'd love to help. What do you need done, and is there anything you can send over so JP can price it?"
       : "Awesome, happy to help. JP can swing by and take a look. What day works best for you?" },
     { title: "After they agree to a visit", result: "text_visit", when: "Right after", body: `${thanks} JP will see you then. Just text me here if anything changes.` },
@@ -181,9 +205,11 @@ export function textScripts(l: ScriptLead): TextScript[] {
 
 export function letterScript(l: ScriptLead): string | null {
   if (l.script !== "homeowner") return null
+  const why = l.plan ? `I work with JP Pro Services, a local contractor. We look through public records for local jobs. ${l.plan.saw}`
+    : `I saw in public records that ${l.opener ? `you have some work coming up on ${l.street || "your street"}` : `you're planning ${l.job || "a project"} on ${l.street || "your street"}`}. I work with JP Pro Services, a local contractor.`
   return `Hi ${l.first_name || "neighbor"},
 
-I saw in public records that ${l.opener ? `you have some work coming up on ${l.street || "your street"}` : `you're planning ${l.job || "a project"} on ${l.street || "your street"}`}. I work with JP Pro Services, a local contractor.
+${why}
 
 If you've got it covered, good luck with the project. If you still need someone for any part of it, JP can come take a look and give you a price. The visit is free and you don't owe us anything.
 

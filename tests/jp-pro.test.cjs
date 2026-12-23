@@ -79,6 +79,24 @@ test('every script fills in, promises nothing it should not, and has no em dash'
   assert.match(scripts.callScript(lead()).steps[1].say, /the deck on Oak St/)
 })
 
+test('a job with its own plan gets its own call, texts, voicemail and letter', () => {
+  const plan = { saw: 'I noticed the permit for the deck on Oak St is in your name now.', ask: 'Is it handled, or do you still need someone?', find: [{ label: 'What changed', ask: 'Did the last crew leave?' }, { label: "What's done", ask: 'Is any of it built?' }, { label: 'Timing', ask: 'When do you want it done?' }], they: 'How much?', say: 'JP has to see what is left first.' }
+  for (const script of Object.keys(scripts.SCRIPT_LABELS)) {
+    const l = lead({ script, plan }), call = scripts.callScript(l), texts = scripts.textScripts(l)
+    assert.deepEqual(call.steps.slice(1, 5).map((s) => s.say), [`${plan.saw} ${plan.ask}`, ...plan.find.map((f) => f.ask)], script)
+    assert.equal(call.steps[5].label, 'Close', script)
+    assert.deepEqual(call.hit.slice(0, 3), plan.find.map((f) => f.label))
+    assert.equal(call.pushback[0].say, plan.say)
+    assert.equal(call.pushback.filter((p) => p.they === plan.they).length, 1, 'the job answer replaces the general one')
+    assert.ok(call.voicemail.includes(plan.saw))
+    assert.equal(texts[0].body, `Hey Pat, it's Patrick with JP Pro Services. ${plan.saw} ${plan.ask}`)
+    assert.equal(texts.find((t) => t.title === 'When they write back').body, 'Thanks for getting back to me! Did the last crew leave? Is any of it built?')
+    assert.doesNotMatch(JSON.stringify([call, texts]), /undefined|—/)
+  }
+  assert.ok(scripts.letterScript(lead({ plan })).includes(plan.saw))
+  assert.ok(!scripts.textScripts(lead({ plan: null })).some((t) => t.title === 'When they write back'))
+})
+
 const route = (row, failing) => {
   const writes = []
   const table = (name) => ({
