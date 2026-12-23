@@ -2,7 +2,7 @@ param(
     [string]$PgBin = 'C:/code/_share/falco-db-test-runtime/pg17/pgsql/bin',
     [string]$PgModule = 'C:/code/_share/falco-db-test-runtime/node_modules/pg',
     [ValidateRange(1024, 65535)][int]$Port = 55439,
-    [ValidateSet('held-research-queue.cjs','execution-guards.cjs')][string]$TestScript = 'held-research-queue.cjs'
+    [ValidateSet('held-research-queue.cjs','execution-guards.cjs','gate-check-sql.cjs')][string]$TestScript = 'held-research-queue.cjs'
 )
 $ErrorActionPreference = 'Stop'
 # Fresh disposable cluster only. Never read application credentials or connect remotely.
