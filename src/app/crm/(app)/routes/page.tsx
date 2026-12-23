@@ -49,7 +49,7 @@ export default async function RoutesPage({ searchParams }: { searchParams: Promi
         {plan ? <>
           <section className="crm-card">
             <div className="crm-card-head">
-              <h2>{plan.stops.length ? `${plan.stops.length} stops, ${titleCase(plan.county)} County` : `No stops in ${titleCase(plan.county)} County`}</h2>
+              <h2>{plan.stops.length ? `${plan.stops.length} ${plan.stops.length === 1 ? "stop" : "stops"}, ${titleCase(plan.county)} County` : `No stops in ${titleCase(plan.county)} County`}</h2>
               <span className="spacer" />
               {run ? <Link className="crm-btn primary" href={run}>Open run sheet</Link> : null}
             </div>

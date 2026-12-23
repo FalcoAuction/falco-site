@@ -32,7 +32,7 @@ export default async function RunSheetPage({ searchParams }: { searchParams: Pro
         <div className="print:hidden" style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Link className="crm-btn" href="/crm/routes">Back to routes</Link><span style={{ flex: 1 }} /><PrintButton className="crm-btn" />
         </div>
-        <div><h1 style={{ fontSize: 20 }}>Door route, {stops.length} stops</h1><div className="crm-muted">Holds checked {when} Central. Reload before you start.</div></div>
+        <div><h1 style={{ fontSize: 20 }}>Door route, {stops.length} {stops.length === 1 ? "stop" : "stops"}</h1><div className="crm-muted">Holds checked {when} Central. Reload before you start.</div></div>
         <DoorReminders />
         {error ? <div className="crm-error" role="alert">{error}</div> : !stops.length ? <div>No stops on this link. <Link href="/crm/routes" style={{ textDecoration: "underline" }}>Build a route</Link>.</div> : <>
           {clear.length ? <LegLinks {...legsFor(clear, start)} /> : null}
