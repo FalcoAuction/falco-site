@@ -69,22 +69,22 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   }
   const list = v => v.slice(1, -1).split(',').map(x => x.replace(/"/g, ''))
   const db = { from(name) {
-    let data = tables[name] ?? []
+    let data = tables[name] ?? [], page = null
     const query = { select() { return this },
       eq(k, v) { data = data.filter(r => r[k] === v); return this }, in(k, v) { data = data.filter(r => v.includes(r[k])); return this },
       not(k, op, v) { if (op === 'in' && (k === 'bot_source' || k === 'county')) data = data.filter(r => !list(v).includes(r[k])); return this },
       ilike(k, v) { data = data.filter(r => String(r[k] ?? '').toLowerCase().startsWith(v.replace(/%$/, '').toLowerCase())); return this },
       gte(k, v) { if (k === 'sale_date') data = data.filter(r => r[k] && r[k] >= v); return this },
       lte(k, v) { if (k === 'sale_date') data = data.filter(r => r[k] && r[k] <= v); return this },
-      or() { return this }, order() { return this }, limit(n) { data = data.slice(0, n); return this }, range(lo, hi) { data = data.slice(lo, hi + 1); return this },
-      maybeSingle() { return { data: data[0] ?? null } }, then(done) { return Promise.resolve({ data, count: data.length, error: null }).then(done) } }
+      or() { return this }, order() { return this }, limit(n) { data = data.slice(0, n); return this }, range(lo, hi) { page = [lo, hi + 1]; return this },
+      maybeSingle() { return { data: data[0] ?? null } }, then(done) { return Promise.resolve({ data: page ? data.slice(...page) : data, count: data.length, error: null }).then(done) } }
     return query
   } }
   const imports = { '@/lib/pretrace-state': { pretraceGeneration: async () => 7 }, 'server-only': {}, react: { ...React, cache: f => f }, '@/lib/supabase-admin': { supabaseAdmin: db },
     '@/lib/pipeline-watch': { readPipelineProblems: async () => [] }, '@/lib/crm-brain-server': { getBrain: async () => ({ ranking: null, notes: [], notesDay: null }) }, '@/lib/crm-brain': { brainForLead: () => ({ ranked: null, of: 0, note: null }), brainAgeDays: () => 0 },
     '@/lib/partner-routing-server': { routedTags: async () => new Map(), routedLeadIds: async () => [], listRoutings: async () => ({ ready: true, rows: [] }) }, '@/lib/auction-firms': { AUCTION_FIRMS: [] }, './routing-card': { RoutingCard: () => null }, './street-view': { StreetView: () => null }, '@/lib/crm-land': {}, '@/lib/land-evidence': { landEvidence: () => null },
     '@/lib/dialer-data': { getWorkflow: () => ({ status: 'attempting_contact', nextAction: 'none', nextActionAt: null }), listActivities: () => [] } }
-  for (const name of ['partner-routing', 'dialer-types', 'trustee-notice', 'chattanooga-research', 'memphis-research', 'knoxville-research', 'mt-juliet-research', 'nashville-codes', 'warn-evidence', 'aircraft-evidence', 'memphis-valuation', 'estate-trustee-notices', 'pilot-review', 'crm-data']) {
+  for (const name of ['same-property', 'partner-routing', 'dialer-types', 'trustee-notice', 'chattanooga-research', 'memphis-research', 'knoxville-research', 'mt-juliet-research', 'nashville-codes', 'warn-evidence', 'aircraft-evidence', 'memphis-valuation', 'estate-trustee-notices', 'pilot-review', 'crm-data']) {
     imports['@/lib/' + name] = load('src/lib/' + name + '.ts', imports)
   }
   const crm = imports['@/lib/crm-data']
@@ -102,6 +102,16 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   const code = await crm.listLeads('code')
   same(addresses(code).sort(), [...active].sort())
   assert.equal(counts.code, code.rows.length)
+
+  // Two records of one house are one row, and the page still fills to its limit.
+  const twins = ['5 Oak Street, Memphis, TN', '5 Oak St', '6 Elm St', '7 Fir St'].map((property_address, i) => ({ ...base, id: id(20 + i), bot_source: 'rubin_lublin_trustee', pipeline_lead_key: 'twin' + i, property_address }))
+  staged.push(...twins)
+  tables.crm_visible_opportunities = [...twins.map((s, i) => ({ ...opportunity(s, i), fit_label: 'Foreclosure' })), ...rankedRows.map((s, i) => opportunity(s, i + 10))]
+  same(addresses(await crm.listLeads('all', { limit: 3 })), ['5 Oak Street, Memphis, TN', '6 Elm St', '7 Fir St'])
+  assert.equal((await crm.viewCounts(today)).all, all.rows.length + 3)
+  assert.equal((await crm.otherRecords(id(21)))[0].slug, 'twin0')
+  staged.splice(-4)
+  tables.crm_visible_opportunities = rankedRows.map(opportunity)
 
   // A hearing or case date is never a sale date: no sale pill, no sale-date views.
   for (const row of all.rows) assert.equal(row.sale_date, row.bot_source === 'mackie_wolf_trustee' ? today : null)
