@@ -4,6 +4,7 @@
 import Link from "next/link"
 import { getToday } from "@/lib/crm-data"
 import { getBrain } from "@/lib/crm-brain-server"
+import { readPipelineProblems } from "@/lib/pipeline-watch"
 import { brainAgeDays } from "@/lib/crm-brain"
 import { CHANNEL_LABELS, OUTCOME_LABELS, NEXT_ACTION_LABELS, type DialerNextAction } from "@/lib/dialer-types"
 import { Icon } from "@/app/crm/icons"
@@ -12,7 +13,7 @@ import { Head, SalePill, StatusPill, compactMoney, relTime, shortDate, titleCase
 export const dynamic = "force-dynamic"
 
 export default async function TodayPage() {
-  const [t, brain] = await Promise.all([getToday(), getBrain()])
+  const [t, brain, problems] = await Promise.all([getToday(), getBrain(), readPipelineProblems()])
   const { ranking, notes } = brain
   const age = ranking ? brainAgeDays(ranking.day) : 0
   const readyPct = t.quality.total ? Math.round((t.quality.ready / t.quality.total) * 100) : 0
@@ -23,6 +24,13 @@ export default async function TodayPage() {
         <Link className="crm-btn primary" href="/crm/leads?view=soon">Work sales in 14 days</Link>
       </Head>
       <div className="crm-body crm-narrow" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        {problems.length ? (
+          <section className="crm-card" role="alert" style={{ borderColor: "var(--red)" }}>
+            <div className="crm-card-head"><h2 style={{ color: "var(--red)" }}>The lead pipeline needs a look</h2></div>
+            <div className="crm-card-body">{problems.map((p) => <div key={p}>{p}</div>)}</div>
+          </section>
+        ) : null}
+
         {ranking ? (
           <section className="crm-card">
             <div className="crm-card-head"><h2>Call first today</h2><span className="spacer" />
