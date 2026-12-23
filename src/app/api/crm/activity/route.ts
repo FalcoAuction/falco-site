@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getAdminSession } from "@/lib/admin-session"
 import { activityRefusal } from "@/lib/crm-activity-guard"
+import { chicagoToUtc } from "@/lib/crm-calls"
 import { recordActivity, upsertWorkflow, type DialerChannel, type DialerOutcome, type DialerNextAction } from "@/lib/dialer-data"
 import type { DialerStatus } from "@/lib/dialer-types"
 
@@ -25,7 +26,10 @@ export async function POST(req: NextRequest) {
   if (status && !STATUSES.includes(status)) return NextResponse.json({ error: "Invalid status." }, { status: 400 })
   const nextAction = body.nextAction ? String(body.nextAction) as DialerNextAction : null
   if (nextAction && !NEXT.includes(nextAction)) return NextResponse.json({ error: "Invalid next action." }, { status: 400 })
-  const nextActionAt = body.nextActionAt ? new Date(String(body.nextActionAt)) : null
+  // The log form sends the follow-up as Central wall clock, whatever time zone the phone is in.
+  const [localDay, localTime] = String(body.nextActionLocal ?? "").split("T")
+  const nextActionAt = body.nextActionLocal ? chicagoToUtc(localDay, localTime ?? "") : body.nextActionAt ? new Date(String(body.nextActionAt)) : null
+  if (body.nextActionLocal && !nextActionAt) return NextResponse.json({ error: "Invalid date." }, { status: 400 })
   if (nextActionAt && Number.isNaN(nextActionAt.getTime())) return NextResponse.json({ error: "Invalid date." }, { status: 400 })
   const researchNote = body.channel === "note" && (!body.outcome || body.outcome === "note_only") && !status && !nextAction && !nextActionAt
   const refusal = await activityRefusal(slug, researchNote)

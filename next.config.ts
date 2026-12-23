@@ -83,6 +83,12 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
         ],
       },
+      // The CRM's talk-to-log button records the operator's own memo, so the
+      // CRM alone may ask for the microphone. A later match wins in Next.js.
+      {
+        source: "/crm/:path*",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=()" }],
+      },
     ];
   },
 };
