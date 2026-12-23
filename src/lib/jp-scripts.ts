@@ -173,8 +173,8 @@ export function textScripts(l: ScriptLead): TextScript[] {
     { title: "Follow up", when: "Two or three days later, one time only", body: `${hey}, it's Patrick with JP Pro again. Just checking back${about}. ${about ? "Did you get it handled?" : "Still good on subs?"} If so, no worries!` },
     { title: "If they still need someone", when: "When they write back", body: company
       ? "Awesome, we'd love to help. What do you need done, and is there anything you can send over so JP can price it?"
-      : "Awesome, happy to help. JP can swing by and take a look. Does [DAY] or [DAY] work better for you?" },
-    { title: "After they agree to a visit", when: "Right after", body: `${thanks} JP will swing by [DAY] around [TIME]. Just text me here if anything changes.` },
+      : "Awesome, happy to help. JP can swing by and take a look. What day works best for you?" },
+    { title: "After they agree to a visit", when: "Right after", body: `${thanks} JP will see you then. Just text me here if anything changes.` },
   ]
 }
 
