@@ -3,7 +3,7 @@
 // exact address repeats; "4 Oak Street" and "4 Oak St, Memphis" both survive it.
 // These functions put such records on one row and never change a stored lead.
 
-export type Member = { staging_id: string; rank: number; bot_source: string; property_address: string | null; county: string | null; property_value: number; sale_date: string | null }
+export type Member = { staging_id: string; rank: number; bot_source: string; property_address: string | null; county: string | null; property_value: number; sale_date: string | null; parcel_key?: string | null }
 /** What the staged record adds: its pipeline key and whether a phone is on file. */
 export type OnFile = { slug: string | null; has_phone: boolean }
 export type OtherRecord = Member & OnFile
@@ -33,15 +33,38 @@ export function propertyKey(address: string | null, county: string | null): stri
     unit, (county ?? "").toLowerCase().replace(/\s+county$/, "").trim()].join("|")
 }
 
-/** staging_id -> every record of its property, best rank first. Single records are left out. */
+/** House number and unit of a property key. */
+const home = (key: string) => { const [street, unit] = key.split("|"); return `${street.split(" ")[0]}|${unit}` }
+
+/** staging_id -> every record of its property, best rank first. Single records are left out.
+ *  Records are one property when their addresses match, or when they carry the
+ *  same county parcel key (stored by the database) and their addresses do not
+ *  say otherwise: same house number and unit, however the street is written.
+ *  A record with no usable address joins a parcel only when that parcel shows
+ *  one home, so two homes on one lot stay two rows. */
 export function groupSameProperty(rows: Member[]): Map<string, Member[]> {
-  const byKey = new Map<string, Member[]>()
+  const head = new Map<string, string>()
+  const find = (id: string): string => { const up = head.get(id) ?? id; return up === id ? id : find(up) }
+  const join = (a: string, b: string) => { head.set(find(b), find(a)) }
+  const byAddress = new Map<string, string>()
+  const byParcel = new Map<string, { homes: Map<string, string>; bare: string[] }>()
   for (const r of rows) {
     const key = propertyKey(r.property_address, r.county)
-    if (key) byKey.set(key, [...(byKey.get(key) ?? []), r])
+    if (key) join(byAddress.get(key) ?? byAddress.set(key, r.staging_id).get(key)!, r.staging_id)
+    if (!r.parcel_key) continue
+    const parcel = byParcel.get(r.parcel_key) ?? byParcel.set(r.parcel_key, { homes: new Map(), bare: [] }).get(r.parcel_key)!
+    if (!key) parcel.bare.push(r.staging_id)
+    else join(parcel.homes.get(home(key)) ?? parcel.homes.set(home(key), r.staging_id).get(home(key))!, r.staging_id)
   }
+  for (const { homes, bare } of byParcel.values()) {
+    if (homes.size > 1) continue
+    const first = [...homes.values()][0] ?? bare[0]
+    for (const id of bare) join(first, id)
+  }
+  const groups = new Map<string, Member[]>()
+  for (const r of rows) groups.set(find(r.staging_id), [...(groups.get(find(r.staging_id)) ?? []), r])
   const out = new Map<string, Member[]>()
-  for (const group of byKey.values()) {
+  for (const group of groups.values()) {
     if (group.length < 2) continue
     group.sort((a, b) => a.rank - b.rank)
     for (const r of group) out.set(r.staging_id, group)

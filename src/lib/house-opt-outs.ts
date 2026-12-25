@@ -8,6 +8,11 @@ import "server-only"
 // refused is soon closed or drops off that list, and its refusal must not
 // drop off with it. Rejected records count too.
 //
+// Records that carry the same county parcel key (parcel_key, set by the
+// database from the parcel number a record holds) are the same house too,
+// however their addresses are written. That only ever adds a hold. Until
+// that column exists the address decides alone, as it always did.
+//
 // Throws when any read fails. A caller must then refuse, never send.
 
 import { supabaseAdmin } from "@/lib/supabase-admin"
@@ -17,9 +22,10 @@ import { propertyKey } from "@/lib/same-property"
 export const HOUSE_REFUSED = "Someone at this address asked not to be contacted."
 export const HOUSE_STOPPED = "A number for this address texted us to stop."
 
-type Row = { pipeline_lead_key: string | null; property_address: string | null; county: string | null; phone: string | null; alternate_phones: unknown; dnc: unknown; dnc_status: unknown; traced: unknown }
+type Row = { pipeline_lead_key: string | null; property_address: string | null; county: string | null; phone: string | null; alternate_phones: unknown; dnc: unknown; dnc_status: unknown; traced: unknown; parcel_key?: string | null }
 const COLS = "pipeline_lead_key,property_address,county,phone,alternate_phones,dnc:phone_metadata->dnc,dnc_status:phone_metadata->dnc_status,traced:phone_metadata->batchdata_skip_trace->all_phones"
-const TABLES = ["homeowner_requests_staging", "homeowner_requests"] as const
+const STAGING = "homeowner_requests_staging"
+const TABLES = [STAGING, "homeowner_requests"] as const
 const PAGE = 1000 // the API returns at most this many rows a request
 
 const flagged = (v: unknown) => v === true || /^(true|dnc)$/i.test(String(v ?? "").trim())
@@ -39,19 +45,36 @@ function sameHouse(a: string, b: string): boolean {
   return x === y && (xc === yc || !xc || !yc)
 }
 
-async function rows(filter: { keys: string[] } | { numbers: string[] }): Promise<Row[]> {
+async function rows(filter: { keys: string[] } | { numbers: string[] } | { parcels: string[] }, tables: readonly string[] = TABLES): Promise<Row[]> {
   const read = async (table: string) => {
     const out: Row[] = []
     for (let from = 0; ; from += PAGE) {
-      const q = supabaseAdmin!.from(table).select(COLS)
-      const { data, error } = await ("keys" in filter ? q.in("pipeline_lead_key", filter.keys) : q.or(filter.numbers.map((n) => `property_address.ilike."${n} %"`).join(",")))
+      const q = supabaseAdmin!.from(table).select("parcels" in filter ? `${COLS},parcel_key` : COLS)
+      const { data, error } = await ("keys" in filter ? q.in("pipeline_lead_key", filter.keys) : "parcels" in filter ? q.in("parcel_key", filter.parcels)
+        : q.or(filter.numbers.map((n) => `property_address.ilike."${n} %"`).join(",")))
         .order("id").range(from, from + PAGE - 1)
       if (error || !Array.isArray(data)) throw new Error("Unable to read the records of this address")
       out.push(...(data as unknown as Row[]))
       if (data.length < PAGE) return out
     }
   }
-  return (await Promise.all(TABLES.map(read))).flat()
+  return (await Promise.all(tables.map(read))).flat()
+}
+
+/** Lead key -> the parcel keys of its staged records. Null when the column is
+ *  not there yet (migration 20261226000100): the address then decides alone. */
+async function parcelKeys(keys: string[]): Promise<Map<string, string[]> | null> {
+  const out = new Map<string, string[]>()
+  for (const part of chunks(keys, 80)) {
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabaseAdmin!.from(STAGING).select("pipeline_lead_key,parcel_key").in("pipeline_lead_key", part).order("id").range(from, from + PAGE - 1)
+      if (error?.code === "42703") return null
+      if (error || !Array.isArray(data)) throw new Error("Unable to read the parcel of this address")
+      for (const r of data as { pipeline_lead_key: string; parcel_key: string | null }[]) if (r.parcel_key) out.set(r.pipeline_lead_key, [...(out.get(r.pipeline_lead_key) ?? []), r.parcel_key])
+      if (data.length < PAGE) break
+    }
+  }
+  return out
 }
 
 async function slugsWith(table: string, column: string, value: string, slugs: string[]): Promise<string[]> {
@@ -103,8 +126,22 @@ export async function houseOptOuts(leadKeys: string[]): Promise<Map<string, stri
     }
   }
 
+  // Every staged record on one of these leads' parcels, then the promoted copy
+  // of each: the copy carries its own do-not-call flag and phone numbers.
+  const parcels = await parcelKeys(keys)
+  const onParcel: Row[] = []
+  for (const part of chunks([...new Set([...(parcels?.values() ?? [])].flat())], 80)) onParcel.push(...await rows({ parcels: part }, [STAGING]))
+  const known = new Set(keys), copies: Row[] = []
+  for (const part of chunks([...new Set(onParcel.map((r) => r.pipeline_lead_key))].filter((k): k is string => Boolean(k) && !known.has(k as string)), 80)) copies.push(...await rows({ keys: part }, ["homeowner_requests"]))
+  const sameParcel = (key: string): Row[] => {
+    const mine = parcels?.get(key) ?? []
+    const found = onParcel.filter((r) => r.parcel_key && mine.includes(r.parcel_key))
+    const slugs = new Set(found.map((r) => r.pipeline_lead_key))
+    return [...found, ...[...own, ...copies].filter((c) => c.pipeline_lead_key !== key && slugs.has(c.pipeline_lead_key))]
+  }
+
   const recordsOf = new Map(keys.map((key) => [key, [...own.filter((r) => r.pipeline_lead_key === key),
-    ...near.filter((n) => (houses.get(key) ?? []).some((h) => sameHouse(h, n.house))).map((n) => n.row)]]))
+    ...near.filter((n) => (houses.get(key) ?? []).some((h) => sameHouse(h, n.house))).map((n) => n.row), ...sameParcel(key)]]))
   const all = [...recordsOf.values()].flat()
   const slugs = [...new Set([...keys, ...all.map((r) => r.pipeline_lead_key).filter((k): k is string => Boolean(k))])]
   const [logged, texts, stopped] = await Promise.all([

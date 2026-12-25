@@ -22,7 +22,7 @@ import { crmLeadBlock, legacyLeadBlock } from "@/lib/sms-draft-approval-server"
 import { withStandInDatabase } from "@/lib/supabase-admin"
 
 type Fields = Record<string, unknown>
-type Case = { says: string; staged?: Fields; live?: Fields; ranked?: Fields; status?: string; logged?: string; texted?: string; drip?: string }
+type Case = { says: string; parcel?: string; staged?: Fields; live?: Fields; ranked?: Fields; status?: string; logged?: string; texted?: string; drip?: string }
 
 // 555-01xx numbers are reserved for fiction and 37000 is not a ZIP code.
 const CASES = {
@@ -42,6 +42,9 @@ const CASES = {
   elapsed: { says: "a newspaper notice whose sale date has passed", staged: { bot_source: "hamilton_county_herald", herald_elapsed_sale_date: "past" } },
   noNumber: { says: "an address with no house number", staged: { property_address: "Numberless Road, Testville, TN 37000" } },
   noNumberToo: { says: "a second address with no house number", staged: { property_address: "Numberless Road, Testville, TN 37000" } },
+  // Same parcel, and an address the address match alone does not pair.
+  lot: { says: "a house whose other record, matched by parcel number with a differently written address, opted out", parcel: "davidson|GATECHECK0012", staged: { property_address: "12 Parcelcheck Pike North, Testville, TN 37000" } },
+  lotOptedOut: { says: "the opted-out record of that parcel", parcel: "davidson|GATECHECK0012", staged: { property_address: "12 PARCELCHECK PK" }, live: { phone_metadata: { dnc: true } } },
 } satisfies Record<string, Case>
 type Name = keyof typeof CASES
 const NAMES = Object.keys(CASES) as Name[]
@@ -61,7 +64,7 @@ function tables(now: Date): StandInTables {
   })
   const each = (pick: (c: Case, n: Name) => Fields | null) => NAMES.flatMap((n) => { const r = pick(CASES[n], n); return r ? [r] : [] })
   return {
-    homeowner_requests_staging: each((_, n) => ({ mackie_notice_hold: null, herald_elapsed_sale_date: null, ...base(n), id: idOf(n), staging_status: "pending" })),
+    homeowner_requests_staging: each((c, n) => ({ mackie_notice_hold: null, herald_elapsed_sale_date: null, ...base(n), id: idOf(n), staging_status: "pending", parcel_key: c.parcel ?? null })),
     homeowner_requests: each((c, n) => ({ ...base(n), id: `live-${n}`, source: "bot", sale_date_last_seen_at: now.toISOString(), ...c.live })),
     lead_opportunities: [{ captured_on: day(0) }],
     // As if last night's ranking let every one of them through.
@@ -104,13 +107,13 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     const { rows } = await mailQueue({ template: "first" }, MAIL_ENV)
     const reason = (n: Name) => { const r = rows.find((x) => x.id === idOf(n)); return !r ? "not in the queue" : r.result.ok ? null : r.result.reason }
     passes("Letters", reason("clean"))
-    for (const n of ["flagged", "logged", "twin"] as const) holds("Letters", n, reason(n), /no contact/)
+    for (const n of ["flagged", "logged", "twin", "lot"] as const) holds("Letters", n, reason(n), /no contact/)
     holds("Letters", "probate", reason("probate"), /probate/)
     holds("Letters", "mackie", reason("mackie"), /trustee notice/)
     holds("Letters", "closed", reason("closed"), /closed/)
     holds("Letters", "passed", reason("passed"), /passed/)
     holds("Letters", "noNumber", reason("noNumber"), /address/)
-    for (const n of ["notice", "elapsed", "bankruptcy", "twinOptedOut"] as const) holds("Letters", n, reason(n), /not in the queue/)
+    for (const n of ["notice", "elapsed", "bankruptcy", "twinOptedOut", "lotOptedOut"] as const) holds("Letters", n, reason(n), /not in the queue/)
   })
 
   await run("Lead list", null, async () => {
@@ -120,6 +123,7 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     expect(shown("clean"), "Lead list: the clean lead is missing.")
     for (const n of ["notice", "elapsed"] as const) expect(!shown(n), `Lead list: ${says(n)} was not held.`)
     expect(shown("twin") && !shown("twinOptedOut"), "Lead list: two records of one house were not combined into one row.")
+    expect(shown("lot") && !shown("lotOptedOut"), "Lead list: two records of one parcel were not combined into one row.")
     expect(shown("noNumber") && shown("noNumberToo"), "Lead list: two addresses with no house number were combined as one house.")
     const soon = await listLeads("soon")
     if (soon.error) throw new Error(soon.error)
@@ -134,7 +138,7 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     passes("Calls", await reason("clean"))
     for (const n of ["flagged", "logged", "twinOptedOut"] as const) holds("Calls", n, await reason(n), /^Do not call/)
     holds("Calls", "stop", await reason("stop"), /texted us to stop/)
-    for (const n of ["twin", "optedOut"] as const) holds("Calls", n, await reason(n), /at this address/)
+    for (const n of ["twin", "optedOut", "lot"] as const) holds("Calls", n, await reason(n), /at this address/)
     for (const n of ["probate", "notice", "mackie", "elapsed"] as const) holds("Calls", n, await reason(n), /on hold/)
     const quiet = (utc: string) => quietHours(new Date(utc))
     expect(quiet("2026-07-01T12:30:00Z") && quiet("2026-07-02T02:30:00Z") && quiet("2026-12-01T13:30:00Z"), "Calls: the hours before 8am or after 9pm Central are not held.")
@@ -153,13 +157,13 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     for (const n of ["flagged", "logged", "twinOptedOut"] as const) holds("Texts", n, await reason(n), /^Do not contact/)
     holds("Texts", "stop", await reason("stop"), /texted us to stop/)
     holds("Texts", "optedOut", await reason("optedOut"), /opted out/)
-    holds("Texts", "twin", await reason("twin"), /at this address/)
+    for (const n of ["twin", "lot"] as const) holds("Texts", n, await reason(n), /at this address/)
     for (const n of ["probate", "notice", "mackie", "elapsed"] as const) holds("Texts", n, await reason(n), /hold/)
     const legacy = async (n: Name) => (await legacyLeadBlock(slugOf(n), phoneOf(n)))?.error
     passes("Texts, old approval page", await legacy("clean"))
     holds("Texts, old approval page", "flagged", await legacy("flagged"), /DNC/)
     holds("Texts, old approval page", "notice", await legacy("notice"), /hold/)
-    for (const n of ["logged", "optedOut", "twin"] as const) holds("Texts, old approval page", n, await legacy(n), /at this address/)
+    for (const n of ["logged", "optedOut", "twin", "lot"] as const) holds("Texts, old approval page", n, await legacy(n), /at this address/)
     holds("Texts, old approval page", "stop", await legacy("stop"), /texted us to stop/)
     // Approving a draft must ask that same question before it claims the send.
     // The claim is refused here, so approval ends before the provider step.
@@ -181,7 +185,7 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     if ("error" in sheet) throw new Error(sheet.error)
     const on = (n: Name) => sheet.callable.some((l) => l.pipeline_lead_key === slugOf(n))
     expect(on("clean"), "Sunday call sheet: the clean lead is missing.")
-    for (const n of ["flagged", "logged", "stop", "optedOut", "notice", "closed", "passed", "twin", "twinOptedOut"] as const) expect(!on(n), `Sunday call sheet: ${says(n)} was not held.`)
+    for (const n of ["flagged", "logged", "stop", "optedOut", "notice", "closed", "passed", "twin", "twinOptedOut", "lot", "lotOptedOut"] as const) expect(!on(n), `Sunday call sheet: ${says(n)} was not held.`)
   })
 
   await run("Promotion", null, async () => {

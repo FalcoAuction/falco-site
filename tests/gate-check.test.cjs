@@ -43,6 +43,9 @@ const L = 'src/lib/'
 const HOUSE_OFF = [L + 'house-opt-outs.ts', 'if (!supabaseAdmin) throw new Error("Database unavailable")\n  const keys', 'return new Map()\n  const keys'], NUMBER_OFF = [L + 'house-opt-outs.ts', 'return d.length === 10 && (await stoppedNumbers([d])).size', 'return false']
 const ALONE = new Set(['calls: lead flag', 'calls: logged', 'calls: STOP', 'calls: failed read ignored', 'texts: lead flag', 'texts: STOP', 'texts: drip opt-out', 'texts: old page flag', 'sheet: lead flag', 'sheet: failed read ignored'])
 const H = L + 'house-opt-outs.ts'
+// The address read and the parcel read both stop on a staging outage, so each is broken with the other one ignoring it.
+const ADDRESS_READ = [H, 'if (error || !Array.isArray(data)) throw new Error("Unable to read the records of this address")', 'if (!Array.isArray(data)) return out']
+const PARCEL_READ = [H, 'if (error || !Array.isArray(data)) throw new Error("Unable to read the parcel of this address")', 'if (!Array.isArray(data)) return out']
 const BROKEN = [
   ['letters: opt-out', L + 'mail-letters.ts', 'if (lead.doNotContact) return', 'if (false) return', /^Letters: a do-not-call lead was not held/],
   ['letters: logged opt-out', L + 'mail-letters-server.ts', 'noContact.add(r.listing_slug)', 'void r', /^Letters: a lead with a logged do-not-call request was not held/],
@@ -91,14 +94,23 @@ const BROKEN = [
   ['house: sheet, STOP', L + 'call-sheet.ts', '!optedOut.has(l.pipeline_lead_key)', 'true', /^Sunday call sheet: a number that texted STOP was not held/],
   ['house: address lookup', H, 'sameHouse(h, n.house)', 'false', /^Sunday call sheet: a house whose other record opted out was not held/],
   ['house: refuses everyone', H, 'sameHouse(h, n.house)', 'true', /^Sunday call sheet: the clean lead is missing/],
-  ['house: failed address read', H, 'if (error || !Array.isArray(data)) throw new Error("Unable to read the records of this address")', 'if (!Array.isArray(data)) return out', /^Sunday call sheet: a lead was cleared while homeowner_requests_staging could not be read/],
+  ['house: failed address read', ...ADDRESS_READ, /^Sunday call sheet: a lead was cleared while homeowner_requests_staging could not be read/, undefined, [PARCEL_READ]],
+  ['house: failed parcel read', ...PARCEL_READ, /^Sunday call sheet: a lead was cleared while homeowner_requests_staging could not be read/, undefined, [ADDRESS_READ]],
+  ['house: parcel lookup, calls', H, 'mine.includes(r.parcel_key)', 'false', /^Calls: a house whose other record, matched by parcel number with a differently written address, opted out was not held/],
+  ['house: parcel lookup, texts', H, 'mine.includes(r.parcel_key)', 'false', /^Texts: a house whose other record, matched by parcel number .* was not held/],
+  ['house: parcel lookup, old approval page', H, 'mine.includes(r.parcel_key)', 'false', /^Texts, old approval page: a house whose other record, matched by parcel number .* was not held/],
+  ['house: parcel lookup, sheet', H, 'mine.includes(r.parcel_key)', 'false', /^Sunday call sheet: a house whose other record, matched by parcel number .* was not held/],
+  ['house: promoted copy of the parcel record', H, '...[...own, ...copies].filter(', '...[].filter(', /^Sunday call sheet: a house whose other record, matched by parcel number .* was not held/],
+  ['list: parcel combining, letters', L + 'same-property.ts', 'if (!r.parcel_key) continue', 'continue', /^Letters: a house whose other record, matched by parcel number .* was not held/],
+  ['list: parcel combining', L + 'same-property.ts', 'if (!r.parcel_key) continue', 'continue', /^Lead list: two records of one parcel were not combined/],
+  ['list: parcel keys not read', L + 'crm-data.ts', 'parcel_key: parcels.get(r.staging_id) ?? null', 'parcel_key: null', /^Letters: a house whose other record, matched by parcel number .* was not held/],
   ['house: failed text read', H, 'if (error) throw new Error("Unable to read text history")', '', /^Sunday call sheet: a lead was cleared while sms_messages could not be read/],
   ['house: failed history read', H, 'if (error) throw new Error("Unable to read contact history")', '', /^Sunday call sheet: a lead was cleared while sms_outreach_state could not be read/],
   ['promotion: no house number', L + 'promotion-gate.ts', 'if (!hasUsableAddress(row.property_address)) return false', '', /^Promotion: an address with no house number was not held/],
   ['promotion: refuses everyone', L + 'promotion-gate.ts', 'if (!hasUsableContact(row)) return false', 'return false', /^Promotion: the clean lead was refused/],
 ]
-for (const [name, file, from, to, expected, env] of BROKEN) test(`a broken gate is reported: ${name}`, async () => {
-  const found = await problems([[file, from, to], ...(ALONE.has(name) ? [HOUSE_OFF, NUMBER_OFF] : [])], { env })
+for (const [name, file, from, to, expected, env, also = []] of BROKEN) test(`a broken gate is reported: ${name}`, async () => {
+  const found = await problems([[file, from, to], ...also, ...(ALONE.has(name) ? [HOUSE_OFF, NUMBER_OFF] : [])], { env })
   assert.ok(found.some((p) => expected.test(p)), JSON.stringify(found, null, 1))
 })
 

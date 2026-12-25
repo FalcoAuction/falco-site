@@ -19,6 +19,32 @@ test('different houses never match', () => {
 test('an address without a real house number is never grouped', () => {
   for (const a of [null, '', '0 Knight Drive', 'Oak Street', 'Map 12 Parcel 4', '4']) assert.equal(key(a), null, String(a))
 })
+// Invented parcel keys, in the stored form "<county>|<PARCEL>".
+const ids = (groups, id) => [...(groups.get(id) ?? [])].map((m) => m.staging_id)
+const lot = (id, rank, address, parcel = 'shelby|TEST0001', over = {}) => rec(id, rank, { property_address: address, parcel_key: parcel, ...over })
+test('records on one parcel are one property when their addresses do not disagree', () => {
+  // The address match alone misses each of these pairs.
+  for (const [a, b] of [['4 Oak St', '4 Oak'], ['4 Oak St', '4 Oak Street North'], ['4 Oak St', '4 Elm Rd'], ['4 Oak St', 'Lot 9 Oak Subdivision'], ['4 Oak St', null], ['4 Oak St Apt 2', '4 Oak, Unit 2']]) {
+    assert.deepEqual(ids(groupSameProperty([lot('b', 9, b), lot('a', 1, a)]), 'b'), ['a', 'b'], `${a} / ${b}`)
+    assert.equal(groupSameProperty([lot('a', 1, a, null), lot('b', 9, b, null)]).size, 0, `${a} / ${b} without a parcel`)
+    assert.equal(groupSameProperty([lot('a', 1, a), lot('b', 9, b, 'shelby|TEST0002')]).size, 0, `${a} / ${b} on two parcels`)
+  }
+  assert.deepEqual(ids(groupSameProperty([lot('a', 1, null), lot('b', 2, 'Oak Street')]), 'a'), ['a', 'b'], 'neither has a usable address')
+  // A parcel joins address groups, so the row names every record.
+  assert.deepEqual(ids(groupSameProperty([lot('a', 1, '4 Oak St'), rec('b', 2, { property_address: '4 OAK STREET' }), lot('c', 3, '4 Oak'), rec('d', 4, { property_address: '4 Oak' }), rec('e', 5, { property_address: '8 Elm St' })]), 'd'), ['a', 'b', 'c', 'd'])
+})
+test('two homes on one lot stay two rows, with or without the parcel', () => {
+  for (const [a, b] of [['1234 5th Ave A', '1234 5th Ave B'], ['4 Oak St', '6 Oak St'], ['4 Oak St Apt 1', '4 Oak St Apt 2'], ['4 Oak St', '4 Oak St Unit B'], ['4 Oak St', '4A Oak St']])
+    assert.equal(groupSameProperty([lot('a', 1, a), lot('b', 2, b)]).size, 0, `${a} / ${b}`)
+  // A record with no address cannot say which home it is, and must not tie the two together.
+  const two = groupSameProperty([lot('a', 1, '1234 5th Ave A'), lot('b', 2, '1234 5th Ave B'), lot('c', 3, null), lot('d', 4, 'Rear lot, 5th Ave')])
+  assert.equal(two.size, 0)
+  // Each home still collects its own records.
+  const each = groupSameProperty([lot('a', 1, '1234 5th Ave A'), lot('b', 2, '1234 5th Ave B'), lot('c', 3, '1234 Fifth Avenue A'), lot('d', 4, '1234 5TH AVENUE UNIT B'), lot('e', 5, null)])
+  assert.deepEqual([ids(each, 'a'), ids(each, 'b'), ids(each, 'e')], [['a', 'c'], ['b', 'd'], []])
+  // With one home on the parcel, the record with no address is that home's.
+  assert.deepEqual(ids(groupSameProperty([lot('a', 1, '4 Oak St'), lot('b', 2, '4 Oak Street'), lot('c', 3, null)]), 'c'), ['a', 'b', 'c'])
+})
 test('a pair becomes one row that borrows the date and the phone', () => {
   const groups = groupSameProperty([rec('b', 669, { sale_date: '2026-12-29' }), rec('a', 609), rec('c', 3, { property_address: '8 Elm St' })])
   const out = combineSameProperty([row('c', 3, { property_address: '8 Elm St' }), row('a', 609), row('b', 669, { sale_date: '2026-12-29' })], groups, new Map([['b', { slug: 'kb', has_phone: true }]]))
