@@ -67,6 +67,9 @@ export type ValuationSourceKey =
   | "xref_propagated"
   | "manual_override"
   | "homeowner_confirmed"
+  // Only value-range.ts emits this: the stored column, a reviewed card or
+  // another record of the same house, when it is not a county record.
+  | "figure_on_file"
 
 export type ValuationSource = {
   key: ValuationSourceKey
@@ -82,7 +85,7 @@ export type ValuationSource = {
   note?: string
 }
 
-const SOURCE_CONFIDENCE: Record<ValuationSourceKey, number> = {
+export const SOURCE_CONFIDENCE: Record<ValuationSourceKey, number> = {
   davidson_assessor: 0.95,
   williamson_assessor: 0.95,
   hamilton_assessor: 0.95,
@@ -96,6 +99,7 @@ const SOURCE_CONFIDENCE: Record<ValuationSourceKey, number> = {
   xref_propagated: 0.55,
   manual_override: 1.0,
   homeowner_confirmed: 1.0,
+  figure_on_file: 0.55,
 }
 
 const SOURCE_LABEL: Record<ValuationSourceKey, string> = {
@@ -112,6 +116,7 @@ const SOURCE_LABEL: Record<ValuationSourceKey, string> = {
   xref_propagated: "Same-address cross-ref",
   manual_override: "Manual override",
   homeowner_confirmed: "Homeowner confirmed",
+  figure_on_file: "Figure on file",
 }
 
 export type ConfidenceTier = "high" | "medium" | "low" | "none"
@@ -312,7 +317,19 @@ export function computePropertyValueConsensus(input: {
     }
   }
 
-  // ─── Compute consensus ─────────────────────────────────────────────
+  return consensusOf(sources)
+}
+
+/** Spread under this reads "high"; at or over SPREAD_LOW reads "low". */
+export const SPREAD_HIGH = 0.15
+export const SPREAD_LOW = 0.30
+
+/**
+ * The consensus, spread and tier for a list of sources. Split out of
+ * computePropertyValueConsensus so the CRM value range (value-range.ts) uses
+ * the same weights and spread rules instead of a second copy.
+ */
+export function consensusOf(sources: ValuationSource[]): PropertyValueConsensus {
   if (sources.length === 0) {
     return {
       consensus: null,
@@ -358,10 +375,10 @@ export function computePropertyValueConsensus(input: {
     // Single source caps at medium — no cross-validation possible.
     confidence = primary.confidence >= 0.85 ? "medium" : "low"
     reason = `single source (${primary.label})`
-  } else if (spreadPct !== null && spreadPct < 0.15) {
+  } else if (spreadPct !== null && spreadPct < SPREAD_HIGH) {
     confidence = "high"
     reason = `${sources.length} sources within ${Math.round(spreadPct * 100)}%`
-  } else if (spreadPct !== null && spreadPct < 0.30) {
+  } else if (spreadPct !== null && spreadPct < SPREAD_LOW) {
     confidence = "medium"
     reason = `${sources.length} sources, ${Math.round(spreadPct * 100)}% spread`
   } else {
