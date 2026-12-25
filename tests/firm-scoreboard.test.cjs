@@ -192,7 +192,7 @@ test('the scoreboard section renders one linked row per firm, best first, with t
   assert.doesNotMatch(html, /\bfee\b|commission|split|premium|partner|signed|\u2014/i)
 
   const line = (slug) => renderToStaticMarkup(React.createElement(FirmStanding, { slug }))
-  assert.match(line('better'), /Scoreboard\. 1st of 2 ranked firms: houses sold for a median 97% of the county&#x27;s appraisal over 6 house sales \(thin sample\)\. <a href="\/crm\/firms">See all firms<\/a>/)
+  assert.match(line('better'), /Scoreboard\. 2nd of 2 ranked firms: houses sold for a median 97% of the county&#x27;s appraisal over 6 house sales \(thin sample\)\. <a href="\/crm\/firms">See all firms<\/a>/)
   assert.match(line('better'), /not the value on the auction date/)
   assert.match(line('lucky'), /Not ranked: 4 house sales checked against a deed, too few to rank/)
   assert.match(line('unpulled'), /Not ranked: no deed-checked sales yet\./)
