@@ -187,7 +187,7 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
 
         <FirmStanding slug={firm.slug} />
         {t ? <TrackRecordStats t={t} /> : null}
-        {s ?<PublishedStats s={s} /> : null}
+        {s ? <PublishedStats s={s} /> : null}
         {!hasData && firm.claims?.length ? (
           <div className="crm-grid stats">
             {firm.claims.map((c) => <Tile key={c.label} label={c.label} value={c.value} hint={c.hint} />)}

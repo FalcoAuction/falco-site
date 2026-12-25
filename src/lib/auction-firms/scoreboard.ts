@@ -132,7 +132,8 @@ function inFilter(s: ScoreSale, f: ScoreFilter, withType: boolean): boolean {
 
 // One row per firm, best first.
 //   1. Firms with MIN_SALES_TO_RANK or more compared sales are ranked by median,
-//      highest first. Equal medians share a rank (1, 1, 3) and are marked tied.
+//      highest first, solid samples before thin ones. Equal medians in the
+//      same group share a rank (1, 1, 3) and are marked tied.
 //   2. Firms with fewer follow, unranked, most sales first. They are never
 //      placed above a ranked firm, whatever their median says.
 //   3. Firms with no deed-checked sales come last, in the order given.
@@ -144,10 +145,11 @@ export function buildScoreboard(firms: ScoreFirm[], filter: ScoreFilter = {}): S
     return { slug: f.slug, name: f.name, ...stats, all, rank: null as number | null, tied: false, order }
   })
   const ranked = rows.filter((r) => r.compared >= MIN_SALES_TO_RANK && r.median != null)
-    .sort((a, b) => (b.median as number) - (a.median as number) || b.compared - a.compared || a.order - b.order)
+    // A solid sample always sorts above a thin one: a handful of sales must not outrank a hundred.
+    .sort((a, b) => Number(b.compared >= SOLID_SALES) - Number(a.compared >= SOLID_SALES) || (b.median as number) - (a.median as number) || b.compared - a.compared || a.order - b.order)
   ranked.forEach((r, i) => {
     const prev = ranked[i - 1]
-    r.rank = prev && prev.median === r.median ? prev.rank : i + 1
+    r.rank = prev && prev.median === r.median && (prev.compared >= SOLID_SALES) === (r.compared >= SOLID_SALES) ? prev.rank : i + 1
   })
   for (const r of ranked) r.tied = ranked.some((o) => o !== r && o.rank === r.rank)
   const rest = rows.filter((r) => !ranked.includes(r))

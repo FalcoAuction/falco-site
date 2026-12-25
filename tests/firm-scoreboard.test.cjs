@@ -396,3 +396,8 @@ test('the script reads one local file and has no network or database code', () =
   const code = fs.readFileSync(SCRIPT, 'utf8')
   assert.doesNotMatch(code, /require\(["'](?:node:)?(?:https?|net|dns|child_process)["']\)|\bfetch\(|supabase|process\.env/)
 })
+
+test('a solid sample always sorts above a thin one, whatever the medians', () => {
+  const rows = sb.buildScoreboard([firm('thin', many(6, 1.2)), firm('solid', many(20, 0.9)), firm('solid2', many(15, 0.95))])
+  assert.deepEqual(rows.map((r) => [r.slug, r.rank]), [['solid2', 1], ['solid', 2], ['thin', 3]])
+})
