@@ -4,6 +4,7 @@
 
 import { Suspense } from "react"
 import { ForeclosureScorecard } from "@/app/crm/sale-results"
+import { BackupStatus } from "@/app/crm/backup-status"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { Head, shortDate } from "@/app/crm/ui"
 
@@ -85,6 +86,7 @@ export default async function HealthPage() {
           </table>
         </section>
         <Suspense fallback={null}><ForeclosureScorecard /></Suspense>
+        <Suspense fallback={null}><BackupStatus /></Suspense>
       </div>
     </>
   )

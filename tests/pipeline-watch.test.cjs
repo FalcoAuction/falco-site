@@ -39,6 +39,41 @@ test('the banner says when the safety check found something, is old, or never ra
   assert.deepEqual(list(await lib(db).readPipelineProblems(NOW, [])), [])
   assert.deepEqual(list(await lib(null).readPipelineProblems(NOW, ['now'])).length, 2)
 })
+test('the database backup is quiet before its first run and when the last one is good and recent', () => {
+  const { backupProblems, backupLine } = lib(null)
+  const good = { tables: 41, rows: 90210, bytes: 190 * 1048576, drill: 'passed', skipped: [] }
+  assert.deepEqual(list(backupProblems([], NOW)), [])
+  assert.equal(backupLine([]), 'No backup has run yet.')
+  assert.deepEqual(list(backupProblems([run(24 * 9 + 23, 'ok', good)], NOW)), [])
+  assert.equal(backupLine([run(31, 'ok', good)]), 'Last backup Dec 22: 41 tables, 190 MB, restore check passed.')
+  // 02:00 UTC on the 23rd is still the evening of the 22nd in Nashville.
+  assert.match(backupLine([run(13, 'ok', { ...good, tables: 1, bytes: 2048 })]), /^Last backup Dec 22: 1 table, 2 KB,/)
+})
+test('an old, failed, skipped or incomplete database backup is reported in plain words', () => {
+  const { backupProblems, backupLine } = lib(null)
+  const good = { tables: 41, bytes: 5e6, drill: 'passed', skipped: [] }
+  assert.deepEqual(list(backupProblems([run(24 * 10 + 1, 'ok', good)], NOW)), ['The last database backup is 10 days old. It should run every Sunday.'])
+  assert.deepEqual(list(backupProblems([run(2, 'failed', { drill: 'failed' }), run(24 * 7 + 2, 'ok', good)], NOW)),
+    ['The last database backup is 7 days old. The last run failed its restore check, so nothing was stored.'])
+  assert.deepEqual(list(backupProblems([run(2, 'failed', { drill: 'not_run' }), run(26, 'ok', good)], NOW)),
+    ['The last database backup is 1 day old. The last run did not finish, so nothing was stored.'])
+  assert.deepEqual(list(backupProblems([run(2, 'skipped', { reason: 'manifest_function_missing' })], NOW)),
+    ['No database backup has been stored yet. The last run did nothing because it is not set up yet.'])
+  assert.deepEqual(list(backupProblems([run(2, 'partial', { ...good, skipped: ['a', 'b'] }), run(170, 'ok', good)], NOW)),
+    ['The last database backup is incomplete. The last run left out 2 tables.'])
+  assert.match(backupLine([run(2, 'failed', { drill: 'failed' }), run(170, 'ok', good)]), /^Last backup Dec 16: 41 tables, 5 MB, restore check passed\. The last run failed its restore check/)
+  assert.match(backupLine([run(2, 'failed', null)]), /^No backup has been stored yet\. The last run did not finish/)
+  for (const text of [backupLine([run(2, 'partial', { ...good, skipped: ['a'] })]), ...backupProblems([run(2, 'partial', { ...good, skipped: ['a'] })], NOW)]) assert.doesNotMatch(text, /\u2014/)
+})
+test('the banner carries the backup line, and a first backup row is read with the rest', async () => {
+  const rows = { bot_health_monitor: [run(2)], morning_brief: [run(2)], pipeline_alert: [run(2)], pipeline_watch: [run(2, 'ok', { gates: [] })], db_backup: [run(2, 'failed', { drill: 'failed' })] }
+  const asked = {}
+  const db = { from: () => { let source; const q = { select: () => q, eq: (_, v) => { source = v; return q }, neq: () => q, order: () => q, limit: async (n) => { asked[source] = n; return { data: rows[source], error: null } } }; return q } }
+  assert.deepEqual(list(await lib(db).readPipelineProblems(NOW)), ['No database backup has been stored yet. The last run failed its restore check, so nothing was stored.'])
+  assert.equal(asked.db_backup, 8)
+  rows.db_backup = []
+  assert.deepEqual(list(await lib(db).readPipelineProblems(NOW)), [])
+})
 test('cron: safety findings are emailed the same day and saved for the banner, and a check that cannot load is one', async () => {
   for (const [server, expected] of [[{ runGateChecks: async () => ['Letters: x'] }, 'Letters: x'], [{ get runGateChecks() { throw Error('load') } }, 'The safety check of do-not-call and other holds could not run.']]) {
     const sent = [], rows = []
