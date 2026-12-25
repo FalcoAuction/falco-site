@@ -5,6 +5,7 @@
 import { Suspense } from "react"
 import { ForeclosureScorecard } from "@/app/crm/sale-results"
 import { BackupStatus } from "@/app/crm/backup-status"
+import { SourceTiming } from "@/app/crm/source-timing"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { Head, shortDate } from "@/app/crm/ui"
 
@@ -85,6 +86,7 @@ export default async function HealthPage() {
             </tbody>
           </table>
         </section>
+        <Suspense fallback={null}><SourceTiming sources={rows.map((r) => r.bot_source)} /></Suspense>
         <Suspense fallback={null}><ForeclosureScorecard /></Suspense>
         <Suspense fallback={null}><BackupStatus /></Suspense>
       </div>
