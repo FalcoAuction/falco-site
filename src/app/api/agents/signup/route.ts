@@ -14,6 +14,8 @@ type Body = {
   inventory?: unknown
   propertyAddress?: string
   notes?: string
+  /** Short video code from the visit, if any (src/lib/video-leads.ts). */
+  v?: string
 }
 
 export async function POST(req: NextRequest) {
@@ -41,6 +43,7 @@ export async function POST(req: NextRequest) {
     inventory: Array.isArray(body.inventory) ? body.inventory.map(String) : [],
     propertyAddress: body.propertyAddress,
     notes: body.notes,
+    videoCode: typeof body.v === "string" ? body.v : undefined,
     ipAddress: ip,
     userAgent,
   })

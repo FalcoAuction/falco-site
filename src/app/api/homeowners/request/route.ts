@@ -16,6 +16,8 @@ type Body = {
   bestCallback?: string
   situationNotes?: string
   referrer?: string
+  /** Short video code from the visit, if any (src/lib/video-leads.ts). */
+  v?: string
 }
 
 export async function POST(req: NextRequest) {
@@ -53,6 +55,7 @@ export async function POST(req: NextRequest) {
     bestCallback: body.bestCallback,
     situationNotes: body.situationNotes,
     referrer: body.referrer,
+    videoCode: typeof body.v === "string" ? body.v : undefined,
     ipAddress: ip,
     userAgent,
   })

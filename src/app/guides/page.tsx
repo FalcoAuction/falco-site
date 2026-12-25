@@ -3,6 +3,7 @@ import { Foot, Nav } from "../v2/v2-content"
 import { GUIDE_GROUPS } from "./guide-index"
 import GuideReveals from "./guide-reveals"
 import GuideSearch from "./guide-search"
+import VideoVisit from "../v2/video-visit"
 import "./guides.css"
 import { ogMeta } from "@/lib/og"
 
@@ -47,6 +48,7 @@ export default function GuidesIndexPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(HUB_LD) }}
       />
       <GuideReveals />
+      <VideoVisit />
       <Nav />
       <main id="main" className="gd">
         <section className="gd-top">

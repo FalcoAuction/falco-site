@@ -86,6 +86,7 @@ test('phone-only seller stores a null email and does not send confirmation',asyn
   const inbound=load('src/lib/inbound-forms.ts',{
     resend:{Resend:class{constructor(){throw Error('No provider configured');}}},
     '@/lib/supabase-admin':{supabaseAdmin:db},
+    '@/lib/video-leads-server':{postForVideoCode:async()=>null},
   });
   const result=await inbound.submitHomeownerRequest({email:'',fullName:'Synthetic',phone:'(615) 555-0100',propertyAddress:'Example only'});
   assert.equal(result.ok,true);assert.equal(db.writes[0].row.email,null);
@@ -98,6 +99,7 @@ test('seller and partner duplicates preserve the original and capture a separate
     const db={from(table){return{insert(row){writes.push({table,row});return this;},select(){return this;},async single(){return table==='general_inquiries'?{data:{id:'followup'},error:null}:{data:null,error:{code:'23505'}};}};}};
     const inbound=load('src/lib/inbound-forms.ts',{
       resend:{Resend:class{constructor(){throw Error('No real email');}}},'@/lib/supabase-admin':{supabaseAdmin:db},
+      '@/lib/video-leads-server':{postForVideoCode:async()=>null},
     });
     const method=kind==='seller'?'submitHomeownerRequest':'submitPartnerInquiry';
     const result=await inbound[method]({email:'synthetic@example.test',fullName:'Synthetic',propertyAddress:'Example',company:'Example Firm'});
@@ -149,6 +151,7 @@ test('analytics failure cannot turn a saved request into an error; failed saves 
   let ok=true,events=0;
   const form=load('src/app/v2/step-form.tsx',{
     'react/jsx-runtime':{},react:{},'next/link':{},'@/lib/public-input':input,'@/lib/sms-consent':{},
+    '@/lib/video-leads':load('src/lib/video-leads.ts'),
   },{}, {window:{gtag(){events++;throw Error('analytics blocked');}},fetch:async()=>({ok,json:async()=>({ok,error:ok?undefined:'Save failed'})})});
   assert.equal(await form.postJson('/api/homeowners/request',{},'Fallback'),null);assert.equal(events,1);
   ok=false;assert.equal(await form.postJson('/api/homeowners/request',{},'Fallback'),'Save failed');assert.equal(events,1);

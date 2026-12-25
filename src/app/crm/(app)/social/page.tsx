@@ -17,6 +17,8 @@ import type { SocialInteraction, SocialPost } from "@/lib/social"
 import { PostActions, PostComposer, ReplyActions } from "@/app/crm/social-client"
 import { Head } from "@/app/crm/ui"
 import { latestGrowth } from "@/lib/social-growth"
+import { Suspense } from "react"
+import { VideoLeads } from "@/app/crm/video-leads"
 
 export const dynamic = "force-dynamic"
 
@@ -220,6 +222,8 @@ export default async function SocialPage() {
                 </div>
               </section>
             </div>
+
+            <Suspense fallback={null}><VideoLeads /></Suspense>
 
             <div>
               <div className="crm-section-label">Connection</div>

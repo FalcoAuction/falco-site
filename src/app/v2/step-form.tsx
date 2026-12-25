@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { parseAmount, parseCount, parseDays, validDate } from "@/lib/public-input"
 import { SMS_CONSENT_TEXT, recordSmsConsent } from "@/lib/sms-consent"
+import { VIDEO_CODE_STORAGE_KEY, parseVideoCode } from "@/lib/video-leads"
 
 /**
  * One question per screen with a progress bar, the same flow as /start.
@@ -417,12 +418,23 @@ export default function StepForm({
   )
 }
 
+/** If this visit arrived from a video's comment reply, pass that video's short code along with the form.
+ *  It names a post, not a person, and it only ever leaves the browser inside a form the visitor submits. */
+const VIDEO_FORMS = new Set(["/api/homeowners/request", "/api/agents/signup", "/api/professionals/file", "/api/inquiry"])
+function withVideo(url: string, body: unknown): unknown {
+  if (!VIDEO_FORMS.has(url)) return body
+  try {
+    const code = parseVideoCode(window.sessionStorage.getItem(VIDEO_CODE_STORAGE_KEY))
+    return code && body && typeof body === "object" && !Array.isArray(body) ? { ...body, v: code } : body
+  } catch { return body /* storage blocked: the form saves as it always did */ }
+}
+
 /** Reads a JSON API response and returns its error text, or null on success. */
 export async function postJson(url: string, body: unknown, fallbackError: string): Promise<string | null> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify(withVideo(url, body)),
   })
   const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
   if (!res.ok || json?.ok !== true) return json?.error ?? fallbackError
