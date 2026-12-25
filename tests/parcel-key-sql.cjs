@@ -47,7 +47,7 @@ const key = async (county, payload) => (await one('select public.lead_parcel_key
 
   // The county's own record wins over the document; an unusable source is passed over, not fatal.
   same(await key('davidson', { parcel: '999-01-0-777.00', metro_parcel: { parcel: '99901000100' } }), 'davidson|99901000100', 'priority')
-  same(await key('davidson', { metro_parcel: { status: 'not_found' }, padctn: { parcel: null }, parcel: '999-01-0-777.00' }), 'davidson|99901000777', 'falls through')
+  same(await key('davidson', { metro_parcel: { status: 'not_found' }, padctn: { parcel: null }, parcel: '999-01-0-777.00' }), 'davidson|99901077700', 'falls through')
   same(await key('wilson', { trustee_list_parcel: { status: 'ambiguous_address', candidate_parcels: ['a', 'b'] }, parcel: '055K-E-001.00' }), 'wilson|055KE00100', 'another source still counts')
 
   // No key: no county, no parcel, too short, ambiguous, a name match, or not a parcel.
