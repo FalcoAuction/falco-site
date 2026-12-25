@@ -11,6 +11,7 @@ import { findFirm, PARTNER_CONTACT_SOURCE, telHref, TRACK_RECORD_META, type Auct
 import { Head, money, titleCase } from "@/app/crm/ui"
 import { Icon } from "@/app/crm/icons"
 import { DeskPanel } from "./desk-panel"
+import { FirmStanding } from "../scoreboard"
 
 export const dynamic = "force-dynamic"
 
@@ -184,6 +185,7 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
         </section>
         <Suspense fallback={null}><DeskPanel slug={firm.slug} /></Suspense>
 
+        <FirmStanding slug={firm.slug} />
         {t ? <TrackRecordStats t={t} /> : null}
         {s ? <PublishedStats s={s} /> : null}
         {!hasData && firm.claims?.length ? (
