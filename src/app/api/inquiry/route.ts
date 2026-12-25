@@ -11,6 +11,8 @@ type Body = {
   company?: string
   topic?: string
   message?: string
+  /** Short video code from the visit, if any (src/lib/video-leads.ts). */
+  v?: string
 }
 
 export async function POST(req: NextRequest) {
@@ -35,6 +37,7 @@ export async function POST(req: NextRequest) {
     company: body.company,
     topic: body.topic,
     message: body.message,
+    videoCode: typeof body.v === "string" ? body.v : undefined,
     ipAddress: ip,
     userAgent,
   })

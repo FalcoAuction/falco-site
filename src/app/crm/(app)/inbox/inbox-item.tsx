@@ -8,7 +8,7 @@ import { CallButton } from "../leads/[id]/call-actions"
 const STATUS_TONE: Record<LeadStatus, string> = { new: "accent", contacted: "blue", qualified: "green", listed: "green", closed: "", lost: "" }
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
-export function InboxItem({ lead }: { lead: Lead }) {
+export function InboxItem({ lead, video }: { lead: Lead; video?: string }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [notes, setNotes] = useState(lead.notes)
@@ -31,6 +31,7 @@ export function InboxItem({ lead }: { lead: Lead }) {
         <div className="grow">
           <div className="title">{lead.name || lead.email || "No name"}</div>
           <div className="meta">{lead.summary}</div>
+          {video ? <div className="meta">Came from video: {video}</div> : null}
         </div>
         <span className={`pill ${STATUS_TONE[lead.status] ?? ""}`}>{lead.status[0].toUpperCase() + lead.status.slice(1)}</span>
         <span className="crm-faint" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{when(lead.submittedAt)}</span>

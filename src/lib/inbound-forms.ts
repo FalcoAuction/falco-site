@@ -1,5 +1,6 @@
 import { Resend } from "resend"
 import { supabaseAdmin, supabaseAdminConfigError } from "@/lib/supabase-admin"
+import { postForVideoCode } from "@/lib/video-leads-server"
 
 // ============================================================================
 // Shared helpers
@@ -23,6 +24,22 @@ function esc(s: string | number | null | undefined): string {
 function fmtCurrency(n: number | null | undefined): string {
   if (n === null || n === undefined) return "—"
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+}
+
+/**
+ * Save a form, noting the video it came from when the visit carried a valid
+ * video code (see src/lib/video-leads.ts). The note must never cost a real
+ * enquiry: if the save fails with it, for example before migration
+ * 20261226000400 is applied, the same row is saved again without it.
+ */
+async function insertSubmission(table: "homeowner_requests" | "general_inquiries", row: Record<string, unknown>, videoCodeRaw: unknown) {
+  const db = supabaseAdmin!
+  const insert = (r: Record<string, unknown>) => db.from(table).insert(r).select("id").single()
+  const postId = videoCodeRaw ? await postForVideoCode(videoCodeRaw) : null
+  if (!postId) return insert(row)
+  const noted = await insert({ ...row, social_post_id: postId })
+  // A duplicate (23505) is a real answer about the row itself, not about the note.
+  return noted.error && noted.error.code !== "23505" ? insert(row) : noted
 }
 
 // ============================================================================
@@ -254,6 +271,8 @@ export type HomeownerRequestInput = {
   bestCallback?: string
   situationNotes?: string
   referrer?: string
+  /** The short video code the visit carried, if any. Resolved to a post on the server. */
+  videoCode?: string
   ipAddress?: string | null
   userAgent?: string | null
 }
@@ -293,18 +312,14 @@ export async function submitHomeownerRequest(
 
   // Public requests never replace an existing owner's record by email.
   const alreadyExisted = false
-  const { data, error } = await supabaseAdmin
-    .from("homeowner_requests")
-    .insert(row)
-    .select("id")
-    .single()
+  const { data, error } = await insertSubmission("homeowner_requests", row, input.videoCode)
   if (error?.code === "23505") {
     // Preserve the original record and capture the follow-up separately.
     return submitGeneralInquiry({
       email, fullName: input.fullName, phone: input.phone,
       topic: "Follow-up to an existing seller request",
       message: `Property: ${row.property_address}\nSale date: ${row.trustee_sale_date ?? "Not provided"}\nOwed: ${row.mortgage_balance ?? "Not provided"}\n${row.situation_notes}`,
-      ipAddress: input.ipAddress, userAgent: input.userAgent,
+      ipAddress: input.ipAddress, userAgent: input.userAgent, videoCode: input.videoCode,
     })
   }
   if (error || !data) {
@@ -401,6 +416,7 @@ export type GeneralInquiryInput = {
   company?: string
   topic?: string
   message?: string
+  videoCode?: string
   ipAddress?: string | null
   userAgent?: string | null
 }
@@ -433,11 +449,7 @@ export async function submitGeneralInquiry(
     user_agent: input.userAgent ?? null,
   }
 
-  const { data, error } = await supabaseAdmin
-    .from("general_inquiries")
-    .insert(row)
-    .select("id")
-    .single()
+  const { data, error } = await insertSubmission("general_inquiries", row, input.videoCode)
   if (error) {
     console.error("submitGeneralInquiry error:", error.message)
     return { ok: false, error: `Submission failed: ${error.message}` }
@@ -514,6 +526,7 @@ export type AgentSignupInput = {
   inventory?: string[]
   propertyAddress?: string
   notes?: string
+  videoCode?: string
   ipAddress?: string | null
   userAgent?: string | null
 }
@@ -563,11 +576,7 @@ export async function submitAgentSignup(input: AgentSignupInput): Promise<Submit
     user_agent: input.userAgent ?? null,
   }
 
-  const { data, error } = await supabaseAdmin
-    .from("general_inquiries")
-    .insert(row)
-    .select("id")
-    .single()
+  const { data, error } = await insertSubmission("general_inquiries", row, input.videoCode)
   if (error) {
     console.error("submitAgentSignup error:", error.message)
     return { ok: false, error: `Submission failed: ${error.message}` }
@@ -637,6 +646,7 @@ export type ProfessionalFileInput = {
   email: string
   phone?: string
   notes?: string
+  videoCode?: string
   ipAddress?: string | null
   userAgent?: string | null
 }
@@ -687,11 +697,7 @@ export async function submitProfessionalFile(input: ProfessionalFileInput): Prom
     user_agent: input.userAgent ?? null,
   }
 
-  const { data, error } = await supabaseAdmin
-    .from("general_inquiries")
-    .insert(row)
-    .select("id")
-    .single()
+  const { data, error } = await insertSubmission("general_inquiries", row, input.videoCode)
   if (error) {
     console.error("submitProfessionalFile error:", error.message)
     return { ok: false, error: `Submission failed: ${error.message}` }
