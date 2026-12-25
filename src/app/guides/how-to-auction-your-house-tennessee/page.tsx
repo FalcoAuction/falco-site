@@ -19,7 +19,7 @@ const DESCRIPTION =
 
 const META_TITLE = "How to Auction Your House in Tennessee, Step by Step | FALCO"
 const META_DESCRIPTION =
-  "How to sell your house at auction in Tennessee: who can run it, the contract, absolute or reserve, auction day, closing, and what it costs you."
+  "How to auction your house or other property in Tennessee: who can run it, the contract, absolute or reserve, auction day, closing, and what it costs."
 
 export const metadata = {
   title: META_TITLE,
@@ -51,6 +51,10 @@ const ANSWER =
 
 const FAQ = [
   {
+    q: "How do I auction my property in Tennessee?",
+    a: "Work out your payoff and a realistic price, then hire a firm licensed in Tennessee as both an auctioneer and a real estate broker. You sign a written contract that sets the terms and the date, the firm markets the property, and buyers bid against each other on auction day.",
+  },
+  {
     q: "Who can auction a house in Tennessee?",
     a: "Tennessee makes it unlawful to conduct an auction of real property unless the person is licensed both as an auctioneer or affiliate auctioneer and as a real estate broker or affiliate broker. You can check an auctioneer's license through the Tennessee Auctioneer Commission.",
   },
@@ -80,7 +84,7 @@ export default function HowToAuctionGuide() {
         headline={HEADLINE}
         description={DESCRIPTION}
         datePublished="2026-11-29"
-        dateModified="2026-11-29"
+        dateModified="2026-12-25"
         breadcrumbName="How to Auction Your House"
       />
       <GuideShell
@@ -98,7 +102,7 @@ export default function HowToAuctionGuide() {
             rules that protect you at each step.
           </>
         }
-        updated="November 2026"
+        updated="December 2026"
       >
         <GuideSection title="Step 1: Know your numbers">
           <p>

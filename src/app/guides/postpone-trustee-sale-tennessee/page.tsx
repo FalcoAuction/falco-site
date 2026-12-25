@@ -168,6 +168,7 @@ export default function PostponeTrusteeSaleGuide() {
 
         <GuideRelated
           links={[
+            { href: "/guides/notice-of-trustee-sale-tennessee", label: "Notice of trustee sale: what it means and what to do" },
             { href: "/guides/tennessee-foreclosure-process", label: "The full Tennessee foreclosure timeline" },
             { href: "/guides/cash-offer-vs-auction", label: "What selling before the sale actually nets you" },
             { href: "/foreclosure", label: "Trustee sale details for your county" },

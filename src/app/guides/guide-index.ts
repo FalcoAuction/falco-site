@@ -120,10 +120,17 @@ export const GUIDE_GROUPS: GuideGroup[] = [
       },
       {
         href: "/guides/sell-house-fast-tennessee",
-        title: "How to Sell a House Fast in Tennessee: The Honest Options",
+        title: "Sell My House Fast in Tennessee: The Honest Options",
         short: "Selling a house fast",
         blurb:
           "Cash buyers, wholesalers, a listing priced to sell, or an auction: how fast each one is, what it costs, and Tennessee's 2025 wholesaling disclosure law.",
+      },
+      {
+        href: "/guides/sell-house-fast-knoxville-tn",
+        title: "Sell My House Fast in Knoxville, Powell or Farragut",
+        short: "Selling fast in Knoxville",
+        blurb:
+          "How long a sale takes in Knoxville, Powell and Farragut right now, what a fast cash offer costs, and when an auction is the better deadline.",
       },
       {
         href: "/guides/selling-house-in-divorce-tennessee",
@@ -242,7 +249,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
     guides: [
       {
         href: "/guides/tennessee-foreclosure-process",
-        title: "The Tennessee Foreclosure Process, Start to Finish",
+        title: "Tennessee Foreclosure Laws and Process, Start to Finish",
         short: "The Tennessee foreclosure process",
         blurb:
           "How a non-judicial (trustee sale) foreclosure works in Tennessee: the notice, the timeline, sale day, and the exits available at each stage.",
@@ -253,6 +260,20 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         short: "Postponing a trustee sale",
         blurb:
           "If your sale date is close: the real ways a Tennessee trustee sale gets pushed back or stopped, who controls each one, and how to use the time.",
+      },
+      {
+        href: "/guides/notice-of-trustee-sale-tennessee",
+        title: "Notice of Trustee Sale in Tennessee: What It Means and What to Do",
+        short: "Notice of trustee sale",
+        blurb:
+          "What the notice is, what Tennessee law requires it to say, how it has to reach you, and what to do in the days after you get one.",
+      },
+      {
+        href: "/guides/sell-house-in-foreclosure-tennessee",
+        title: "Can You Sell a House in Foreclosure in Tennessee?",
+        short: "Selling a house in foreclosure",
+        blurb:
+          "Yes, until the trustee sale. The payoff, the deadline, the ways to sell, and how to work out what you would keep.",
       },
       {
         href: "/guides/cash-offer-vs-auction",
@@ -334,7 +355,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
       {
         href: "/guides/tennessee-tax-sale-delinquent-property",
         pillar: true,
-        title: "Selling Tax-Delinquent Property Before a Tennessee Tax Sale",
+        title: "Selling a House With Delinquent Property Taxes in Tennessee",
         short: "Before a Tennessee tax sale",
         blurb:
           "When Tennessee taxes go delinquent, how the county lawsuit and sale work, the redemption period, excess proceeds, and selling before the sale.",
@@ -345,6 +366,13 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         short: "Tax sale redemption period",
         blurb:
           "How long you have to redeem after a Tennessee tax sale under the July 2026 law, what it costs, and how redemption is actually done.",
+      },
+      {
+        href: "/guides/stop-tax-sale-tennessee",
+        title: "How to Stop a Tax Sale in Tennessee",
+        short: "Stopping a tax sale",
+        blurb:
+          "What ends a Tennessee tax suit, how much notice you get, selling first to pay the taxes, tax relief, and redemption if the sale already happened.",
       },
       {
         href: "/guides/claim-tax-sale-excess-proceeds-tennessee",

@@ -5,13 +5,14 @@ import {
   GuideNote,
   Cite,
   GuideRelated,
+  GuideFaq,
   GuideJsonLd,
 } from "../guide-chrome"
 import { ogMeta } from "@/lib/og"
 
-const META_TITLE = "Tennessee Foreclosure Process, Step by Step | FALCO"
+const META_TITLE = "Tennessee Foreclosure Laws and Process, Step by Step | FALCO"
 const META_DESCRIPTION =
-  "How a Tennessee trustee sale works: the notice, the timeline, sale day, redemption, deficiency and your options at each stage, with the TN Code cited."
+  "Tennessee foreclosure laws in plain English: the notice of trustee sale, the timeline, sale day, redemption, deficiency and your options at each stage."
 
 export const metadata = {
   title: META_TITLE,
@@ -25,15 +26,42 @@ export const metadata = {
   }),
 }
 
+const FAQ = [
+  {
+    q: "What are the foreclosure laws in Tennessee?",
+    a: "Tennessee foreclosures are governed mainly by Tennessee Code Title 35, Chapter 5. Most are non-judicial: the deed of trust lets a trustee sell the home at a public auction without a court case. The sale must be advertised in a local newspaper at least twice, with the first notice at least 20 days before the sale, and posted online for at least 20 continuous days. Federal rules generally bar the servicer from starting until you are more than 120 days behind.",
+  },
+  {
+    q: "What is a notice of trustee sale in Tennessee?",
+    a: "It is the published notice that your home is scheduled to be sold at a trustee sale. It states the time and place of the sale and the payment terms. The trustee also has to mail you a copy by registered or certified mail, return receipt requested, on or before the date the first notice is published.",
+  },
+  {
+    q: "How long does foreclosure take in Tennessee?",
+    a: "The fastest realistic path is roughly five months from the first missed payment to the sale: the 120-day federal period plus at least 20 days of notice. Many cases run longer, for example when the servicer is reviewing you for help or you file for bankruptcy.",
+  },
+  {
+    q: "Can I sell my house after I get a notice of trustee sale?",
+    a: "Yes. You still own the home until the trustee sale takes place, so you can sell it before then. The sale pays off the loan and the rest is yours. The catch is time: the loan has to be paid off before the sale date, or the lender has to agree to postpone the sale.",
+  },
+  {
+    q: "Is there a right of redemption after a foreclosure in Tennessee?",
+    a: "Tennessee law provides a two-year right to redeem after a sale, but that right can be waived in the deed of trust, and standard deeds of trust routinely waive it. Check yours. In practice, once the trustee sale closes, the home is usually gone.",
+  },
+  {
+    q: "Can the lender sue me after a foreclosure sale in Tennessee?",
+    a: "Yes, if the sale brings less than you owed. That is called a deficiency judgment, and the suit must be filed within two years of the sale. Tennessee law gives you a defense: if you show the home sold for materially less than it was worth, the deficiency is measured against fair market value instead.",
+  },
+]
+
 export default function TnForeclosureProcessGuide() {
   return (
     <>
       <GuideJsonLd
         slug="tennessee-foreclosure-process"
-        headline="The Tennessee Foreclosure Process, Explained Step by Step"
+        headline="Tennessee Foreclosure Laws and the Foreclosure Process, Step by Step"
         description="How a Tennessee trustee sale (non-judicial foreclosure) works: the notice, the timeline, sale day, redemption, deficiency, and the options at each stage, with the actual TN Code sections."
         datePublished="2026-07-12"
-        dateModified="2026-11-14"
+        dateModified="2026-12-25"
         breadcrumbName="Tennessee Foreclosure Process"
       />
       <GuideShell
@@ -41,7 +69,7 @@ export default function TnForeclosureProcessGuide() {
         eyebrow="Foreclosure guide"
         title={
           <>
-            The Tennessee foreclosure process,{" "}
+            Tennessee foreclosure laws and process,{" "}
             <span className="text-[var(--mocha)]">start to finish</span>.
           </>
         }
@@ -53,7 +81,7 @@ export default function TnForeclosureProcessGuide() {
             the real law behind each one.
           </>
         }
-        updated="November 2026"
+        updated="December 2026"
       >
         <GuideSection title="Tennessee is a non-judicial foreclosure state">
           <p>
@@ -283,8 +311,13 @@ export default function TnForeclosureProcessGuide() {
           </p>
         </GuideSection>
 
+        <GuideFaq items={FAQ} />
+
         <GuideRelated
           links={[
+            { href: "/guides/notice-of-trustee-sale-tennessee", label: "Notice of trustee sale: what it means and what to do" },
+            { href: "/guides/sell-house-in-foreclosure-tennessee", label: "Can you sell a house in foreclosure in Tennessee?" },
+            { href: "/guides/postpone-trustee-sale-tennessee", label: "Can you postpone a trustee sale in Tennessee?" },
             { href: "/guides/cash-offer-vs-auction", label: "Cash offer vs. marketed auction: the math" },
             { href: "/guides/wholesaler-economics", label: "How a wholesaler prices your house" },
             { href: "/guides/short-sale-vs-auction", label: "Short sale vs. selling before the sale" },
