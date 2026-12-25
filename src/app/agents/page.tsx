@@ -1,4 +1,5 @@
 import AgentsContent from "./agents-content"
+import VideoVisit from "../v2/video-visit"
 import { ogMeta } from "@/lib/og"
 
 const TITLE = "Agents: Earn 1% on the Listings That Won't Sell | FALCO"
@@ -13,5 +14,5 @@ export const metadata = {
 }
 
 export default function AgentsPage() {
-  return <AgentsContent />
+  return <><VideoVisit /><AgentsContent /></>
 }

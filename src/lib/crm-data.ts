@@ -223,11 +223,34 @@ const rankedToday = cache(async (day: string): Promise<Ranked[] | null> => {
   return seen.filter((x) => !holds.stagingIds.has(x.staging_id)).map((x) => codeCaseSource(x.bot_source) ? { ...x, sale_date: null } : x)
 })
 
+// The ranked view has no parcel key, so it is read from the staged records,
+// 100 ids a request. Kept for five minutes per server for the same day and
+// list, because every lead list and lead page asks. A failed read is never
+// kept and never passes as "no parcel": it throws, like the ranked list does.
+// Before the column exists (migration 20261226000100) the address decides alone.
+let parcelKeysKept: { of: string; at: number; keys: Map<string, string> } | null = null
+async function parcelKeysOf(day: string, ids: string[]): Promise<Map<string, string>> {
+  let sum = 0
+  for (const id of ids) for (let i = 0; i < id.length; i++) sum = (sum * 31 + id.charCodeAt(i)) | 0
+  const of = `${day}|${ids.length}|${sum}`
+  if (parcelKeysKept?.of === of && Date.now() - parcelKeysKept.at < 300_000) return parcelKeysKept.keys
+  const keys = new Map<string, string>()
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await supabaseAdmin!.from("homeowner_requests_staging").select("id,parcel_key").in("id", ids.slice(i, i + 100))
+    if (error?.code === "42703") break
+    if (error) throw new Error(error.message)
+    for (const r of (data ?? []) as { id: string; parcel_key: string | null }[]) if (r.parcel_key) keys.set(r.id, r.parcel_key)
+  }
+  parcelKeysKept = { of, at: Date.now(), keys }
+  return keys
+}
+
 const sameProperty = cache(async (day: string) => {
   const ranked = await rankedToday(day)
   // "No other record" clears a letter, so a failed read must not pass as that.
   if (!ranked) throw new Error("The ranked list could not be read.")
-  return groupSameProperty(ranked)
+  const parcels = await parcelKeysOf(day, ranked.map((r) => r.staging_id))
+  return groupSameProperty(ranked.map((r) => ({ ...r, parcel_key: parcels.get(r.staging_id) ?? null })))
 })
 
 async function filesOf(ids: string[]): Promise<Map<string, OnFile>> {

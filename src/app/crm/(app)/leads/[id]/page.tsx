@@ -42,6 +42,7 @@ import { routedLabel, ROUTING_OUTCOME_TONE } from "@/lib/partner-routing"
 import { listRoutings } from "@/lib/partner-routing-server"
 import { RoutingCard } from "./routing-card"
 import { ProofAndHeirs } from "./proof-heirs"
+import { ValueRangeLine } from "./value-range-line"
 import { getBrain } from "@/lib/crm-brain-server"
 import { brainForLead } from "@/lib/crm-brain"
 import { disagreements } from "@/lib/same-property"
@@ -231,6 +232,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <div><dt>Deadline</dt><dd>{deadline ? shortDate(deadline) : "None set"}</dd></div>
             <div><dt>FALCO fee</dt><dd>{money(opp?.expected_fee) || "Not ranked"}</dd></div>
           </dl>
+          <ValueRangeLine data={data} />
 
           <div className="crm-actions">
             {ownerContactHeld ? null : phones[0] ? <CallButton id={lead.id} /> : <span className="crm-btn" aria-disabled="true" style={{ opacity: 0.5 }}><Icon name="calls" />No phone</span>}

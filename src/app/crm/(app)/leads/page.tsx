@@ -12,6 +12,7 @@ import { Icon } from "@/app/crm/icons"
 import { RowLink } from "@/app/crm/row-link"
 import { Head, SalePill, StatusPill, compactMoney, money, relTime, shortDate, titleCase } from "@/app/crm/ui"
 import { ROUTING_OUTCOME_TONE, routedLabel, type RoutedTag } from "@/lib/partner-routing"
+import { valueChecks } from "@/lib/value-range-server"
 
 export const dynamic = "force-dynamic"
 
@@ -44,6 +45,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     bucketCounts(),
   ])
   const day = ranked?.day ?? null
+  // Rows whose value figures disagree widely: one read for the rows shown.
+  const checks = ranked ? await valueChecks(ranked.rows) : new Map<string, string>()
   const counts = await viewCounts(day ?? (await latestOpportunityDay()))
   const keep = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams()
@@ -137,7 +140,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       {rowsShown === 0 && !error ? <div className="crm-empty">Nothing in this view.</div>
         : bucket === "assets" ? <AssetTable rows={bucketData!.rows} />
         : bucket ? <LaneTable rows={bucketData!.rows} lane={bucket} />
-        : <RankedTable rows={ranked!.rows} />}
+        : <RankedTable rows={ranked!.rows} checks={checks} />}
       {(researchLand || landOpportunities) && bucketData && !error && <nav className="crm-toolbar" aria-label="Land results pages">
         {page > 1 && <Link className="crm-btn" href={keep({ view: "land", land: sp.land, page: String(page - 1), type: typeKey })}>Previous</Link>}
         <span>Page {page} · {bucketData.grades.all} parcels</span>
@@ -151,7 +154,7 @@ function RoutedPill({ routed }: { routed?: RoutedTag | null }) {
   return routed ? <span className={`pill ${routed.outcome ? ROUTING_OUTCOME_TONE[routed.outcome] : "blue"}`} style={{ marginLeft: 6 }}>{routedLabel(routed)}</span> : null
 }
 
-function RankedTable({ rows }: { rows: LeadRow[] }) {
+function RankedTable({ rows, checks }: { rows: LeadRow[]; checks: Map<string, string> }) {
   return (
     <table className="crm-table">
       <thead>
@@ -170,7 +173,7 @@ function RankedTable({ rows }: { rows: LeadRow[] }) {
             <td className="hide-sm"><span className="crm-muted">{r.fit_label}</span></td>
             <td><StatusPill status={r.status} /><RoutedPill routed={r.routed} /></td>
             <td className="hide-sm"><SalePill date={r.sale_date} /></td>
-            <td className="num hide-sm hide-md crm-muted">{compactMoney(r.property_value)}</td>
+            <td className="num hide-sm hide-md crm-muted">{compactMoney(r.property_value)}{checks.has(r.staging_id) ? <div><span className="pill amber" title={checks.get(r.staging_id)}>Check value</span></div> : null}</td>
             <td className="num">{money(r.expected_fee)}</td>
             <td className="hide-sm hide-md">{r.has_phone ? "Phone" : <span className="crm-faint">Mail only</span>}</td>
             <td className="hide-sm hide-md crm-faint">{relTime(r.last_contact_at) || ""}</td>

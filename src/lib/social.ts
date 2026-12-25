@@ -18,6 +18,7 @@ import {
   type InboundComment, type MetaConfig, fbComments, fbPageMetrics, fbPostMetrics, fbPublish, igAccountMetrics,
   igComments, igContainerStatus, igCreateContainer, igMediaMetrics, igPublish, metaConfig, replyToComment, sendDm,
 } from "@/lib/meta"
+import { videoCode, withVideoCode } from "@/lib/video-leads"
 
 export const SOCIAL_BUCKET = "social-media"
 export const MAX_CAPTION = 2200
@@ -212,13 +213,17 @@ const KEYWORDS: Array<{ key: "guide" | "agent"; match: RegExp; replies: string[]
   ] },
 ]
 
-/** A short comment that is just the keyword, such as "GUIDE", "guide please" or "Agent!". Anything longer goes to review. */
-export function keywordReply(body: string, seed = 0): { key: "guide" | "agent"; text: string } | null {
+/**
+ * A short comment that is just the keyword, such as "GUIDE", "guide please" or "Agent!". Anything longer goes to review.
+ * With a video code the page in the reply names the video it was left on (falco.llc/guides?v=3fa9c2), so a form
+ * sent from that visit can be counted for that video. Same wording and rotation either way.
+ */
+export function keywordReply(body: string, seed = 0, code?: string | null): { key: "guide" | "agent"; text: string } | null {
   const text = body.trim()
   if (!text || text.length > 30 || text.includes("?") || SENSITIVE.test(text)) return null
   const hits = KEYWORDS.filter((k) => k.match.test(text))
   if (hits.length !== 1) return null
-  return { key: hits[0].key, text: hits[0].replies[seed % hits[0].replies.length] }
+  return { key: hits[0].key, text: withVideoCode(hits[0].replies[seed % hits[0].replies.length], hits[0].key, code) }
 }
 
 export function classify(kind: "comment" | "dm", body: string): "simple" | "review" {
@@ -229,6 +234,16 @@ export function classify(kind: "comment" | "dm", body: string): "simple" | "revi
 }
 
 const autoReplyOn = () => process.env.SOCIAL_AUTO_REPLY === "1"
+
+/** The code for the video a comment was left on (parent_id is its Instagram media id or Facebook post id). Null when unknown: the reply then goes out without one. */
+async function videoCodeForComment(row: Pick<SocialInteraction, "platform" | "parent_id">): Promise<string | null> {
+  if (!supabaseAdmin || !row.parent_id) return null
+  try {
+    const { data } = await supabaseAdmin.from("social_posts").select("id")
+      .eq(row.platform === "instagram" ? "ig_media_id" : "fb_post_id", row.parent_id).limit(1)
+    return videoCode((data as { id: string }[] | null)?.[0]?.id)
+  } catch { return null }
+}
 
 async function aiDraft(row: SocialInteraction): Promise<string | null> {
   const apiKey = (process.env.OPENAI_API_KEY || "").trim()
@@ -286,9 +301,12 @@ export async function triage(ids?: string[], limit = 25): Promise<{ auto: number
     if (!claim.data?.length) continue
     const save = (patch: Partial<SocialInteraction>) => db.from("social_interactions").update({ ...patch, updated_at: now() }).eq("id", row.id)
 
-    const keyword = row.kind === "comment" ? keywordReply(row.body, row.external_id.length + row.body.length) : null
+    let keyword = row.kind === "comment" ? keywordReply(row.body, row.external_id.length + row.body.length) : null
     if (keyword && autoReplyOn()) {
       try {
+        // Looked up only when a reply is really going out, so a quiet run costs no extra read.
+        keyword = keywordReply(row.body, row.external_id.length + row.body.length, await videoCodeForComment(row)) ?? keyword
+
         await deliver(cfg, row, keyword.text)
         await save({ status: "auto_replied", triage: `keyword_${keyword.key}`, sent_reply: keyword.text, sent_at: now() })
         out.auto++

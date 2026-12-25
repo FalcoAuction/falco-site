@@ -9,8 +9,10 @@ import { notFound } from "next/navigation"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { findFirm, PARTNER_CONTACT_SOURCE, telHref, TRACK_RECORD_META, type AuctionFirm, type McLemoreSales, type TrackRecord } from "@/lib/auction-firms"
 import { Head, money, titleCase } from "@/app/crm/ui"
+import { ScorecardLink } from "./scorecard-link"
 import { Icon } from "@/app/crm/icons"
 import { DeskPanel } from "./desk-panel"
+import { FirmStanding } from "../scoreboard"
 
 export const dynamic = "force-dynamic"
 
@@ -183,7 +185,9 @@ export default async function FirmPage({ params }: { params: Promise<{ slug: str
           ) : null}
         </section>
         <Suspense fallback={null}><DeskPanel slug={firm.slug} /></Suspense>
+        <ScorecardLink slug={firm.slug} />
 
+        <FirmStanding slug={firm.slug} />
         {t ? <TrackRecordStats t={t} /> : null}
         {s ? <PublishedStats s={s} /> : null}
         {!hasData && firm.claims?.length ? (

@@ -8,6 +8,7 @@ import { fetchAllLeads } from "@/lib/admin-leads"
 import type { Lead } from "@/lib/admin-lead-types"
 import { Head } from "@/app/crm/ui"
 import { InboxItem } from "./inbox-item"
+import { videoCaptionsForInbox } from "@/lib/video-leads-server"
 
 export const dynamic = "force-dynamic"
 
@@ -27,6 +28,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const all = bundle[tab] as Lead[]
   const open = all.filter((l) => l.status !== "closed" && l.status !== "lost")
   const rows = showClosed ? all : open
+  // Which of these came from a video's comment reply. Empty until migration 20261226000400 is applied.
+  const fromVideo = tab === "homeowners" ? await videoCaptionsForInbox("homeowner_requests")
+    : tab === "inquiries" ? await videoCaptionsForInbox("general_inquiries") : {}
   // Form submissions only; bot pipeline leads live in Leads.
   const fresh = bundle.last24h.homeowners + bundle.last24h.buyers + bundle.last24h.partners + bundle.last24h.inquiries
   return (
@@ -45,7 +49,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         {bundle.unavailable ? <div className="crm-error">Database not configured.</div> : null}
         <section className="crm-card">
           {rows.length === 0 ? <div className="crm-empty">Nothing here.</div> : (
-            <ul className="crm-list">{rows.map((l) => <InboxItem key={`${l.kind}-${l.id}`} lead={l} />)}</ul>
+            <ul className="crm-list">{rows.map((l) => <InboxItem key={`${l.kind}-${l.id}`} lead={l} video={fromVideo[l.id]} />)}</ul>
           )}
         </section>
       </div>

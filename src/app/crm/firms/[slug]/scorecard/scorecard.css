@@ -1,0 +1,53 @@
+/* Firm scorecard: a plain sheet that prints on US Letter. Always light, like
+   the property brief, because it is a picture of a printed page. The page
+   rule is named so it cannot change how the brief or the math sheet print. */
+@page scorecard { size: letter; margin: .6in; }
+.sc-page {
+  --page: #f3f2f0; --sheet: #ffffff; --ink: #0c0c0b; --muted: #6d6c66; --line: rgba(12, 12, 11, .14); --warn: #8d3f31;
+  min-height: 100vh; margin: 0; padding: 24px 16px; background: var(--page); color: var(--ink);
+  font-family: var(--font-sans), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; color-scheme: light; -webkit-font-smoothing: antialiased;
+}
+.sc-page * { box-sizing: border-box; }
+.sc-bar { max-width: 8.5in; margin: 0 auto 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sc-bar a, .sc-bar button, .sc-bar select { border: 1px solid var(--line); background: var(--sheet); color: var(--ink); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; text-decoration: none; }
+.sc-bar .primary { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.sc-bar .spacer { flex: 1; }
+.sc-pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sc-pick label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+.sc-sheet { width: 100%; max-width: 8.5in; margin: 0 auto; background: var(--sheet); padding: .5in .55in; display: flex; flex-direction: column; gap: 18px;
+  box-shadow: 0 1px 2px rgba(12, 12, 11, .06), 0 8px 30px rgba(12, 12, 11, .06); }
+.sc-sheet .mast { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--ink); }
+.sc-sheet .brand { font-weight: 600; font-size: 15px; letter-spacing: .14em; }
+.sc-sheet .doc { text-align: right; display: grid; gap: 1px; }
+.sc-sheet .doc b { font-weight: 600; }
+.sc-sheet .doc span { color: var(--muted); font-size: 11.5px; }
+.sc-sheet h1 { margin: 0; font: inherit; font-weight: 500; font-size: 26px; line-height: 1.1; letter-spacing: -.03em; color: var(--ink); }
+.sc-sheet .sub { color: var(--muted); margin-top: 4px; }
+.sc-sheet section { display: flex; flex-direction: column; gap: 8px; }
+.sc-sheet h2 { margin: 0; font: inherit; font-weight: 600; font-size: 16px; letter-spacing: -.01em; color: var(--ink); }
+.sc-sheet h3 { margin: 10px 0 0; font: inherit; font-weight: 600; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.sc-sheet p { margin: 0; }
+.sc-sheet .lead { font-size: 15px; }
+.sc-sheet .note { color: var(--muted); }
+.sc-sheet .sc-down { margin: 0; padding: 10px 14px; border: 1px solid var(--warn); border-radius: 10px; color: var(--warn); }
+.sc-table { width: 100%; border-collapse: collapse; }
+.sc-table th, .sc-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: bottom; font-weight: 400; }
+.sc-table thead th { color: var(--muted); font-size: 11.5px; font-weight: 500; border-bottom-color: var(--ink); }
+.sc-table th:first-child, .sc-table td:first-child { padding-left: 0; }
+.sc-table th:last-child, .sc-table td:last-child { padding-right: 0; }
+.sc-table .num { text-align: right; }
+.sc-table .none { color: var(--muted); text-align: right; }
+.sc-table .hint { color: var(--muted); }
+.sc-table tr.total td { font-weight: 600; border-top: 1px solid var(--ink); border-bottom: 0; }
+.sc-counts { max-width: 5.2in; }
+.sc-sheet .limits { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 3px; }
+.sc-sheet footer { border-top: 1px solid var(--line); padding-top: 10px; color: var(--muted); font-size: 11.5px; }
+
+@media print {
+  .sc-page { page: scorecard; min-height: 0; padding: 0; background: #fff; font-size: 11.5px; }
+  .sc-bar { display: none; }
+  .sc-sheet { max-width: none; padding: 0; box-shadow: none; }
+  .sc-table tr, .sc-sheet h2, .sc-sheet h3 { break-inside: avoid; break-after: avoid; }
+  .sc-table tr { break-after: auto; }
+}

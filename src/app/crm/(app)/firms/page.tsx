@@ -5,6 +5,7 @@ import Link from "next/link"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { AUCTION_FIRMS, PARTNER_CONTACT_SOURCE, telHref, type AuctionFirm } from "@/lib/auction-firms"
 import { Head } from "@/app/crm/ui"
+import { FirmScoreboard } from "./scoreboard"
 
 export const dynamic = "force-dynamic"
 
@@ -33,6 +34,8 @@ export default async function FirmsPage() {
   return (
     <>
       <Head title="Auction firms" sub="No terms signed with any firm" />
+      <FirmScoreboard />
+      <div className="crm-body" style={{ paddingTop: 0, paddingBottom: 0 }}><div className="crm-section-label">Contacts</div></div>
       <table className="crm-table">
         <thead><tr><th>Firm</th><th>Contact</th><th>Phone</th><th className="hide-sm">Sales data</th></tr></thead>
         <tbody>
