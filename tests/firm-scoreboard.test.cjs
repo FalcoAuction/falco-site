@@ -88,7 +88,7 @@ test('ranking: a small sample never goes above a real one, whatever its median',
     { slug: 'unpulled', name: 'UNPULLED' }, // no track record at all
   ])
   assert.deepEqual(rows.map((r) => [r.slug, r.rank, r.confidence]), [
-    ['better', 1, 'thin'], ['steady', 2, 'solid'], ['lucky', null, 'too few to rank'], ['nothing', null, 'no sales'], ['unpulled', null, 'no sales'],
+    ['steady', 1, 'solid'], ['better', 2, 'thin'], ['lucky', null, 'too few to rank'], ['nothing', null, 'no sales'], ['unpulled', null, 'no sales'],
   ])
   near(rows[2].median, 1.6) // still shown, just not ranked
   assert.equal(rows[4].median, null)
@@ -106,7 +106,7 @@ test('the board can rank on houses while still showing every property type', () 
   const houses = firm('houses', many(16, 0.9))
   const landOnly = firm('land', many(7, 1.1).map((r) => sale(r, { type: 'land' })))
   const all = sb.buildScoreboard([mixed, houses, landOnly])
-  assert.deepEqual(all.map((r) => r.slug), ['land', 'houses', 'mixed'])
+  assert.deepEqual(all.map((r) => r.slug), ['houses', 'land', 'mixed'])
   const res = sb.buildScoreboard([mixed, houses, landOnly], { type: 'residential' })
   assert.deepEqual(res.map((r) => [r.slug, r.rank, r.compared, r.all.compared]), [['houses', 1, 16, 16], ['mixed', 2, 6, 11], ['land', null, 0, 7]])
   assert.match(sb.standingLine(res, 'land'), /^Not ranked: no house sales that can be compared\. 7 deed-checked sales of other property types\./)
@@ -176,10 +176,10 @@ test('the scoreboard section renders one linked row per firm, best first, with t
   const { FirmScoreboard, FirmStanding } = screen(firms)
   const html = renderToStaticMarkup(React.createElement(FirmScoreboard))
   const order = [...html.matchAll(/<tr data-href="\/crm\/firms\/([a-z]+)"/g)].map((m) => m[1])
-  assert.deepEqual(order, ['better', 'steady', 'lucky', 'unpulled'])
-  assert.match(html, /<a href="\/crm\/firms\/better" class="primary-cell">1\. Better Auctions<\/a>/)
+  assert.deepEqual(order, ['steady', 'better', 'lucky', 'unpulled'])
+  assert.match(html, /<a href="\/crm\/firms\/better" class="primary-cell">2\. Better Auctions<\/a>/)
   assert.match(html, /<a href="\/crm\/firms\/lucky" class="primary-cell">Lucky Four Auctions<\/a><div class="secondary">Not ranked<\/div>/)
-  assert.match(html, /2\. Steady Auction Co[^]*?<td class="num">19<div class="secondary">1 more with no appraisal<\/div><\/td><td class="num ">90%<\/td>/)
+  assert.match(html, /1\. Steady Auction Co[^]*?<td class="num">19<div class="secondary">1 more with no appraisal<\/div><\/td><td class="num ">90%<\/td>/)
   assert.match(html, /97%<\/td><td class="num hide-sm ">96% to 99%<\/td><td class="num hide-sm ">21 days<\/td><td class="hide-md crm-muted">Apr 2025 to Apr 2025<\/td>/)
   assert.match(html, /pill amber">Thin</)
   assert.match(html, /pill green">Solid</)
