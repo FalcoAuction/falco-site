@@ -160,11 +160,14 @@ const manifest = async () => (await c.query('select public.backup_manifest() m')
   ok(s.extensions.some((e) => e.name === 'plpgsql'), 'extensions')
 
   // Catalog reads only: inside one transaction, no table in public is scanned.
+  // The counter also holds earlier reads this session has not reported yet, so compare before and after.
+  const scanCount = async () => (await c.query(`select coalesce(sum(pg_stat_get_xact_numscans(oid)), 0)::int n from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'm')`)).rows[0].n
   await c.query('begin')
+  const scansBefore = await scanCount()
   await manifest()
-  const scans = (await c.query(`select coalesce(sum(pg_stat_get_xact_numscans(oid)), 0)::int n from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'm')`)).rows[0].n
+  const scansAfter = await scanCount()
   await c.query('commit')
-  same(scans, 0, 'no table scans')
+  same(scansAfter - scansBefore, 0, 'no table scans')
 
   // The restore drill, on a real server. Rows leave through to_json (what
   // PostgREST sends), go into a one-column stage, and are loaded into a
