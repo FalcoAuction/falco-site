@@ -13,11 +13,11 @@ import {
 import { ogMeta } from "@/lib/og"
 
 const SLUG = "tennessee-tax-sale-delinquent-property"
-const HEADLINE = "Selling Tax-Delinquent Property Before a Tennessee Tax Sale"
+const HEADLINE = "Selling a House With Delinquent Property Taxes in Tennessee"
 const DESCRIPTION =
   "How Tennessee tax lawsuits and sales work, the redemption period after the 2026 change, excess proceeds, and why selling before the sale keeps more equity."
 
-const META_TITLE = "Selling Tax-Delinquent Property Before a TN Tax Sale | FALCO"
+const META_TITLE = "Selling a House With Delinquent Taxes in Tennessee | FALCO"
 const META_DESCRIPTION =
   DESCRIPTION
 
@@ -52,6 +52,10 @@ const src = (n: number) => SOURCES[n - 1].href
 
 const FAQ = [
   {
+    q: "How far behind on property taxes can you get before a tax sale in Tennessee?",
+    a: "Taxes become delinquent on March 1 after the due date. The county trustee generally turns the delinquent list over to a delinquent tax attorney between February 1 and April 1 of the following year, and the attorney files a lawsuit against the owners. The court can then order the property sold. Paying the taxes, interest and costs in full ends the lawsuit for that property.",
+  },
+  {
     q: "When do property taxes become delinquent in Tennessee?",
     a: "Tennessee property taxes become delinquent on March 1 after the due date. Interest of 1.5% per month is then added, starting March 1 and again on the first of each month after that.",
   },
@@ -85,7 +89,7 @@ export default function TaxSaleGuide() {
         headline={HEADLINE}
         description={DESCRIPTION}
         datePublished="2026-11-13"
-        dateModified="2026-11-13"
+        dateModified="2026-12-25"
         breadcrumbName="Before a Tax Sale"
       />
       <GuideShell
@@ -94,8 +98,9 @@ export default function TaxSaleGuide() {
         eyebrow="Property tax guide"
         title={
           <>
-            Selling <span className="text-[var(--mocha)]">tax-delinquent</span>{" "}
-            property before a Tennessee tax sale
+            Selling a house with{" "}
+            <span className="text-[var(--mocha)]">delinquent property taxes</span>{" "}
+            in Tennessee
           </>
         }
         standfirst={
@@ -108,7 +113,7 @@ export default function TaxSaleGuide() {
             the value.
           </>
         }
-        updated="November 2026"
+        updated="December 2026"
       >
         <GuideSection title="How taxes go from late to a lawsuit">
           <p>

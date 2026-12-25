@@ -13,11 +13,11 @@ import {
 import { ogMeta } from "@/lib/og"
 
 const SLUG = "sell-house-fast-tennessee"
-const HEADLINE = "How to Sell a House Fast in Tennessee: The Honest Options"
+const HEADLINE = "Sell My House Fast in Tennessee: The Honest Options"
 const DESCRIPTION =
   "The real ways to sell a house fast in Tennessee: a cash buyer, a wholesaler, an iBuyer, a listing priced to sell, or an auction. What the research says each one costs, how fast each is, and Tennessee's 2025 wholesaling disclosure law."
 
-const META_TITLE = "Sell a House Fast in Tennessee: The Honest Options | FALCO"
+const META_TITLE = "Sell My House Fast in Tennessee: The Honest Options | FALCO"
 const META_DESCRIPTION =
   "Cash buyer, wholesaler, iBuyer, a listing priced to sell, or auction: what each costs, how fast each is, and Tennessee's 2025 wholesaling law."
 
@@ -78,7 +78,7 @@ export default function SellFastGuide() {
         headline={HEADLINE}
         description={DESCRIPTION}
         datePublished="2026-11-29"
-        dateModified="2026-11-29"
+        dateModified="2026-12-25"
         breadcrumbName="Selling a House Fast"
       />
       <GuideShell
@@ -86,7 +86,7 @@ export default function SellFastGuide() {
         answer={ANSWER}
         earlyCta={{ label: "Get your numbers in one business day", href: "/start" }}
         eyebrow="Auction guide"
-        title="How to sell a house fast in Tennessee: the honest options"
+        title="Need to sell your house fast in Tennessee? The honest options"
         standfirst={
           <>
             Every sign on every telephone pole says someone will buy your house
@@ -95,7 +95,7 @@ export default function SellFastGuide() {
             Tennessee law that now applies to wholesalers.
           </>
         }
-        updated="November 2026"
+        updated="December 2026"
       >
         <GuideSection title="The options, fastest first">
           <GuideNote label="A cash buyer or investor">

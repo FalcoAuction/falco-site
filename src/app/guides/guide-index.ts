@@ -120,7 +120,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
       },
       {
         href: "/guides/sell-house-fast-tennessee",
-        title: "How to Sell a House Fast in Tennessee: The Honest Options",
+        title: "Sell My House Fast in Tennessee: The Honest Options",
         short: "Selling a house fast",
         blurb:
           "Cash buyers, wholesalers, a listing priced to sell, or an auction: how fast each one is, what it costs, and Tennessee's 2025 wholesaling disclosure law.",
@@ -242,7 +242,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
     guides: [
       {
         href: "/guides/tennessee-foreclosure-process",
-        title: "The Tennessee Foreclosure Process, Start to Finish",
+        title: "Tennessee Foreclosure Laws and Process, Start to Finish",
         short: "The Tennessee foreclosure process",
         blurb:
           "How a non-judicial (trustee sale) foreclosure works in Tennessee: the notice, the timeline, sale day, and the exits available at each stage.",
@@ -334,7 +334,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
       {
         href: "/guides/tennessee-tax-sale-delinquent-property",
         pillar: true,
-        title: "Selling Tax-Delinquent Property Before a Tennessee Tax Sale",
+        title: "Selling a House With Delinquent Property Taxes in Tennessee",
         short: "Before a Tennessee tax sale",
         blurb:
           "When Tennessee taxes go delinquent, how the county lawsuit and sale work, the redemption period, excess proceeds, and selling before the sale.",
