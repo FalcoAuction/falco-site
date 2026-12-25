@@ -64,3 +64,55 @@ test('a read that fails is never "no opt-out"', async () => {
     await assert.rejects(house({ homeowner_requests_staging: [{ ...lead, phone: '6155550142' }] }, table).houseRefusal('a'), undefined, table)
   await assert.rejects(load('src/lib/house-opt-outs.ts', { '@/lib/supabase-admin': { supabaseAdmin: null }, '@/lib/crm-calls': calls, '@/lib/same-property': same }).houseRefusal('a'), /unavailable/)
 })
+
+// Invented parcel keys, in the stored form "<county>|<PARCEL>".
+const P = 'davidson|TEST0001'
+test('a record on the same parcel is the same house, however its address is written', async () => {
+  const mine = { ...lead, parcel_key: P }, on = (address, o = {}) => row('b', address, { parcel_key: P, ...o })
+  const h = (other, more = {}) => house({ homeowner_requests_staging: [mine, other], ...more }).houseRefusal('a')
+  assert.equal(await h(on('7 Corner Lot Rd')), null)
+  assert.match(await h(on('7 Corner Lot Rd', flagged)), /asked not to be contacted/)
+  assert.match(await h(on(null, flagged)), /asked not/, 'no address at all')
+  assert.match(await h(on('7 Corner Lot Rd', { ...flagged, staging_status: 'rejected' })), /asked not/)
+  assert.match(await h(row(null, '7 Corner Lot Rd', { ...flagged, parcel_key: P })), /asked not/, 'a record with no lead key')
+  assert.match(await h(on('7 Corner Lot Rd'), { dialer_activities: [{ listing_slug: 'b', outcome: 'do_not_call' }] }), /asked not/)
+  assert.match(await h(on('7 Corner Lot Rd'), { sms_outreach_state: [{ listing_slug: 'b', status: 'opted_out' }] }), /asked not/)
+  assert.match(await h(on('7 Corner Lot Rd', { phone: '6155550142' }), { sms_messages: [{ id: 1, direction: 'in', from_phone: '+16155550142', body: 'STOP' }] }), /texted us to stop/)
+  assert.match(await h(on('7 Corner Lot Rd'), { homeowner_requests: [row('b', '7 Corner Lot Road', flagged)] }), /asked not/, 'the flag is on the promoted copy')
+  assert.match(await h(on('7 Corner Lot Rd'), { homeowner_requests: [row('b', '7 Corner Lot Road', { phone: '6155550142' })], sms_messages: [{ id: 1, direction: 'in', from_phone: '6155550142', body: 'stop' }] }), /texted/, 'the number is on the promoted copy')
+  // Another parcel, or no parcel on either side, is not this house.
+  assert.equal(await h(row('b', '7 Corner Lot Rd', { ...flagged, parcel_key: 'davidson|TEST0002' })), null)
+  assert.equal(await h(row('b', '7 Corner Lot Rd', { ...flagged, parcel_key: 'knox|TEST0001' })), null, 'the county is part of the key')
+  assert.equal(await h(row('b', '7 Corner Lot Rd', { ...flagged, parcel_key: null })), null)
+  assert.equal(await house({ homeowner_requests_staging: [lead, on('7 Corner Lot Rd', flagged)] }).houseRefusal('a'), null, 'the lead has no parcel')
+  // The address match still holds when the parcels differ: a parcel only ever adds a hold.
+  assert.match(await h(row('b', '104 OAK ST', { ...flagged, parcel_key: 'davidson|TEST0002' })), /asked not/)
+})
+
+test('two leads on one parcel hold each other, and every lead is answered in one pass', async () => {
+  const staged = [row('a', '104 Oak St', { parcel_key: P }), row('b', '9 Side Entrance Ln', { parcel_key: P }), row('c', '55 Elm St', { parcel_key: 'davidson|TEST0003' }), row('d', '56 Elm St')]
+  const h = house({ homeowner_requests_staging: staged, homeowner_requests: [row('b', '9 Side Entrance Ln', flagged)] })
+  assert.deepEqual([...(await h.houseOptOuts(['a', 'b', 'c', 'd'])).keys()].sort(), ['a', 'b'])
+  assert.deepEqual(h.faults, [])
+  const many = Array.from({ length: 1500 }, (_, i) => row(`x${String(i).padStart(4, '0')}`, `${i + 200} Elm St`, { parcel_key: P }))
+  assert.match(await house({ homeowner_requests_staging: [staged[0], ...many, row('zz', '8 Far St', { ...flagged, parcel_key: P })] }).houseRefusal('a'), /asked not/, 'past the first 1,000 rows')
+})
+
+// The stand-in with the parcel read answering as the real database does: `code` for a missing column, or any other failure.
+const parcelRead = (code, o) => {
+  const db = standInDatabase({ homeowner_requests_staging: [], homeowner_requests: [], dialer_activities: [], sms_outreach_state: [], sms_messages: [], ...o })
+  const client = { from: (table) => { const q = db.client.from(table); return new Proxy(q, { get: (t, k) => k === 'select' ? (cols, ...rest) => /parcel_key/.test(cols)
+    ? new Proxy({}, { get: (_, m) => m === 'then' ? (ok) => ok({ data: null, error: { code, message: 'x' } }) : () => client.failed }) : t.select(cols, ...rest) : t[k] }) } }
+  client.failed = new Proxy({}, { get: (_, m) => m === 'then' ? (ok) => ok({ data: null, error: { code, message: 'x' } }) : () => client.failed })
+  return { ...load('src/lib/house-opt-outs.ts', { '@/lib/supabase-admin': { supabaseAdmin: client }, '@/lib/crm-calls': calls, '@/lib/same-property': same }), faults: db.faults }
+}
+test('before the parcel column exists the address decides alone; any other failure refuses', async () => {
+  const tables = (other) => ({ homeowner_requests_staging: [{ ...lead, parcel_key: P }, other] })
+  const early = (other) => parcelRead('42703', tables(other))
+  assert.equal(await early(row('b', '7 Corner Lot Rd', { ...flagged, parcel_key: P })).houseRefusal('a'), null, 'the parcel is not consulted')
+  assert.match(await early(row('b', '104 OAK ST', flagged)).houseRefusal('a'), /asked not/, 'the address match still holds')
+  const clear = early(row('b', '104 OAK ST'))
+  assert.equal(await clear.houseRefusal('a'), null)
+  assert.deepEqual(clear.faults, [])
+  for (const code of ['57014', 'PGRST301', '42501', undefined]) await assert.rejects(parcelRead(code, tables(row('b', '104 OAK ST'))).houseRefusal('a'), /parcel/, String(code))
+})
