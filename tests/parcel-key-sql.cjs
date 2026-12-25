@@ -6,6 +6,7 @@ const fs = require('fs'), path = require('path'), assert = require('assert/stric
 const port = Number(process.argv[2])
 assert(Number.isInteger(port) && port >= 1024 && port <= 65535)
 const migration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261226000100_staging_parcel_key.sql'), 'utf8').replace(/\r\n/g, '\n')
+  + '\n' + fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261226000700_parcel_key_letter_runs.sql'), 'utf8').replace(/\r\n/g, '\n')
 const c = new Client({ host: '127.0.0.1', port, user: 'postgres', database: 'postgres' })
 let passed = 0
 const ok = (value, label) => { assert(value, label); passed++ }
@@ -50,11 +51,15 @@ const key = async (county, payload) => (await one('select public.lead_parcel_key
   same(await key('davidson', { metro_parcel: { status: 'not_found' }, padctn: { parcel: null }, parcel: '999-01-0-777.00' }), 'davidson|99901077700', 'falls through')
   same(await key('wilson', { trustee_list_parcel: { status: 'ambiguous_address', candidate_parcels: ['a', 'b'] }, parcel: '055K-E-001.00' }), 'wilson|055KE00100', 'another source still counts')
 
+  // Three letters together is a real parcel; wording is passed over for the next source.
+  same(await key('hamilton', { parcel: '999MDA007' }), 'hamilton|999MDA007', 'three letters')
+  same(await key('knox', { parcel_id: '999AB-012 LOCATED IN', extracted: { parcel: '999AB-012' } }), 'knox|999AB012', 'wording falls through')
   // No key: no county, no parcel, too short, ambiguous, a name match, or not a parcel.
   for (const [county, payload, why] of [
     [null, { parcel: '999AB-012' }, 'no county'], ['', { parcel: '999AB-012' }, 'empty county'], ['knox', {}, 'no parcel'], ['knox', null, 'no payload'],
     ['knox', { parcel: '12-3' }, 'too short'], ['knox', { parcel: '00000000' }, 'all zeros'], ['knox', { parcel: 'UNKNOWN' }, 'no digit'],
     ['knox', { parcel: 'A1'.repeat(30) }, 'too long'], ['knox', { parcel: { parcelid: '999AB-012' } }, 'an object'], ['knox', { parcel: ['999AB-012'] }, 'a list'],
+    ['henry', { parcel: '001 00 ASSESSOR' }, 'notice wording after the number'], ['knox', { extracted: { parcel: '999AB-012 MORE COMMONLY KNOWN AS' } }, 'wording glued on'],
     ['knox', { parcel: 'PER-999AB-012' }, 'a personal property account'], ['knox', 'x', 'payload is not an object'],
     ['knox', { padctn_owner_match: { parcel: '99901000100' }, assessor_owner_match: { parcel: '99901000100' }, owner_match: { parcel: '99901000100' }, cre_review: { parcel: '99901000100' } }, 'owner matches and the review card'],
     ['wilson', { comptroller_parcel: { parcelid: '999 055K E 00100 000 2026', method: 'owner_name', parcel_count: 1, parcels: [{}] } }, 'found by owner name'],
