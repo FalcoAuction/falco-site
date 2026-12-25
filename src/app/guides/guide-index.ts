@@ -126,6 +126,13 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "Cash buyers, wholesalers, a listing priced to sell, or an auction: how fast each one is, what it costs, and Tennessee's 2025 wholesaling disclosure law.",
       },
       {
+        href: "/guides/sell-house-fast-knoxville-tn",
+        title: "Sell My House Fast in Knoxville, Powell or Farragut",
+        short: "Selling fast in Knoxville",
+        blurb:
+          "How long a sale takes in Knoxville, Powell and Farragut right now, what a fast cash offer costs, and when an auction is the better deadline.",
+      },
+      {
         href: "/guides/selling-house-in-divorce-tennessee",
         title: "Selling the House in a Tennessee Divorce",
         short: "Selling the house in a divorce",
@@ -255,6 +262,20 @@ export const GUIDE_GROUPS: GuideGroup[] = [
           "If your sale date is close: the real ways a Tennessee trustee sale gets pushed back or stopped, who controls each one, and how to use the time.",
       },
       {
+        href: "/guides/notice-of-trustee-sale-tennessee",
+        title: "Notice of Trustee Sale in Tennessee: What It Means and What to Do",
+        short: "Notice of trustee sale",
+        blurb:
+          "What the notice is, what Tennessee law requires it to say, how it has to reach you, and what to do in the days after you get one.",
+      },
+      {
+        href: "/guides/sell-house-in-foreclosure-tennessee",
+        title: "Can You Sell a House in Foreclosure in Tennessee?",
+        short: "Selling a house in foreclosure",
+        blurb:
+          "Yes, until the trustee sale. The payoff, the deadline, the ways to sell, and how to work out what you would keep.",
+      },
+      {
         href: "/guides/cash-offer-vs-auction",
         title: "Cash Offer vs. Marketed Auction",
         short: "Cash offer vs. auction",
@@ -345,6 +366,13 @@ export const GUIDE_GROUPS: GuideGroup[] = [
         short: "Tax sale redemption period",
         blurb:
           "How long you have to redeem after a Tennessee tax sale under the July 2026 law, what it costs, and how redemption is actually done.",
+      },
+      {
+        href: "/guides/stop-tax-sale-tennessee",
+        title: "How to Stop a Tax Sale in Tennessee",
+        short: "Stopping a tax sale",
+        blurb:
+          "What ends a Tennessee tax suit, how much notice you get, selling first to pay the taxes, tax relief, and redemption if the sale already happened.",
       },
       {
         href: "/guides/claim-tax-sale-excess-proceeds-tennessee",

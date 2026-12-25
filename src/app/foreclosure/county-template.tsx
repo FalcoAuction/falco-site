@@ -228,7 +228,12 @@ export async function CountyPage({ d }: { d: CountyData }) {
             <Cite href={d.noticeCite || "#"} n={2} /> As of a 2025 change in the
             law, the notice must also be posted online for at least 20
             continuous days. If you think a sale may be scheduled on your home,
-            these are where it would appear.
+            these are where it would appear. If one has already reached you,
+            see{" "}
+            <Link href="/guides/notice-of-trustee-sale-tennessee" className="text-[var(--mocha)] hover:text-[var(--mocha-deep)] underline underline-offset-4">
+              what a notice of trustee sale means and what to do
+            </Link>
+            .
           </p>
         </GuideSection>
 

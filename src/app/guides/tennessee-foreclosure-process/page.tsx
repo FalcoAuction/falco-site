@@ -315,6 +315,8 @@ export default function TnForeclosureProcessGuide() {
 
         <GuideRelated
           links={[
+            { href: "/guides/notice-of-trustee-sale-tennessee", label: "Notice of trustee sale: what it means and what to do" },
+            { href: "/guides/sell-house-in-foreclosure-tennessee", label: "Can you sell a house in foreclosure in Tennessee?" },
             { href: "/guides/postpone-trustee-sale-tennessee", label: "Can you postpone a trustee sale in Tennessee?" },
             { href: "/guides/cash-offer-vs-auction", label: "Cash offer vs. marketed auction: the math" },
             { href: "/guides/wholesaler-economics", label: "How a wholesaler prices your house" },

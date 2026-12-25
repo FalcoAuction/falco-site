@@ -202,6 +202,7 @@ export default function SellFastGuide() {
 
         <GuideRelated
           links={[
+            { href: "/guides/sell-house-fast-knoxville-tn", label: "Selling fast in Knoxville, Powell or Farragut" },
             { href: "/guides/cash-offer-vs-auction", label: "Cash offer vs. auction" },
             { href: "/guides/house-not-selling-tennessee", label: "House not selling?" },
             { href: "/guides/why-auction", label: "Why sell at auction?" },

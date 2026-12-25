@@ -334,6 +334,7 @@ export default function TaxSaleGuide() {
 
         <GuideRelated
           links={[
+            { href: "/guides/stop-tax-sale-tennessee", label: "How to stop a tax sale in Tennessee" },
             { href: "/guides/land-commercial-property-wont-sell", label: "Land or commercial property that won't sell" },
             { href: "/guides/tennessee-foreclosure-surplus-funds", label: "Foreclosure surplus funds" },
             { href: "/guides/selling-estate-property-tennessee", label: "Inherited property with back taxes" },
