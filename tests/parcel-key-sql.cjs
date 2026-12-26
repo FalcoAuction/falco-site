@@ -7,11 +7,14 @@ const port = Number(process.argv[2])
 assert(Number.isInteger(port) && port >= 1024 && port <= 65535)
 const migration = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261226000100_staging_parcel_key.sql'), 'utf8').replace(/\r\n/g, '\n')
   + '\n' + fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261226000700_parcel_key_letter_runs.sql'), 'utf8').replace(/\r\n/g, '\n')
+  + '\n' + fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261227000100_parcel_canonical.sql'), 'utf8').replace(/\r\n/g, '\n')
+const measure = fs.readFileSync(path.join(__dirname, 'parcel-canonical-measure.sql'), 'utf8').replace(/\r\n/g, '\n')
 const c = new Client({ host: '127.0.0.1', port, user: 'postgres', database: 'postgres' })
 let passed = 0
 const ok = (value, label) => { assert(value, label); passed++ }
 const same = (a, b, label) => { assert.deepEqual(a, b, label); passed++ }
 const one = async (text, args) => (await c.query(text, args)).rows[0]
+const canon = async (county, printed) => (await one('select public.parcel_canonical($1, $2) k', [county, printed])).k
 const key = async (county, payload) => (await one('select public.lead_parcel_key($1, $2::jsonb) k', [county, JSON.stringify(payload)])).k
 ;(async () => {
   await c.connect()
@@ -54,6 +57,55 @@ const key = async (county, payload) => (await one('select public.lead_parcel_key
   // Three letters together is a real parcel; wording is passed over for the next source.
   same(await key('hamilton', { parcel: '999MDA007' }), 'hamilton|999MDA007', 'three letters')
   same(await key('knox', { parcel_id: '999AB-012 LOCATED IN', extracted: { parcel: '999AB-012' } }), 'knox|999AB012', 'wording falls through')
+  // One spelling per parcel (20261227000100). Each rule: spellings that must meet, near misses that must not.
+  // Davidson: a lettered parcel closes with "CO" whether or not the source printed it.
+  for (const payload of [{ metro_parcel: { parcel: '999010A00100CO' } }, { padctn: { parcel: '999 01 0A 001.00' } },
+    { nashville_codes: { Property_APN: '999010A00100CO' } }, { extracted: { parcel: '999-01-0A-001.00-CO' } }, { parcel: '999-01-0a-001.00' }])
+    same(await key('Davidson County', payload), 'davidson|999010A00100CO', JSON.stringify(payload))
+  for (const [county, printed, expected, why] of [
+    ['davidson', '999 01 0B 001.00', 'davidson|999010B00100CO', 'another group letter'],
+    ['davidson', '999 01 0A 002.00', 'davidson|999010A00200CO', 'another lot'],
+    ['davidson', '999 01 0 001.00', 'davidson|99901000100', 'eleven digits never take it'],
+    ['davidson', '999010A00100A1', 'davidson|999010A00100A1', 'another ending is kept'],
+    ['davidson', '9990100A00100', 'davidson|9990100A00100', 'the letter one place over'],
+    ['davidson', '99901AB00100', 'davidson|99901AB00100', 'two letters'],
+    ['knox', '999 01 0A 001.00', 'knox|999010A00100', 'a Davidson rule stays in Davidson'],
+  ]) same(await key(county, { parcel: printed }), expected, why)
+  // Dickson: the newspaper form and the state roll form of one parcel.
+  for (const [printed, roll, expected] of [
+    ['99-53.00', '022 099    05300 000 2026', 'dickson|02209905300000'],
+    ['999-KE-1.00', '022 999K E 00100 000 2026', 'dickson|022999KE00100000'],
+    ['99-53.00 001', '022 099    05300 001 2027', 'dickson|02209905300001'],
+    ['9-153.07', '022 009    15307 000 2026', 'dickson|02200915307000'],
+  ]) {
+    same(await key('dickson', { parcel: printed }), expected, printed)
+    same(await key('Dickson County', { comptroller_parcel: { parcelid: roll, method: 'dickson_tax_parcel' } }), expected, roll)
+  }
+  same(await key('dickson', { parcel: ' 99-53.00   001 ' }), 'dickson|02209905300001', 'spacing')
+  same(await key('dickson', { parcel: '99-53.00 000' }), await key('dickson', { parcel: '99-53.00' }), 'no ending is special interest 000')
+  // The plain form read "99-53.00" and "9-953.00" as one parcel; they are two.
+  const apart = ['99-53.00', '9-953.00', '99-53.01', '99-53.00 001', '99-KE-53.00', '99-EK-53.00', '98-53.00']
+  same(new Set(await Promise.all(apart.map((p) => key('dickson', { parcel: p })))).size, apart.length, 'near misses stay apart')
+  for (const [county, printed, expected, why] of [
+    ['dickson', '99-K-53.00', 'dickson|99K5300', 'one letter: map letter or group, not known'],
+    ['dickson', '99K/98G-A-21.00', 'dickson|99K98GA2100', 'a split sheet'],
+    ['dickson', '099-53.00', 'dickson|0995300', 'a padded form the newspaper does not print'],
+    ['dickson', '99-153.0', 'dickson|991530', 'not the printed shape'],
+    ['dickson', '099K E 053.00', 'dickson|099KE05300', 'the state viewer form is left alone'],
+    ['wilson', '99-53.00', 'wilson|995300', 'a Dickson rule stays in Dickson'],
+    ['wilson', '128A-B-21.00', 'wilson|128AB2100', 'Wilson needs a roll check, so it is left alone'],
+    ['hardeman', '035 099K E 05300 000', 'hardeman|035099KE05300000', 'already in roll form'],
+    ['hamilton', '999X-A-001.01', 'hamilton|999XA00101', 'a Hamilton sub-parcel is its own parcel'],
+    ['hamilton', '999X-A-001   C012', 'hamilton|999XA001C012', 'so is a unit'],
+    ['shelby', '999999  00012C', 'shelby|99999900012C', 'a Shelby ending is kept'],
+  ]) same(await key(county, { parcel: printed }), expected, why)
+  // The helper alone: the two spellings folded before this migration, and what it does not know.
+  same(await canon('shelby', 'Z9999A0B000120'), 'Z9999AB00012', 'Shelby fourteen characters')
+  same(await canon('Wilson County', '999 055K E 00100 000 2026'), '999055KE00100000', 'roll year')
+  same(await canon('knox', ' 999ab-012.00 '), '999AB01200', 'unknown county: letters and digits')
+  same(await canon('knox', null), null, 'nothing in, nothing out')
+  same(await canon(null, '999 01 0A 001.00'), '999010A00100', 'no county, no county rule')
+  same((await one(`select provolatile v from pg_proc where proname = 'parcel_canonical'`)).v, 'i', 'helper is immutable')
   // No key: no county, no parcel, too short, ambiguous, a name match, or not a parcel.
   for (const [county, payload, why] of [
     [null, { parcel: '999AB-012' }, 'no county'], ['', { parcel: '999AB-012' }, 'empty county'], ['knox', {}, 'no parcel'], ['knox', null, 'no payload'],
@@ -133,7 +185,37 @@ const key = async (county, payload) => (await one('select public.lead_parcel_key
   await c.query('reset role; set role authenticated')
   await assert.rejects(c.query(`select public.lead_parcel_key('knox', '{}')`), /permission denied/); passed++
   await assert.rejects(c.query('select * from public.backfill_parcel_keys(null, 5)'), /permission denied/); passed++
+  await assert.rejects(c.query(`select public.parcel_canonical('knox', '999AB-012')`), /permission denied/); passed++
   await c.query('reset role')
+
+  // Rows keyed before this migration: the read-only measure predicts the re-key, and the backfill rewrites only those rows.
+  await c.query('truncate homeowner_requests_staging; alter table homeowner_requests_staging disable trigger staging_parcel_key')
+  const old = (county, address, payload, k) => c.query('insert into homeowner_requests_staging (county, property_address, raw_payload, parcel_key) values ($1, $2, $3::jsonb, $4)', [county, address, JSON.stringify(payload), k])
+  await old('davidson', '10 Invented Ct', { padctn: { parcel: '999 01 0A 001.00' } }, 'davidson|999010A00100')
+  await old('davidson', '10 Invented Court, Unit 1', { metro_parcel: { parcel: '999010A00100CO' } }, 'davidson|999010A00100CO')
+  await old('davidson', '10 Invented Ct', { parcel: '999-01-0A-001.00' }, 'davidson|999010A00100')
+  await old('davidson', '44 Sample Rd', { padctn: { parcel: '999 02 0C 007.00' } }, 'davidson|999020C00700')
+  await old('davidson', '45 Sample Rd', { nashville_codes: { Property_APN: '999020C00700CO' } }, 'davidson|999020C00700CO')
+  await old('davidson', '7 Made Up Ln', { padctn: { parcel: '999 03 0 004.00' } }, 'davidson|99903000400')
+  await old('dickson', '3 Example Rd', { parcel: '99-53.00' }, 'dickson|995300')
+  await old('dickson', '3 Example Road', { comptroller_parcel: { parcelid: '022 099    05300 000 2026', method: 'address' } }, 'dickson|02209905300000')
+  await old('dickson', null, { extracted: { parcel: '99-K-53.00' } }, 'dickson|99K5300')
+  await old('knox', '1 Other St', { parcel: '999AB-012' }, 'knox|999AB012')
+  await c.query('alter table homeowner_requests_staging enable trigger staging_parcel_key')
+  const snapshot = (await one(`select md5(string_agg(id::text || coalesce(parcel_key, ''), ',' order by id)) h from homeowner_requests_staging`)).h
+  await c.query('begin transaction read only')
+  const m = await one(measure)
+  await c.query('rollback')
+  same((await one(`select md5(string_agg(id::text || coalesce(parcel_key, ''), ',' order by id)) h from homeowner_requests_staging`)).h, snapshot, 'the measure writes nothing')
+  same([m.keys_that_change, m.hit_limit, m.rows_to_rewrite, m.distinct_keys_before, m.distinct_keys_after, m.keys_that_merge, m.largest_merged_rows, m.different_house_numbers],
+    [4, false, 4, 6, 3, 3, 3, 1], 'the measure')
+  same(m.suspect_groups, [{ key: 'davidson|999020C00700CO', rows: 2, house_numbers: ['44', '45'] }], 'different house numbers are listed')
+  const walk = await one('select * from public.backfill_parcel_keys(null, 1000)')
+  same([walk.examined, walk.keys_set], [10, m.rows_to_rewrite], 'the backfill rewrites the rows the measure counted and no others')
+  same((await one(`select count(distinct parcel_key)::int n from homeowner_requests_staging where parcel_key like 'davidson|%CO' or parcel_key like 'dickson|022%'`)).n, m.distinct_keys_after, 'and the keys land where it said')
+  same((await one('select keys_set n from public.backfill_parcel_keys(null, 1000)')).n, 0, 'a second walk rewrites nothing')
+  const again = await one(measure)
+  same([again.rows_to_rewrite, again.keys_that_merge], [0, 0], 'nothing left to move')
   await c.end()
   console.log(`${passed} assertions passed`)
 })().catch((e) => { console.error(e); process.exit(1) })
