@@ -333,17 +333,8 @@ export function valueLine(range: Pick<ValueRange, "low" | "high" | "best" | "sou
     + (range.confidence === "none" ? "" : `, ${range.confidence} confidence`) + (range.check ? ". Check value: the figures disagree" : "")
 }
 
-/** The one place the page gets its money picture from.
- *
- *  NET TO SELLER: once src/lib/net-to-seller.ts (branch feature/net-simulator)
- *  is merged, change these three lines and nothing else on the page:
- *    1. add at the top of this file:
- *         import { debtsFor, firmRatio, simulate } from "@/lib/net-to-seller"
- *    2. add as the first line of this function:
- *         const sim = simulate({ value: input.range, ...debtsFor(input.lead, input.meta), saleDate: input.saleDate, today: input.today, county: input.county, firm: firmRatio(input.firms, input.county) })
- *    3. replace `equity: EQUITY_PENDING` with:
- *         equity: `${sim.verdict.text} Weakest input: ${sim.weakest}`
- *  The tests that load this file then need "@/lib/net-to-seller" among their imports. */
+/** The one place the page gets its money picture from: the value range, and
+ *  the verdict and weakest input from the net-to-seller simulator. */
 export function moneyLine(input: MoneyInput): { value: string; equity: string } {
   const sim = simulate({ value: input.range, ...debtsFor(input.lead, input.meta), saleDate: input.saleDate, today: input.today, county: input.county, firm: firmRatio(input.firms, input.county) })
   return { value: valueLine(input.range), equity: `${sim.verdict.text} Weakest input: ${sim.weakest.replace(/\.+$/, "")}` }

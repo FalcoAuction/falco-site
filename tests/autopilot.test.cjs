@@ -234,8 +234,7 @@ test('the money line: the value range and the net-to-seller verdict with its wea
   assert.equal(A.valueLine({ ...range, sources: 0, best: null, low: null, high: null, confidence: 'none' }), 'No value on file')
   // The hand-off to the net simulator is marked in one place.
   const src = fs.readFileSync('src/lib/autopilot.ts', 'utf8')
-  assert.match(src, /NET TO SELLER[^]*import \{ debtsFor, firmRatio, simulate \} from "@\/lib\/net-to-seller"[^]*const sim = simulate\([^]*sim\.verdict\.text/)
-  assert.doesNotMatch(src.replace(/\/\*\*[^]*?\*\//g, ''), /net-to-seller/, 'not imported yet')
+  assert.match(src.replace(/\/\*\*[^]*?\*\//g, ''), /from "@\/lib\/net-to-seller"/, 'the simulator is wired in')
 })
 
 test('the firm line shows the county note and the standing line, or the firm already routed to', () => {
