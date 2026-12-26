@@ -15,6 +15,7 @@
 //   - Every sentence is built from fixed phrases and facts on file. Nothing
 //     here is written by a model, and nothing here sends, dials or mails.
 
+import { debtsFor, firmRatio, simulate } from "@/lib/net-to-seller"
 import { SCOREBOARD_TYPE, buildScoreboard, compareFirmsInCounty, standingLine, type ScoreFirm } from "@/lib/auction-firms/scoreboard"
 import type { Fact } from "@/lib/lead-proof"
 import type { BriefLead } from "@/lib/partner-brief"
@@ -344,7 +345,8 @@ export function valueLine(range: Pick<ValueRange, "low" | "high" | "best" | "sou
  *         equity: `${sim.verdict.text} Weakest input: ${sim.weakest}`
  *  The tests that load this file then need "@/lib/net-to-seller" among their imports. */
 export function moneyLine(input: MoneyInput): { value: string; equity: string } {
-  return { value: valueLine(input.range), equity: EQUITY_PENDING }
+  const sim = simulate({ value: input.range, ...debtsFor(input.lead, input.meta), saleDate: input.saleDate, today: input.today, county: input.county, firm: firmRatio(input.firms, input.county) })
+  return { value: valueLine(input.range), equity: `${sim.verdict.text} Weakest input: ${sim.weakest.replace(/\.+$/, "")}` }
 }
 
 // ---- The firm line ----------------------------------------------------------

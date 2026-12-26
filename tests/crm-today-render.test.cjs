@@ -33,6 +33,8 @@ async function page(result) {
   imports['@/app/crm/ui'] = load('src/app/crm/ui.tsx', imports)
   imports['@/lib/pilot-review'] = load('src/lib/pilot-review.ts', imports)
   imports['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts', imports)
+  imports['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', imports)
+  imports['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', imports)
   imports['@/lib/autopilot'] = load('src/lib/autopilot.ts', imports)
   return renderToStaticMarkup(await load('src/app/crm/(app)/today/page.tsx', imports).default())
 }
@@ -49,7 +51,7 @@ test('five cards: reason, weakest fact, money, firm, one next action, and links 
   assert.equal(html.split('<dt>Why today</dt>').length - 1, 5)
   assert.match(html, /<dt>Why today<\/dt><dd>Sale in 34 days, owner confirmed by county record, value \$280,000 to \$310,000 from 2 sources\.<\/dd>/)
   assert.match(html, /<dt>Weakest fact<\/dt><dd>The loan balance is an estimate, not a payoff\.<\/dd>/)
-  assert.match(html, /<dt>Money<\/dt><dd>Value \$280,000 to \$310,000 from 2 sources, medium confidence\. Equity not estimated yet\.<\/dd>/)
+  assert.match(html, /<dt>Money<\/dt><dd>Value \$280,000 to \$310,000 from 2 sources, medium confidence\. Cannot tell: the figures on file do not settle whether there is equity\. Weakest input: What is owed: no loan balance is on file\.<\/dd>/)
   assert.match(words, /Firm Only Invented Auction Co has 5 or more comparable sales in davidson County, so there is no firm to compare it with\. Top of the houses board: Invented Auction Co\. The only firm with enough house sales to rank/)
   assert.match(html, /<dt>Next action<\/dt><dd><strong>Call the owner<\/strong><\/dd>/)
   assert.match(words, /Sample Pat · sale date on file Jan 29, 2027/)

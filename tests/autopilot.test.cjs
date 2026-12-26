@@ -16,9 +16,10 @@ const plain = (v) => JSON.parse(JSON.stringify(v))
 // Values come from another vm realm, so compare them as plain data.
 const same = (actual, expected, message) => assert.deepEqual(plain(actual), expected, message)
 const lib = { '@/lib/auction-firms/scoreboard': load('src/lib/auction-firms/scoreboard.ts') }
-const A = load('src/lib/autopilot.ts', lib)
 lib['@/lib/pilot-review'] = load('src/lib/pilot-review.ts')
 lib['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', lib)
+lib['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', lib)
+const A = load('src/lib/autopilot.ts', lib)
 const proof = load('src/lib/lead-proof.ts', lib)
 
 const TODAY = '2026-12-26', NOW = new Date('2026-12-26T15:00:00Z')
@@ -222,10 +223,11 @@ test('the proof card decides whether the owner and the address are confirmed', (
   assert.equal(read(lead({ bot_source: 'unlisted_reader' })).saleSourced, false)
 })
 
-test('the money line today: the value range and "equity not estimated yet"', () => {
+test('the money line: the value range and the net-to-seller verdict with its weakest input', () => {
   const range = { low: 280000, high: 310000, best: 295000, bestIsEstimate: false, sources: 2, confidence: 'medium', spreadPct: 0.1, reason: '2 county figures within 10%', check: false, figures: [] }
   const input = { range, lead: {}, meta: {}, saleDate: day(34), today: TODAY, county: 'davidson', firms: [] }
-  same(plain(A.moneyLine(input)), { value: 'Value $280,000 to $310,000 from 2 sources, medium confidence', equity: 'Equity not estimated yet' })
+  const money = plain(A.moneyLine(input))
+  same(money, { value: 'Value $280,000 to $310,000 from 2 sources, medium confidence', equity: 'Cannot tell: the figures on file do not settle whether there is equity. Weakest input: What is owed: no loan balance is on file' })
   assert.equal(A.EQUITY_PENDING, 'Equity not estimated yet')
   assert.equal(A.valueLine({ ...range, low: 300000, high: 300000, best: 300000, sources: 1, bestIsEstimate: true, confidence: 'low' }), 'Estimated value $300,000 from 1 source, low confidence')
   assert.equal(A.valueLine({ ...range, check: true, confidence: 'low' }), 'Value $280,000 to $310,000 from 2 sources, low confidence. Check value: the figures disagree')
