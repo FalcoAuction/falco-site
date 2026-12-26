@@ -23,7 +23,8 @@ export async function OutcomeLog({ id }: { id: string }) {
         {accepted.map((r, i) => {
           const read = reads[i]
           const live = read.state === "ok" ? liveEvents(read.rows).sort((a, b) => b.eventDate.localeCompare(a.eventDate) || b.createdAt.localeCompare(a.createdAt)) : []
-          const corrected = read.state === "ok" ? read.rows.length - live.length : 0
+          // Entries that a later row replaced or removed; the removal row itself is not one of them.
+          const corrected = read.state === "ok" ? new Set(read.rows.map((e) => e.corrects).filter(Boolean)).size : 0
           return (
             <div key={r.id} style={{ display: "grid", gap: 8 }}>
               <div className="crm-section-label">{r.firmName}</div>

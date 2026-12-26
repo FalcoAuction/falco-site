@@ -318,6 +318,9 @@ test('lead page: entries newest first, a corrected entry replaced, and each one 
   assert.doesNotMatch(text, /18,500|Auction held Nov 22|Nothing recorded yet/)
   assert.match(text, /1 earlier entry was corrected or removed\. It stays in the database\./)
   assert.ok(html.includes('>Correct: Sold, Nov 20, 2026</option>') && html.includes('>Correct: Spoke to the owner, Nov 5, 2026</option>'))
+  // A removed entry counts once, not once more for the row that removed it.
+  const removed = await leadCard({ events: [wrong, dbEvent(5, R1, 'alpha', 'withdrawn', '2026-11-21', { corrects: wrong.id })] })
+  assert.match(removed.text, /Nothing recorded yet\. 1 earlier entry was corrected or removed\./)
 })
 
 test('lead page: before the migration, or when the log cannot be read, the card says so and offers no form', async () => {
