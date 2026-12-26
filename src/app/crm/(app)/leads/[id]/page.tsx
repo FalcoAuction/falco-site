@@ -41,6 +41,7 @@ import { AUCTION_FIRMS } from "@/lib/auction-firms"
 import { routedLabel, ROUTING_OUTCOME_TONE } from "@/lib/partner-routing"
 import { listRoutings } from "@/lib/partner-routing-server"
 import { RoutingCard } from "./routing-card"
+import { OutcomeLog } from "./outcome-log"
 import { ProofAndHeirs } from "./proof-heirs"
 import { ValueRangeLine } from "./value-range-line"
 import { NetSimulator } from "./net-simulator"
@@ -264,6 +265,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           ) : null}
 
           <RoutingCard id={lead.id} firms={AUCTION_FIRMS.map((f) => ({ slug: f.slug, name: f.name }))} history={routing.rows} ready={routing.ready} />
+          <Suspense fallback={null}><OutcomeLog id={lead.id} /></Suspense>
 
           <NetSimulator data={data} sale={sale} />
 

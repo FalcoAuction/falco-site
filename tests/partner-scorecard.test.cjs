@@ -18,6 +18,7 @@ const s = { 'server-only': {} }
 s['@/lib/partner-routing'] = load('src/lib/partner-routing.ts')
 s['@/lib/partner-desk'] = load('src/lib/partner-desk.ts', s)
 s['@/lib/partner-scorecard'] = load('src/lib/partner-scorecard.ts', s)
+s['@/lib/partner-events'] = load('src/lib/partner-events.ts', s)
 const lib = s['@/lib/partner-scorecard']
 
 const FIRM = 'Alpha Auctions'
@@ -87,7 +88,7 @@ test('a lead reopened with a new window is timed from the new window and says so
   // Sent Nov 3, reopened Nov 10 at noon Central with a fresh 24 hours, answered on the desk two hours later.
   const m = nov([sent({ respondBy: '2026-11-11T18:00:00.000Z', outcome: 'accepted', outcomeBy: 'desk:Pat', outcomeAt: '2026-11-10T20:00:00.000Z' })])
   assert.deepEqual([m.sent, m.accepted, m.inWindow, m.reopened, m.medianMinutes, m.timed], [1, 1, 1, 1, 120, 1])
-  assert.deepEqual([...m.limits], ['1 lead was reopened with a new window. Only the latest answer is kept, and time is counted from the new window.'])
+  assert.deepEqual([...m.limits], ['1 lead was reopened with a new window. The counts use the latest answer, and time is counted from the new window.'])
   // Reopened and still waiting past the new window: a label only.
   const open = nov([sent({ respondBy: '2026-11-11T18:00:00.000Z' })])
   assert.deepEqual([open.windowPassed, open.reopened, open.accepted, open.passed], [1, 1, 0, 0])
@@ -207,6 +208,8 @@ async function page({ tables = {}, fail = {}, search = {}, slug = 'alpha', signe
     '@/app/crm/leads/[id]/brief/print-button': { PrintButton: () => React.createElement('button', null, 'Print or save as PDF') } }
   stubs['@/lib/partner-routing-server'] = load('src/lib/partner-routing-server.ts', stubs)
   stubs['@/lib/partner-scorecard-server'] = load('src/lib/partner-scorecard-server.ts', stubs)
+  stubs['@/lib/partner-events-server'] = load('src/lib/partner-events-server.ts', stubs)
+  stubs['./outcomes'] = load('src/app/crm/firms/[slug]/scorecard/outcomes.tsx', stubs)
   const html = renderToStaticMarkup(await load('src/app/crm/firms/[slug]/scorecard/page.tsx', stubs).default({ params: Promise.resolve({ slug }), searchParams: Promise.resolve(search) }))
   return { html, db, text: html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ') }
 }
@@ -280,7 +283,9 @@ test('a month with leads: counts, reasons, sale facts and places, with no person
   assert.deepEqual(by('foreclosure_results').map((c) => [c.filters.join(), c.inSize]), [['in:staging_id', 2]])
   assert.deepEqual(by('homeowner_requests_staging').map((c) => [c.cols, c.filters.join(), c.inSize]), [['id,property_address,county', 'in:id', 4]])
   assert.deepEqual(by('lead_partner_routings').map((c) => c.range), [[0, 999]])
-  assert.equal(db.calls.length, 5)
+  // The outcome log: one read of each table, for this firm only (tests/partner-events.test.cjs covers what they show).
+  assert.deepEqual(['lead_partner_events', 'lead_partner_answer_history'].map((name) => by(name).map((c) => c.filters.join())), [['eq:firm_slug,gte:created_at'], ['eq:firm_slug,gte:replaced_at']])
+  assert.equal(db.calls.length, 7)
 })
 
 test('addresses show only when the box is ticked, and still never a person', async () => {
