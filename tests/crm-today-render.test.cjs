@@ -1,0 +1,98 @@
+// The /crm/today page: the cards, the short list, the empty list and the
+// failed read. Every person, address and firm here is invented.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const ts = require('typescript')
+const React = require('react')
+const { renderToStaticMarkup } = require('react-dom/server')
+
+function load(path, imports) {
+  const exports = {}
+  const output = ts.transpileModule(fs.readFileSync(path, 'utf8'), { fileName: path, compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
+  } }).outputText
+  vm.runInNewContext(output, { exports, require: key => imports[key] ?? require(key), URL, URLSearchParams, console, Intl, Date })
+  return exports
+}
+
+const sale = (ratio) => ({ auction_date: '2026-06-01', county: 'Davidson', type: 'residential', deed_price: 100000 * ratio, appraised_value: 100000, days: 30 })
+const FIRMS = [{ slug: 'invented-a', name: 'Invented Auction Co', trackRecord: { sales: Array.from({ length: 16 }, () => sale(0.95)) } }]
+const range = { low: 280000, high: 310000, best: 295000, bestIsEstimate: false, sources: 2, confidence: 'medium', spreadPct: 0.1, reason: '2 county figures within 10%', check: false, figures: [] }
+const card = (n, over = {}) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, rank: n * 3, days: 34, reason: 'Sale in 34 days, owner confirmed by county record, value $280,000 to $310,000 from 2 sources.',
+  weakest: 'The loan balance is an estimate, not a payoff.', action: 'call_owner', actionLabel: 'Call the owner', canCall: true,
+  address: `${n} Invented Way, Testville, TN 37000`, owner: 'SAMPLE PAT', county: 'davidson', fitLabel: 'Foreclosure', saleDate: '2027-01-29', routed: null,
+  money: { range, lead: {}, meta: {}, saleDate: '2027-01-29', today: '2026-12-26', county: 'davidson' }, ...over })
+const ok = (picks, passedOver = [], notes = []) => ({ ok: true, day: '2026-12-26', today: '2026-12-26', ranked: 412, picks, passedOver, notes })
+
+async function page(result) {
+  const imports = { 'server-only': {}, 'next/link': { default: ({ href, children, className }) => React.createElement('a', { href, className }, children) },
+    '@/lib/autopilot-server': { todaysFive: async () => result }, '@/lib/auction-firms': { AUCTION_FIRMS: FIRMS } }
+  imports['@/lib/dialer-types'] = load('src/lib/dialer-types.ts', imports)
+  imports['@/app/crm/ui'] = load('src/app/crm/ui.tsx', imports)
+  imports['@/lib/pilot-review'] = load('src/lib/pilot-review.ts', imports)
+  imports['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts', imports)
+  imports['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', imports)
+  imports['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', imports)
+  imports['@/lib/autopilot'] = load('src/lib/autopilot.ts', imports)
+  return renderToStaticMarkup(await load('src/app/crm/(app)/today/page.tsx', imports).default())
+}
+const text = (html) => html.replace(/<style>[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+
+test('five cards: reason, weakest fact, money, firm, one next action, and links to the lead and its proof', async () => {
+  const html = await page(ok([1, 2, 3, 4, 5].map((n) => card(n)), [{ reason: 'hold', label: 'On hold', count: 12 }, { reason: 'lower', label: 'Cleared the hold and proof checks, not needed today', count: 3 }]))
+  const words = text(html)
+  assert.match(words, /The 5 to work today\. From 412 ranked houses, ranked Dec 26, 2026\. This page is a worklist: it sends nothing and calls nobody\./)
+  for (const n of [1, 2, 3, 4, 5]) {
+    assert.match(html, new RegExp(`<a href="/crm/leads/00000000-0000-4000-8000-00000000000${n}">${n}\\. ${n} Invented Way, Testville, TN 37000</a>`))
+    assert.match(html, new RegExp(`href="/crm/leads/00000000-0000-4000-8000-00000000000${n}#proof"`))
+  }
+  assert.equal(html.split('<dt>Why today</dt>').length - 1, 5)
+  assert.match(html, /<dt>Why today<\/dt><dd>Sale in 34 days, owner confirmed by county record, value \$280,000 to \$310,000 from 2 sources\.<\/dd>/)
+  assert.match(html, /<dt>Weakest fact<\/dt><dd>The loan balance is an estimate, not a payoff\.<\/dd>/)
+  assert.match(html, /<dt>Money<\/dt><dd>Value \$280,000 to \$310,000 from 2 sources, medium confidence\. Cannot tell: the figures on file do not settle whether there is equity\. Weakest input: What is owed: no loan balance is on file\.<\/dd>/)
+  assert.match(words, /Firm Only Invented Auction Co has 5 or more comparable sales in davidson County, so there is no firm to compare it with\. Top of the houses board: Invented Auction Co\. The only firm with enough house sales to rank/)
+  assert.match(html, /<dt>Next action<\/dt><dd><strong>Call the owner<\/strong><\/dd>/)
+  assert.match(words, /Sample Pat · sale date on file Jan 29, 2027/)
+  assert.match(words, /Davidson · Foreclosure · rank 3/)
+  assert.match(words, /Passed over today On hold 12 Cleared the hold and proof checks, not needed today 3/)
+  assert.match(words, /How these are picked: a sale 10 to 60 days out comes first/)
+  // A worklist: nothing to dial, text, mail or submit, and no phone number.
+  assert.doesNotMatch(html, /href="(tel|sms|mailto):|<form|<button|<input|\(\d{3}\) \d{3}-\d{4}/)
+  assert.doesNotMatch(html, /\u2014|\u2013/)
+  assert.match(html, /@media print \{ \.crm-side, \.crm-today-noprint \{ display: none !important; \}/)
+})
+
+test('a short list says how many cleared and why the rest were passed over; it is never padded', async () => {
+  const html = await page(ok([card(1), card(2, { action: 'pull_notice', actionLabel: 'Pull the notice', weakest: 'The records on file give different sale dates.', routed: { firmName: 'Invented Auction Co', outcome: null } })],
+    [{ reason: 'opt_out', label: 'Opted out or do not contact', count: 4 }, { reason: 'sale_passed', label: 'Sale date has passed', count: 31 }], ['Sale date changes could not be read right now, so a cancelled or postponed sale may not be flagged here.']))
+  const words = text(html)
+  assert.match(words, /Only 2 cleared every check today\./)
+  assert.equal(html.split('<dt>Why today</dt>').length - 1, 2)
+  assert.match(words, /Opted out or do not contact 4 Sale date has passed 31/)
+  assert.match(words, /Sale date changes could not be read right now/)
+  assert.match(words, /Firm Routed to Invented Auction Co\. The only firm with enough house sales to rank/)
+  assert.match(html, /<strong>Pull the notice<\/strong>/)
+})
+
+test('nobody cleared: it says so, with the counts, and shows no card', async () => {
+  const words = text(await page(ok([], [{ reason: 'worked', label: 'Worked in the last 7 days, or its follow-up date has not come', count: 9 }])))
+  assert.match(words, /No lead cleared every check today\./)
+  assert.match(words, /Worked in the last 7 days, or its follow-up date has not come 9/)
+  assert.doesNotMatch(words, /Why today/)
+})
+
+test('a failed read says "not available right now", never "nothing to do"', async () => {
+  const html = await page({ ok: false, error: 'The lead records could not be read.' }), words = text(html)
+  assert.match(html, /role="alert"/)
+  assert.match(words, /Today's five is not available right now\. The lead records could not be read\. Nothing was checked, so this is not an empty list\./)
+  assert.doesNotMatch(words, /No lead cleared|Passed over today|Why today|to work today/)
+})
+
+test('the page is behind the CRM login and first in the menu', () => {
+  assert.ok(fs.existsSync('src/app/crm/(app)/today/page.tsx'), 'under (app), whose layout requires the session')
+  const layout = fs.readFileSync('src/app/crm/(app)/layout.tsx', 'utf8')
+  assert.match(layout, /redirect\("\/crm\/login"\)/)
+  assert.match(layout, /\{ items: \[\s*\{ href: "\/crm\/today", label: "Today's five"/)
+})

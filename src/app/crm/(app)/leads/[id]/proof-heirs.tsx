@@ -117,7 +117,7 @@ export async function ProofAndHeirs({ data, sale }: { data: LeadData; sale: stri
   return (
     <>
       {file ? <EstateCard id={lead.id} file={file} /> : null}
-      <section className="crm-card">
+      <section className="crm-card" id="proof">
         <div className="crm-card-head"><h2>Where each fact came from</h2></div>
         <div className="crm-card-body" style={{ display: "grid", gap: 8, fontSize: 13 }}>
           {problems.map((p) => <div key={p} className="crm-note">{p}</div>)}

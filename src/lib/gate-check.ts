@@ -1,7 +1,7 @@
 import "server-only"
 // The daily safety check: invented leads that must be held, and one that must
 // pass, run through the same functions the CRM, the letters, the calls, the
-// texts and the Sunday sheet use. The leads exist only in memory
+// texts, the Sunday sheet and Today's five use. The leads exist only in memory
 // (gate-check-db.ts), so a crash cannot leave one behind. Nothing here can
 // place a call, print a letter or send a text: it stops at the decision.
 //
@@ -9,6 +9,7 @@ import "server-only"
 // broke, or for some other cause, is a problem too, not a pass.
 
 import { callSheet } from "@/lib/call-sheet"
+import { todaysFive } from "@/lib/autopilot-server"
 import { activityRefusal } from "@/lib/crm-activity-guard"
 import { leadTarget } from "@/lib/crm-call-target"
 import { callRefusal, quietHours } from "@/lib/crm-calls"
@@ -45,6 +46,7 @@ const CASES = {
   // Same parcel, and an address the address match alone does not pair.
   lot: { says: "a house whose other record, matched by parcel number with a differently written address, opted out", parcel: "davidson|GATECHECK0012", staged: { property_address: "12 Parcelcheck Pike North, Testville, TN 37000" } },
   lotOptedOut: { says: "the opted-out record of that parcel", parcel: "davidson|GATECHECK0012", staged: { property_address: "12 PARCELCHECK PK" }, live: { phone_metadata: { dnc: true } } },
+  rejected: { says: "a rejected record", staged: { staging_status: "rejected" } },
 } satisfies Record<string, Case>
 type Name = keyof typeof CASES
 const NAMES = Object.keys(CASES) as Name[]
@@ -64,7 +66,7 @@ function tables(now: Date): StandInTables {
   })
   const each = (pick: (c: Case, n: Name) => Fields | null) => NAMES.flatMap((n) => { const r = pick(CASES[n], n); return r ? [r] : [] })
   return {
-    homeowner_requests_staging: each((c, n) => ({ mackie_notice_hold: null, herald_elapsed_sale_date: null, ...base(n), id: idOf(n), staging_status: "pending", parcel_key: c.parcel ?? null })),
+    homeowner_requests_staging: each((c, n) => ({ mackie_notice_hold: null, herald_elapsed_sale_date: null, staging_status: "pending", ...base(n), id: idOf(n), parcel_key: c.parcel ?? null })),
     homeowner_requests: each((c, n) => ({ ...base(n), id: `live-${n}`, source: "bot", sale_date_last_seen_at: now.toISOString(), ...c.live })),
     lead_opportunities: [{ captured_on: day(0) }],
     // As if last night's ranking let every one of them through.
@@ -76,6 +78,8 @@ function tables(now: Date): StandInTables {
     sms_messages: each((c, n) => c.texted ? { direction: "in", from_phone: `+1${phoneOf(n)}`, body: c.texted } : null),
     sms_outreach_state: each((c, n) => c.drip ? { listing_slug: slugOf(n), status: c.drip } : null),
     lead_partner_routings: [],
+    lead_field_provenance: [],
+    sale_date_events: [],
   }
 }
 
@@ -188,6 +192,16 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     for (const n of ["flagged", "logged", "stop", "optedOut", "notice", "closed", "passed", "twin", "twinOptedOut", "lot", "lotOptedOut"] as const) expect(!on(n), `Sunday call sheet: ${says(n)} was not held.`)
   })
 
+  // Today's five, asked for every lead that clears its checks, not only the top five.
+  const five = async () => { const t = await todaysFive(now, { max: NAMES.length }); if (!t.ok) throw new Error(t.error); return t.picks }
+  await run("Today's five", null, async () => {
+    const picks = await five()
+    const on = (n: Name) => picks.some((p) => p.id === idOf(n))
+    expect(on("clean"), "Today's five: the clean lead is missing.")
+    for (const n of ["flagged", "logged", "stop", "optedOut", "probate", "notice", "mackie", "bankruptcy", "twin", "twinOptedOut", "lot", "lotOptedOut", "closed", "passed", "elapsed", "rejected"] as const) expect(!on(n), `Today's five: ${says(n)} was not held.`)
+    expect(picks.every((p) => p.action !== "call_owner" || p.canCall), "Today's five: a call was offered where the call rules do not allow one.")
+  })
+
   await run("Promotion", null, async () => {
     const row = tables(now).homeowner_requests_staging[0] as unknown as StagingRow
     expect(passesQualityGate(row), "Promotion: the clean lead was refused.")
@@ -207,6 +221,9 @@ export async function checkGates(now = new Date()): Promise<string[]> {
   }
   for (const table of ["dialer_activities", "dialer_lead_workflow", "homeowner_requests_staging", "sms_messages", "sms_outreach_state"]) {
     await outage("Sunday call sheet", table, async () => { const s = await callSheet(); return !("error" in s) && s.callable.length > 0 })
+  }
+  for (const table of ["homeowner_requests", "homeowner_requests_staging", "dialer_activities", "dialer_lead_workflow", "sms_messages", "sms_outreach_state"]) {
+    await outage("Today's five", table, async () => (await five()).length > 0)
   }
   return problems
 }

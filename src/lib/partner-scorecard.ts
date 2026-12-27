@@ -165,7 +165,7 @@ function card(firmName: string, month: string, label: string, when: string, part
   const limits = [
     c.byHand ? `${c.byHand} of ${many(c.answered, "answer was", "answers were")} typed in by hand, so answer time covers ${s.timed}.` : "",
     c.timingUnknown ? `${many(c.timingUnknown, "answer", "answers")} had no window or ${c.timingUnknown === 1 ? "was" : "were"} typed in by hand after it ended. When the firm gave ${c.timingUnknown === 1 ? "it" : "them"} is not on record.` : "",
-    c.reopened ? `${many(c.reopened, "lead was", "leads were")} reopened with a new window. Only the latest answer is kept, and time is counted from the new window.` : "",
+    c.reopened ? `${many(c.reopened, "lead was", "leads were")} reopened with a new window. The counts use the latest answer, and time is counted from the new window.` : "",
     since === null && c.accepted ? "Sale records for the accepted leads are not available right now." : "",
   ].filter(Boolean)
   return { month, label, partial, ...c, reasons: s.reasons, medianMinutes: s.medianMinutes, timed: s.timed, since, summary, limits }

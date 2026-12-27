@@ -43,6 +43,8 @@ const L = 'src/lib/'
 const HOUSE_OFF = [L + 'house-opt-outs.ts', 'if (!supabaseAdmin) throw new Error("Database unavailable")\n  const keys', 'return new Map()\n  const keys'], NUMBER_OFF = [L + 'house-opt-outs.ts', 'return d.length === 10 && (await stoppedNumbers([d])).size', 'return false']
 const ALONE = new Set(['calls: lead flag', 'calls: logged', 'calls: STOP', 'calls: failed read ignored', 'texts: lead flag', 'texts: STOP', 'texts: drip opt-out', 'texts: old page flag', 'sheet: lead flag', 'sheet: failed read ignored'])
 const H = L + 'house-opt-outs.ts'
+const A = L + 'autopilot.ts', AS = L + 'autopilot-server.ts'
+const GATE_OFF = [[AS, 'if (t.holdReason) return { ok: false, reason: "hold" }', ''], [AS, 'if (t.dnc) return { ok: false, reason: "opt_out" }', '']]
 // The address read and the parcel read both stop on a staging outage, so each is broken with the other one ignoring it.
 const ADDRESS_READ = [H, 'if (error || !Array.isArray(data)) throw new Error("Unable to read the records of this address")', 'if (!Array.isArray(data)) return out']
 const PARCEL_READ = [H, 'if (error || !Array.isArray(data)) throw new Error("Unable to read the parcel of this address")', 'if (!Array.isArray(data)) return out']
@@ -108,10 +110,29 @@ const BROKEN = [
   ['house: failed history read', H, 'if (error) throw new Error("Unable to read contact history")', '', /^Sunday call sheet: a lead was cleared while sms_outreach_state could not be read/],
   ['promotion: no house number', L + 'promotion-gate.ts', 'if (!hasUsableAddress(row.property_address)) return false', '', /^Promotion: an address with no house number was not held/],
   ['promotion: refuses everyone', L + 'promotion-gate.ts', 'if (!hasUsableContact(row)) return false', 'return false', /^Promotion: the clean lead was refused/],
+  // Today's five asks twice: its own rules, then the call gate. Each of its rules is broken with the call gate's answer ignored.
+  ['today: opt-out', AS, 'if (await optedOut(id)) return { ok: false, reason: "opt_out" }', '', /^Today's five: a do-not-call lead was not held/, undefined, GATE_OFF],
+  ['today: text opt-out', AS, 'if (await optedOut(id)) return { ok: false, reason: "opt_out" }', '', /^Today's five: an owner who opted out of texts was not held/, undefined, GATE_OFF],
+  ['today: STOP', AS, 'if (await optedOut(id)) return { ok: false, reason: "opt_out" }', '', /^Today's five: a number that texted STOP was not held/, undefined, GATE_OFF],
+  ['today: other record of the house', AS, '...(r.others ?? []).map((o) => o.slug)', '', /^Today's five: a house whose other record opted out was not held/, undefined, [...GATE_OFF, [H, 'sameHouse(h, n.house)', 'false']]],
+  ['today: other record of the parcel', AS, '...(r.others ?? []).map((o) => o.slug)', '', /^Today's five: a house whose other record, matched by parcel number .* was not held/, undefined, [...GATE_OFF, [H, 'mine.includes(r.parcel_key)', 'false']]],
+  ['today: probate hold', A, 'if (d.hold) return "hold"', 'if (false) return "hold"', /^Today's five: a lead on a probate contact hold was not held/, undefined, GATE_OFF],
+  ['today: trustee notice hold', A, 'if (d.hold) return "hold"', 'if (false) return "hold"', /^Today's five: a lead whose trustee notice is on hold was not held/, undefined, GATE_OFF],
+  ['today: rejected', A, 'if (d.rejected) return "rejected"', 'if (false) return "rejected"', /^Today's five: a rejected record was not held/],
+  ['today: bankruptcy', A, 'if (bankruptcy(r)) return "bankruptcy"', 'if (false) return "bankruptcy"', /^Today's five: a bankruptcy lead was not held/],
+  ['today: sale passed', A, 'if (days != null && days < 0) return "sale_passed"', 'if (false) return "sale_passed"', /^Today's five: a lead whose sale date has passed was not held/],
+  ['today: closed', A, 'if (r.status === "closed_lost" || r.status === "closed_won") return "closed"', 'if (false) return "closed"', /^Today's five: a closed lead was not held/],
+  ['today: refuses everyone', A, 'if (d.hold) return "hold"', 'if (true) return "hold"', /^Today's five: the clean lead is missing/],
+  ['today: failed read ignored', AS, 'if (error || !Array.isArray(data)) throw new Error(`${what} could not be read`)', 'if (error || !Array.isArray(data)) break', /^Today's five: a lead was cleared while dialer_lead_workflow could not be read/],
 ]
 for (const [name, file, from, to, expected, env, also = []] of BROKEN) test(`a broken gate is reported: ${name}`, async () => {
   const found = await problems([[file, from, to], ...also, ...(ALONE.has(name) ? [HOUSE_OFF, NUMBER_OFF] : [])], { env })
   assert.ok(found.some((p) => expected.test(p)), JSON.stringify(found, null, 1))
+})
+
+test("the call gate still holds a lead when Today's five's own hold rule is broken", async () => {
+  const found = await problems([[A, 'if (d.hold) return "hold"', 'if (false) return "hold"']])
+  assert.deepEqual(found.filter((p) => /^Today's five/.test(p)), [], JSON.stringify(found))
 })
 
 test('a gate the check can no longer follow is a problem, not a pass', async () => {

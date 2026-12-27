@@ -28,6 +28,7 @@ export default async function CrmAppLayout({ children }: { children: React.React
         </div>
         <Nav groups={[
           { items: [
+            { href: "/crm/today", label: "Today's five", icon: "today" },
             { href: "/crm", label: "Today", icon: "today", count: due.length || null },
             { href: "/crm/leads", label: "Leads", icon: "leads", count: counts.leads },
             { href: "/crm/inbox", label: "Inbox", icon: "mail" },

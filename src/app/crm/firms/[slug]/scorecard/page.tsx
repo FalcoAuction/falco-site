@@ -4,7 +4,8 @@
 // it prints without the sidebar; it checks the CRM session itself before it
 // reads anything. Counts and places only: no owner, no lead name, and no
 // street address unless "Show addresses" is ticked. Nothing here is sent to
-// anyone. Print or save as PDF from the browser.
+// anyone. Print or save as PDF from the browser. What the firm did after
+// accepting, and earlier answers, come from the outcome log (./outcomes).
 
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
@@ -13,6 +14,9 @@ import { findFirm } from "@/lib/auction-firms"
 import { duration } from "@/lib/partner-desk"
 import { addMonths, leadLines, monthChoices, monthLabel, monthOf, monthStart, periodMonths, pickMonth, placeCounts, scorecard, type ScoreMonth } from "@/lib/partner-scorecard"
 import { deskIsOn, firmRoutings, leadPlaces, saleFacts } from "@/lib/partner-scorecard-server"
+import type { AnswerHistory, LogRead, PartnerEvent } from "@/lib/partner-events"
+import { firmAnswerHistory, firmEvents } from "@/lib/partner-events-server"
+import { EarlierAnswers, FirmSteps } from "./outcomes"
 import { PrintButton } from "@/app/crm/leads/[id]/brief/print-button"
 import "./scorecard.css"
 
@@ -61,9 +65,14 @@ export default async function ScorecardPage({ params, searchParams }: {
   const [read, deskOn] = await Promise.all([firmRoutings(firm.slug, monthStart(months[0]), monthStart(addMonths(month, 1))), deskIsOn(firm.slug)])
   const inMonth = read ? read.rows.filter((r) => monthOf(r.routedAt) === month) : []
   const accepted = read ? read.rows.filter((r) => r.outcome === "accepted").map((r) => r.stagingId) : []
-  const [sale, places] = await Promise.all([
+  const from = monthStart(months[0])
+  // The outcome log is read only when there is something it could say: an accepted lead, or any lead at all for earlier answers.
+  const none = <T,>(): Promise<LogRead<T>> => Promise.resolve({ state: "ok", rows: [] })
+  const [sale, places, events, history] = await Promise.all([
     accepted.length ? saleFacts(accepted) : Promise.resolve({ events: [], results: [] }),
     inMonth.length ? leadPlaces(inMonth.map((r) => r.stagingId)) : Promise.resolve([]),
+    accepted.length ? firmEvents(firm.slug, from) : none<PartnerEvent>(),
+    inMonth.length ? firmAnswerHistory(firm.slug, from) : none<AnswerHistory>(),
   ])
   const card = read ? scorecard({ firmName: firm.name, rows: read.rows, sale, months, now }) : null
   const m = card?.months[card.months.length - 1] ?? null
@@ -109,10 +118,12 @@ export default async function ScorecardPage({ params, searchParams }: {
                 <h3>Why they passed</h3>
                 <table className="sc-table sc-counts"><tbody>{m.reasons.map((r) => <tr key={r.label}><th scope="row">{r.label}</th><td className="num">{r.n}</td></tr>)}</tbody></table>
               </> : null}
-              <h3>Accepted leads: what is on record since</h3>
+              <h3>Accepted leads: public sale records since</h3>
               {!m.accepted ? <p className="note">No leads from this month were accepted.</p>
                 : !m.since ? <p className="sc-down" role="status"><b>{DOWN}.</b> Sale records for the {m.accepted} accepted could not be read.</p>
                 : <table className="sc-table sc-counts"><tbody>{m.since.filter((s) => s.n > 0).map((s) => <tr key={s.key}><th scope="row">{s.label}</th><td className="num">{s.n}</td></tr>)}</tbody></table>}
+              <FirmSteps accepted={inMonth.filter((r) => r.outcome === "accepted")} events={events} places={places} showAddresses={showAddresses} now={now} />
+              <EarlierAnswers rows={inMonth} history={history} places={places} showAddresses={showAddresses} reopened={m.reopened} now={now} />
               <h3>Where the leads were</h3>
               {!places ? <p className="sc-down" role="status"><b>{DOWN}.</b> The city and county list could not be read.</p> : <>
                 <table className="sc-table">
@@ -159,7 +170,7 @@ export default async function ScorecardPage({ params, searchParams }: {
 
         <footer>
           A lead is counted in the month it was sent, in Central time, whenever it was answered. Time to answer runs from the start of the window to an answer the firm gave on its own desk.
-          Sale facts come from public sale notices and county records, and only what is recorded is counted. What the firm did with a lead after accepting it is not recorded here.
+          Sale facts come from public sale notices and county records, and only what is recorded is counted. What the firm did after accepting is typed in by FALCO from what the firm reported and is not checked against those records.
         </footer>
       </div>
     </div>
