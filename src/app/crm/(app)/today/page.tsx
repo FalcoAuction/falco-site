@@ -1,14 +1,20 @@
 // Today's five: the leads most worth the operator's time today, each with
 // why, the weakest fact, the money picture, the firm line and one next step.
-// A worklist only. Nothing on this page sends, dials, texts or mails, and it
-// writes nothing. The rules are in src/lib/autopilot.ts.
+// A worklist only. Nothing on this page sends, dials, texts or mails. The one
+// thing it records is the operator's verdict on each pick (today-feedback.ts),
+// which never holds or re-ranks a lead: a lead marked a wrong pick is set
+// aside for the rest of that day and nothing more. The rules are in
+// src/lib/autopilot.ts.
 
 import Link from "next/link"
 import { Head, titleCase } from "@/app/crm/ui"
 import { AUCTION_FIRMS } from "@/lib/auction-firms"
-import { ACT_MAX_DAYS, ACT_MIN_DAYS, MAX_PICKS, POOL_SIZE, WORKED_DAYS, firmLine, moneyLine } from "@/lib/autopilot"
+import { TodayFeedback } from "@/app/crm/(app)/today/feedback"
+import { ACT_MAX_DAYS, ACT_MIN_DAYS, MAX_PICKS, POOL_SIZE, WORKED_DAYS, centralDay, firmLine, moneyLine } from "@/lib/autopilot"
 import { todaysFive } from "@/lib/autopilot-server"
 import { fullDate } from "@/lib/pilot-review"
+import { countsLine, feedbackCounts, verdictsOn, wrongPicksOn } from "@/lib/today-feedback"
+import { recentFeedback } from "@/lib/today-feedback-server"
 
 export const dynamic = "force-dynamic"
 
@@ -16,8 +22,13 @@ export const dynamic = "force-dynamic"
 const PRINT = "@media print { .crm-side, .crm-today-noprint { display: none !important; } .crm-main { overflow: visible !important; } .crm-today .crm-card { break-inside: avoid; box-shadow: none; } }"
 
 export default async function TodaysFivePage() {
-  const t = await todaysFive()
-  const greeting = new Date().toLocaleDateString("en-US", { timeZone: "America/Chicago", weekday: "long", month: "long", day: "numeric" })
+  const now = new Date(), today = centralDay(now)
+  // One small read, by day: today's verdicts for the cards and the last 30 days for the footer.
+  // Before its migration, or when it fails, the page shows no verdict buttons and is otherwise unchanged.
+  const fb = await recentFeedback(now)
+  const mine = fb.state === "ok" ? verdictsOn(fb.rows, today) : new Map()
+  const t = await todaysFive(now, { setAside: fb.state === "ok" ? wrongPicksOn(fb.rows, today) : undefined })
+  const greeting = now.toLocaleDateString("en-US", { timeZone: "America/Chicago", weekday: "long", month: "long", day: "numeric" })
   return (
     <>
       <style>{PRINT}</style>
@@ -56,10 +67,25 @@ export default async function TodaysFivePage() {
                       <Link className="crm-btn" href={`/crm/leads/${p.id}`}>Open the lead</Link>
                       <Link className="crm-btn ghost" href={`/crm/leads/${p.id}#proof`}>See the proof</Link>
                     </div>
+                    {fb.state === "ok" ? <TodayFeedback leadId={p.id} label={p.address ?? "this lead"} recorded={mine.get(p.id) ?? null} /> : null}
                   </div>
                 </section>
               )
             })}
+            {t.aside.length ? (
+              <section className="crm-card">
+                <div className="crm-card-head"><h2>Marked a wrong pick today</h2></div>
+                <ul className="crm-list">
+                  {t.aside.map((p) => (
+                    <li key={p.id}><div style={{ display: "grid", gap: 6 }}>
+                      <Link href={`/crm/leads/${p.id}`}>{p.address ?? "No address on file"}</Link>
+                      {fb.state === "ok" ? <TodayFeedback leadId={p.id} label={p.address ?? "this lead"} recorded={mine.get(p.id) ?? null} aside /> : null}
+                    </div></li>
+                  ))}
+                </ul>
+                <div className="crm-card-body crm-faint" style={{ fontSize: 12.5 }}>Set aside for today only. The next lead that cleared every check took each one&apos;s place, when there was one. Tomorrow these are ranked like any other lead.</div>
+              </section>
+            ) : null}
             <section className="crm-card">
               <div className="crm-card-head"><h2>Passed over today</h2></div>
               {t.passedOver.length === 0 ? <div className="crm-card-body crm-muted">Nothing was passed over.</div> : (
@@ -72,6 +98,10 @@ export default async function TodaysFivePage() {
               How these are picked: a sale {ACT_MIN_DAYS} to {ACT_MAX_DAYS} days out comes first (closer leaves too little time to reach the owner and advertise an auction, further out the date often moves),
               then an owner and address the records confirm, then a value that is on file and not flagged, then rank. One entry per house. A lead with a call or note in the last {WORKED_DAYS} days
               waits for its follow-up date. Details are read for the first {POOL_SIZE} candidates only. The list is never padded.
+            </p>
+            <p className="crm-faint" style={{ margin: 0, fontSize: 12.5 }}>
+              {fb.state === "ok" ? `${countsLine(feedbackCounts(fb.rows), fb.capped)} A verdict is a note on the pick: it does not change the ranking, and a wrong pick leaves the list for that day only.`
+                : fb.state === "missing" ? "Verdicts on these picks are not available yet." : "Verdicts on these picks could not be read right now."}
             </p>
           </>
         )}

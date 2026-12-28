@@ -123,6 +123,7 @@ const BROKEN = [
   ['today: sale passed', A, 'if (days != null && days < 0) return "sale_passed"', 'if (false) return "sale_passed"', /^Today's five: a lead whose sale date has passed was not held/],
   ['today: closed', A, 'if (r.status === "closed_lost" || r.status === "closed_won") return "closed"', 'if (false) return "closed"', /^Today's five: a closed lead was not held/],
   ['today: refuses everyone', A, 'if (d.hold) return "hold"', 'if (true) return "hold"', /^Today's five: the clean lead is missing/],
+  ['today: wrong pick skips the checks', A, 'const check = await verify(q.id)', 'const check = wrong ? { ok: true, canCall: false } : await verify(q.id)', /^Today's five: a lead marked a wrong pick was shown without clearing the same checks/],
   ['today: failed read ignored', AS, 'if (error || !Array.isArray(data)) throw new Error(`${what} could not be read`)', 'if (error || !Array.isArray(data)) break', /^Today's five: a lead was cleared while dialer_lead_workflow could not be read/],
 ]
 for (const [name, file, from, to, expected, env, also = []] of BROKEN) test(`a broken gate is reported: ${name}`, async () => {

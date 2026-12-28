@@ -5,6 +5,9 @@ import "server-only"
 // Bounded on purpose: the ranked rows come from the lead list's own read
 // (listLeads), and details are read for at most POOL_SIZE candidates, by
 // primary key or lead key, in chunks. Nothing here writes, sends or dials.
+// The operator's verdicts on the picks are not read here: the
+// caller passes in who was marked a wrong pick today, and nothing else about
+// a verdict reaches the selection.
 //
 // A read that decides who may appear (the staged record, the workflow, the
 // call log, the promoted copy, the opt-outs, the call gate) throws when it
@@ -34,12 +37,16 @@ import {
 
 export type TodayCard = Pick_ & {
   address: string | null; owner: string | null; county: string | null; fitLabel: string; saleDate: string | null
+  /** The pipeline lead key of the staged record. */
+  leadKey: string
   routed: Detail["routed"]
   /** Everything the money line needs except the firms, which the page adds. */
   money: Omit<MoneyInput, "firms">
 }
 export type TodayResult =
-  | { ok: true; day: string; today: string; ranked: number; picks: TodayCard[]; passedOver: { reason: Reason; label: string; count: number }[]; notes: string[] }
+  | { ok: true; day: string; today: string; ranked: number; picks: TodayCard[]
+      /** Marked a wrong pick today, and still clear of every check. Not counted in the picks. */
+      aside: TodayCard[]; passedOver: { reason: Reason; label: string; count: number }[]; notes: string[] }
   | { ok: false; error: string }
 
 type Staged = StagedLead & { property_value_as_of: string | null; phone_metadata: Record<string, unknown> | null; mackie_notice_hold: string | null }
@@ -72,8 +79,9 @@ const rowFacts = (r: LeadRow): RowFacts => ({
   saleDate: r.sale_date, status: r.status, lastWorkedAt: r.last_contact_at, followUpAt: r.next_action_at,
 })
 
-/** Up to `max` leads for today, each with its reason, weakest fact and next step, and everyone passed over by reason. */
-export async function todaysFive(now = new Date(), opts: { max?: number } = {}): Promise<TodayResult> {
+/** Up to `max` leads for today, each with its reason, weakest fact and next step, and everyone passed over by reason.
+ *  `setAside` is the leads marked a wrong pick today: each is replaced by the next lead that clears every check. */
+export async function todaysFive(now = new Date(), opts: { max?: number; setAside?: ReadonlySet<string> } = {}): Promise<TodayResult> {
   const db = supabaseAdmin
   if (!db) return { ok: false, error: "The database is not configured." }
   try {
@@ -188,13 +196,13 @@ export async function todaysFive(now = new Date(), opts: { max?: number } = {}):
       if (t.dnc) return { ok: false, reason: "opt_out" }
       return { ok: true, canCall: !callRefusal({ env: SET_UP, ...t, quiet: false }) }
     }
-    const chosen = await pickVerified(ranked.qualified, verify, opts.max ?? MAX_PICKS)
+    const chosen = await pickVerified(ranked.qualified, verify, opts.max ?? MAX_PICKS, opts.setAside)
     const passed: Passed[] = [...first.passed, ...ranked.passed, ...chosen.passed]
-    const picks = chosen.picks.map((p): TodayCard => {
+    const card = (p: Pick_): TodayCard => {
       const row = rowOf.get(p.id)!, m = money.get(p.id)!
-      return { ...p, address: row.property_address, owner: row.owner_name, county: row.county, fitLabel: row.fit_label, saleDate: m.saleDate, routed: shown.get(p.id) ?? null, money: m }
-    })
-    return { ok: true, day: listed.day, today, ranked: listed.rows.length, picks, passedOver: tally(passed), notes }
+      return { ...p, address: row.property_address, owner: row.owner_name, county: row.county, fitLabel: row.fit_label, saleDate: m.saleDate, leadKey: slugOf(row)!, routed: shown.get(p.id) ?? null, money: m }
+    }
+    return { ok: true, day: listed.day, today, ranked: listed.rows.length, picks: chosen.picks.map(card), aside: chosen.aside.map(card), passedOver: tally(passed), notes }
   } catch (e) {
     console.error("today's five:", e instanceof Error ? e.message : e)
     return { ok: false, error: e instanceof Error && /could not be read|Unable to|unavailable/i.test(e.message) ? e.message.replace(/\.?$/, ".") : "A read failed." }
