@@ -71,7 +71,7 @@ test('disagreements are said out loud; small differences and blanks are not', ()
 })
 
 test('an opt-out or a letter under either record holds for the house', async () => {
-  const run = async ({ activities = [], staged = {}, closed = [] }) => {
+  const run = async ({ activities = [], staged = {}, closed = [], house = [] }) => {
     const seen = []
     const tables = { homeowner_requests_staging: [{ id: 'a' }, { id: 'b', ...staged }], homeowner_requests: [], dialer_activities: activities, dialer_lead_workflow: closed }
     const db = { from: (t) => { let rows = tables[t]; const q = { select: () => q, order: () => q, limit: () => q,
@@ -79,6 +79,8 @@ test('an opt-out or a letter under either record holds for the house', async () 
       like: () => { rows = rows.filter((r) => r.notes?.startsWith('Mail letter')); return q }, then: (ok) => ok({ data: rows, error: null }) }; return q } }
     const mod = { exports: {} }
     const stubs = { 'server-only': {}, '@/lib/supabase-admin': { supabaseAdmin: db },
+      // The refusals of each house (a text to stop, a text opt-out), asked for both records' keys.
+      '@/lib/house-opt-outs': { houseOptOuts: async (keys) => { assert.equal(keys.join(), 'ka,kb'); if (house === 'down') throw Error('down'); return new Map(house.map((k) => [k, 'refused'])) } },
       '@/lib/crm-data': { listLeads: async () => ({ rows: [{ staging_id: 'a', slug: 'ka', fit_label: 'Foreclosure', sale_date: null, status: null, others: [{ staging_id: 'b', slug: 'kb' }] }] }) },
       '@/lib/mail-letters': { buildLetter: (_, input) => { seen.push(input); return {} }, mailedTemplate: () => 'first' } }
     vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/mail-letters-server.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText,
@@ -90,6 +92,8 @@ test('an opt-out or a letter under either record holds for the house', async () 
   assert.equal((await run({})).doNotContact, false)
   assert.equal((await run({ activities: [{ listing_slug: 'kb', outcome: 'do_not_call' }] })).doNotContact, true)
   assert.equal((await run({ staged: { dnc: true } })).doNotContact, true)
+  assert.equal((await run({ house: ['kb'] })).doNotContact, true, 'a text to stop under the other record')
+  await assert.rejects(run({ house: 'down' }), /Unable to read lead holds/)
   assert.equal((await run({})).closedLost, false)
   assert.equal((await run({ closed: [{ listing_slug: 'kb', status: 'closed_lost' }] })).closedLost, true)
   assert.deepEqual([...(await run({ activities: [{ listing_slug: 'kb', notes: 'Mail letter first', occurred_at: 'x' }] })).mailed], ['first'])

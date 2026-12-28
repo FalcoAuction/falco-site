@@ -27,7 +27,7 @@ import "server-only"
 // so in `notes` when they fail.
 
 import { AUCTION_FIRMS } from "@/lib/auction-firms"
-import { callRefusal, type CallEnv } from "@/lib/crm-calls"
+import { contactDecision, targetFacts } from "@/lib/contact-gate"
 import { leadTarget } from "@/lib/crm-call-target"
 import { latestOpportunityDay, listLeads, type LeadRow, type StagedLead } from "@/lib/crm-data"
 import { rankedCodeCaseIds, rankedCodeCaseSources, researchOnlySources } from "@/lib/chattanooga-research"
@@ -69,9 +69,6 @@ type Staged = StagedLead & { property_value_as_of: string | null; phone_metadata
 // The lead page's own columns (getLead in crm-data.ts), plus the two the proof card reads.
 const STAGED = "id,bot_source,staged_at,staging_status,pipeline_lead_key,property_address,county,full_name,owner_name_records,email,phone,property_value,property_value_source,property_value_as_of,mortgage_balance,trustee_sale_date,distress_type,admin_notes,source_url,year_built,alternate_phones,raw_payload,phone_metadata,mackie_notice_hold,herald_elapsed_sale_date,shelby_value_review:phone_metadata->shelby_trustee_value_review,mt_review:phone_metadata->mt_juliet_issue_review,knoxville_review:phone_metadata->knoxville_hearing_review,city_review:phone_metadata->chattanooga_case_review"
 const DAY = 86_400_000
-// Whether calling is set up, and the hour, are the call button's business.
-// The page asks only whether this owner may be called at all.
-const SET_UP: CallEnv = { sid: "set", token: "set", from: "6155550100", operator: "6155550101" }
 
 type Answer = PromiseLike<{ data: unknown; error: { message: string } | null }>
 /** Every row for `ids`, `size` ids a request. Throws on any failed read. */
@@ -270,7 +267,8 @@ export async function callGate(id: string): Promise<CallCheck> {
   if ("error" in t) return { ok: false, reason: "unchecked" }
   if (t.holdReason) return { ok: false, reason: "hold" }
   if (t.dnc) return { ok: false, reason: "opt_out" }
-  return { ok: true, canCall: !callRefusal({ env: SET_UP, ...t, quiet: false }) }
+  // Whether calling is set up, and the hour, are the call button's business: the gate is asked only whether this owner may be called at all.
+  return { ok: true, canCall: contactDecision("call", targetFacts(t)).allowed }
 }
 
 /** The kept list for today, when there is one and the nightly ranking has not been rebuilt since. */

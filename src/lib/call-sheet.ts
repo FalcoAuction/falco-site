@@ -5,6 +5,11 @@ import "server-only"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { trusteeNoticeHold } from "@/lib/trustee-notice"
 import { houseOptOuts } from "@/lib/house-opt-outs"
+import { getLead } from "@/lib/crm-data"
+import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
+import { contactHoldReason } from "@/lib/lead-contact"
+import { dncReason } from "@/lib/crm-calls"
+import { contactDecision } from "@/lib/contact-gate"
 
 const FORECLOSURE_DISTRESS = [
   "PRE_FORECLOSURE",
@@ -31,6 +36,34 @@ type LeadRow = {
   alternate_phones: unknown
   phone_metadata: Record<string, unknown> | null
   pipeline_lead_key: string | null
+}
+
+type Listed = { pipeline_lead_key: string | null; phone: string | null; alternate_phones: unknown; phone_metadata: Record<string, unknown> | null }
+
+/** The leads the contact gate would let a click to call reach: no owner-contact
+ *  hold on the staged record (probate, research, a notice under review) and no
+ *  registry or per-number flag on the number listed. The sheet's own checks ran
+ *  first; this is the gate's last word, as on Today's five. Throws when a read fails. */
+async function gateCleared<T extends Listed>(leads: T[], optedOut: Map<string, string>): Promise<T[]> {
+  const slugs = leads.map((l) => l.pipeline_lead_key).filter(Boolean) as string[]
+  const staged: { id: string; pipeline_lead_key: string; staging_status: string | null; phone_metadata: unknown }[] = []
+  for (let i = 0; i < slugs.length; i += 80) {
+    const { data, error } = await supabaseAdmin!.from("homeowner_requests_staging").select("id,pipeline_lead_key,staging_status,phone_metadata").in("pipeline_lead_key", slugs.slice(i, i + 80)).order("id").limit(1000)
+    if (error || !Array.isArray(data)) throw new Error("Unable to read the staged records")
+    staged.push(...(data as typeof staged))
+  }
+  const ranked = staged.length ? await rankedCodeCaseIds() : new Set<string>()
+  const out: T[] = []
+  for (const l of leads) {
+    const slug = l.pipeline_lead_key as string, rows = staged.filter((s) => s.pipeline_lead_key === slug)
+    // A promoted lead with no staged record left has no hold to read; its number is still checked.
+    const record = rows.find((s) => s.staging_status !== "rejected") ?? rows[0]
+    const data = record ? await getLead(record.id) : null
+    if (record && !data) throw new Error("Unable to read a staged record")
+    const dnc = dncReason({ dialed: l.phone ?? "", primary: l.phone, metadata: [l.phone_metadata, ...rows.map((s) => s.phone_metadata)], alternatePhones: l.alternate_phones, doNotCallLogged: false })
+    if (contactDecision("call", { slug, holdReason: data ? contactHoldReason(data, ranked) : null, phone: l.phone, dnc, house: optedOut.get(slug) ?? null }).allowed) out.push(l)
+  }
+  return out
 }
 
 /** Every lead that clears the bar, and those left after the call history. */
@@ -126,6 +159,8 @@ export async function callSheet() {
   let optedOut: Map<string, string>
   try { optedOut = await houseOptOuts(slugs) } catch { return { error: "Could not verify opt-outs." } }
   // A lead with no key cannot be checked, so it is left off.
-  const callable = candidates.filter((l) => l.pipeline_lead_key && !finished.has(l.pipeline_lead_key) && !optedOut.has(l.pipeline_lead_key))
+  const listed = candidates.filter((l) => l.pipeline_lead_key && !finished.has(l.pipeline_lead_key) && !optedOut.has(l.pipeline_lead_key))
+  let callable: typeof listed
+  try { callable = await gateCleared(listed, optedOut) } catch { return { error: "Could not verify contact holds." } }
   return { candidates, callable }
 }

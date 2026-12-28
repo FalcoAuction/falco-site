@@ -4,7 +4,7 @@ import "server-only"
 // and the lead checks.
 //
 // Two reviewers, one path. "legacy" is /api/sms/approve-draft exactly as it
-// was, plus the opt-outs of the whole address. "crm" is the CRM review (lead page call card, /crm/drafts) and is
+// was, plus the opt-outs of the whole address, a registry flag on the number and the owner-contact hold. "crm" is the CRM review (lead page call card, /crm/drafts) and is
 // stricter, never looser: Central quiet hours plus its existing earlier
 // winter cutoff, and the lead check reads every do-not-call signal the click
 // to call reads (live and staging flags, registry flags on the number, a
@@ -20,7 +20,7 @@ import { outreachEnabled, OUTREACH_DISABLED } from "@/lib/message-guards"
 import { getLead } from "@/lib/crm-data"
 import { contactHoldReason } from "@/lib/lead-contact"
 import { rankedCodeCaseIds } from "@/lib/chattanooga-research"
-import { dncReason, quietHours } from "@/lib/crm-calls"
+import { digits10, dncReason, quietHours } from "@/lib/crm-calls"
 import { houseRefusal } from "@/lib/house-opt-outs"
 import { dncInputs, textedStop, isCallFollowUpDraft } from "@/lib/crm-calls-server"
 import type { ApprovalDeps, DraftRow, Refusal, SequenceRow } from "@/lib/sms-draft-approval"
@@ -44,7 +44,46 @@ export async function legacyLeadBlock(slug: string, toPhone: string): Promise<Re
   if (hold) return { status: 409, error: `Trustee notice on hold (${hold}).` }
   const pm = (lead?.phone_metadata ?? {}) as Record<string, unknown>
   if (pm["dnc"] === true || pm["dnc"] === "true") return { status: 403, error: "Lead is DNC-flagged. Not sending." }
+  // Never looser than the contact gate: a registry flag on this number, and the lead page's owner-contact hold.
+  const more = await numberOrHoldBlock(slug, toPhone)
+  if (more) return more
   return houseBlock(slug, toPhone)
+}
+
+// About one number, not the lead: the lead's own flags are each path's own check.
+const NUMBER_ONLY = ["This number is on the Do Not Call registry.", "This number is flagged do not call."]
+type StagedRow = { id: string; phone: string | null; alternate_phones: unknown; staging_status: string | null }
+
+/** The staged records of a lead key, as the number and hold checks read them. */
+async function stagedRows(slug: string): Promise<StagedRow[] | null> {
+  const stage = await supabaseAdmin!.from("homeowner_requests_staging").select("id,phone,alternate_phones,staging_status").eq("pipeline_lead_key", slug).limit(20)
+  return stage.error ? null : (stage.data ?? []) as StagedRow[]
+}
+/** Why this number may not be texted, from every flag a click to call reads. `primary` is the lead's main number when it is the one texted. */
+const numberDnc = (rows: StagedRow[], toPhone: string, inputs: Awaited<ReturnType<typeof dncInputs>>) => dncReason({ dialed: toPhone,
+  primary: rows.map((r) => r.phone).find((p) => p && digits10(p) === digits10(toPhone)) ?? null, metadata: inputs.metadata,
+  alternatePhones: rows.flatMap((r) => (Array.isArray(r.alternate_phones) ? r.alternate_phones : [])), doNotCallLogged: inputs.doNotCallLogged })
+
+/** The lead page's owner-contact hold on the staged record, when there is one. */
+async function contactHoldBlock(rows: StagedRow[]): Promise<Refusal | null> {
+  const staging = rows.find((r) => r.staging_status !== "rejected") ?? rows[0]
+  if (!staging) return null
+  const data = await getLead(staging.id)
+  if (!data) return null
+  let hold: string | null
+  try { hold = contactHoldReason(data, await rankedCodeCaseIds()) } catch { return { status: 503, error: "Unable to verify research holds." } }
+  if (hold) return { status: 409, error: `Owner contact is on hold: ${hold}` }
+  return null
+}
+
+async function numberOrHoldBlock(slug: string, toPhone: string): Promise<Refusal | null> {
+  let inputs: Awaited<ReturnType<typeof dncInputs>>
+  try { inputs = await dncInputs(slug) } catch { return { status: 503, error: "Could not verify do-not-call flags." } }
+  const rows = await stagedRows(slug)
+  if (!rows) return { status: 503, error: "Could not verify do-not-call flags." }
+  const dnc = numberDnc(rows, toPhone, inputs)
+  if (dnc && NUMBER_ONLY.includes(dnc)) return { status: 403, error: `Do not contact. ${dnc}` }
+  return contactHoldBlock(rows)
 }
 
 /** An opt-out under any record of the address. Unreadable means refused. */
@@ -65,28 +104,19 @@ export async function crmLeadBlock(slug: string, toPhone: string): Promise<Refus
     const hold = trusteeNoticeHold(pm)
     if (hold) return { status: 409, error: `Trustee notice on hold (${hold}).` }
   }
-  const [stage, seq] = await Promise.all([
-    supabaseAdmin.from("homeowner_requests_staging").select("id,alternate_phones,staging_status").eq("pipeline_lead_key", slug).limit(20),
+  const [rows, seq] = await Promise.all([
+    stagedRows(slug),
     supabaseAdmin.from("sms_outreach_state").select("status").eq("listing_slug", slug).limit(5),
   ])
-  if (stage.error || seq.error) return { status: 503, error: "Could not verify do-not-call flags." }
-  const rows = (stage.data ?? []) as { id: string; alternate_phones: unknown; staging_status: string | null }[]
-  const dnc = dncReason({ dialed: toPhone, primary: null, metadata: inputs.metadata, alternatePhones: rows.flatMap((r) => (Array.isArray(r.alternate_phones) ? r.alternate_phones : [])), doNotCallLogged: inputs.doNotCallLogged })
+  if (!rows || seq.error) return { status: 503, error: "Could not verify do-not-call flags." }
+  // The registry flag on the lead's main number counts when that is the number texted, as it does on a call.
+  const dnc = numberDnc(rows, toPhone, inputs)
   if (dnc) return { status: 403, error: `Do not contact. ${dnc}` }
   try { if (await textedStop(toPhone)) return { status: 403, error: "This number texted us to stop." } } catch { return { status: 503, error: "Could not verify do-not-call flags." } }
   if (((seq.data ?? []) as { status: string }[]).some((s) => s.status === "opted_out")) return { status: 403, error: "This owner opted out of texts." }
   const house = await houseBlock(slug, toPhone)
   if (house) return house
-  const staging = rows.find((r) => r.staging_status !== "rejected") ?? rows[0]
-  if (staging) {
-    const data = await getLead(staging.id)
-    if (data) {
-      let hold: string | null
-      try { hold = contactHoldReason(data, await rankedCodeCaseIds()) } catch { return { status: 503, error: "Unable to verify research holds." } }
-      if (hold) return { status: 409, error: `Owner contact is on hold: ${hold}` }
-    }
-  }
-  return null
+  return contactHoldBlock(rows)
 }
 
 export function approvalDeps(o: { host: string; mode: "legacy" | "crm" }): ApprovalDeps {

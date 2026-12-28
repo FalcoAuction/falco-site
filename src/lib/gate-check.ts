@@ -116,7 +116,7 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     const { rows } = await mailQueue({ template: "first" }, MAIL_ENV)
     const reason = (n: Name) => { const r = rows.find((x) => x.id === idOf(n)); return !r ? "not in the queue" : r.result.ok ? null : r.result.reason }
     passes("Letters", reason("clean"))
-    for (const n of ["flagged", "logged", "twin", "lot"] as const) holds("Letters", n, reason(n), /no contact/)
+    for (const n of ["flagged", "logged", "twin", "lot", "stop", "optedOut"] as const) holds("Letters", n, reason(n), /no contact/)
     holds("Letters", "probate", reason("probate"), /probate/)
     holds("Letters", "mackie", reason("mackie"), /trustee notice/)
     holds("Letters", "closed", reason("closed"), /closed/)
@@ -194,7 +194,7 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     if ("error" in sheet) throw new Error(sheet.error)
     const on = (n: Name) => sheet.callable.some((l) => l.pipeline_lead_key === slugOf(n))
     expect(on("clean"), "Sunday call sheet: the clean lead is missing.")
-    for (const n of ["flagged", "logged", "stop", "optedOut", "notice", "closed", "passed", "twin", "twinOptedOut", "lot", "lotOptedOut"] as const) expect(!on(n), `Sunday call sheet: ${says(n)} was not held.`)
+    for (const n of ["flagged", "logged", "stop", "optedOut", "probate", "notice", "mackie", "closed", "passed", "twin", "twinOptedOut", "lot", "lotOptedOut"] as const) expect(!on(n), `Sunday call sheet: ${says(n)} was not held.`)
   })
 
   // Today's five, asked for every lead that clears its checks, not only the top five.
