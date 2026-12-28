@@ -6,8 +6,9 @@ import "server-only"
 // ever comes back as an empty list. Nothing here sends, dials or mails, and a
 // verdict is never an input to a hold or to the ranking.
 
-import { centralDay, type ActionKey, type CardFacts } from "@/lib/autopilot"
-import { todaysFive } from "@/lib/autopilot-server"
+import { MAX_PICKS, cardFacts, centralDay, daysBetween, nextStep, type ActionKey, type CardFacts } from "@/lib/autopilot"
+import { callGate, todaysFive } from "@/lib/autopilot-server"
+import { databaseStore } from "@/lib/today-snapshot-server"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { COUNT_DAYS, type Feedback, type FeedbackInput, type FeedbackRead, type Verdict, type WrongReason } from "@/lib/today-feedback"
 
@@ -64,9 +65,15 @@ export type AddResult = { status: 200; recorded: Pick<Feedback, "verdict" | "rea
 const NOT_YET = { status: 503 as const, error: "Verdicts are not available yet. Their database migration has not been applied." }
 
 /** Adds one verdict row. The lead must be on today's list: either this day
- *  already holds a verdict for it (which was checked when it was given), or
- *  the list is worked out again here and the lead is on it. Where the lead
- *  stood and what decided it come from that, never from the request. */
+ *  already holds a verdict for it (which was checked when it was given), or it
+ *  is among today's kept candidates (today-snapshot.ts). Only when no list is
+ *  kept is the list worked out again here. Where the lead stood and what
+ *  decided it come from that, never from the request.
+ *
+ *  From the kept list, the place recorded is the lead's place among the kept
+ *  candidates not marked wrong today, at most MAX_PICKS. It can be later than
+ *  the place the page showed when a lead above it was dropped by a check made
+ *  on that load. */
 export async function addFeedback(v: FeedbackInput, recordedBy: string, now = new Date()): Promise<AddResult> {
   if (!supabaseAdmin) return { status: 500, error: "Database not configured." }
   const db = supabaseAdmin
@@ -83,14 +90,28 @@ export async function addFeedback(v: FeedbackInput, recordedBy: string, now = ne
   for (const r of today.data as Earlier[]) if (!standing.has(r.lead_id)) standing.set(r.lead_id, r)
 
   let leadKey: string, snapshot: Snapshot
+  const wrong = new Set([...standing.values()].filter((r) => r.verdict === "wrong").map((r) => r.lead_id))
   const earlier = standing.get(v.leadId)
+  const kept = earlier ? null : await databaseStore.read(day)
   if (earlier) {
     // A change of mind keeps the card as it stood when the first verdict was given.
     leadKey = earlier.pipeline_lead_key
     snapshot = { card_position: earlier.card_position, lead_rank: earlier.lead_rank, ranked_day: earlier.ranked_day, days_to_sale: earlier.days_to_sale,
       sale_window: earlier.sale_window, proof: earlier.proof, value_flag: earlier.value_flag, next_action: earlier.next_action }
+  } else if (kept) {
+    const at = kept.pool.findIndex((l) => l.facts.id === v.leadId)
+    if (at < 0) return { status: 409, error: "That lead is not on today's list. Reload the page." }
+    const l = kept.pool[at], days = daysBetween(day, l.facts.saleDate), facts = cardFacts(l.detail, days)
+    // "Call the owner" is shown only on the call gate's yes, so the gate is asked for this one lead when the action turns on it.
+    let action = nextStep(l.detail, true).action
+    if (action === "call_owner") {
+      try { const gate = await callGate(v.leadId); action = nextStep(l.detail, gate.ok && gate.canCall).action }
+      catch { return { status: 503, error: "Today's list could not be checked right now, so nothing was saved. Try again in a few minutes." } }
+    }
+    leadKey = l.leadKey
+    snapshot = { card_position: Math.min(MAX_PICKS, 1 + kept.pool.slice(0, at).filter((x) => !wrong.has(x.facts.id)).length), lead_rank: l.facts.rank, ranked_day: kept.rankedDay, days_to_sale: days,
+      sale_window: facts.saleWindow, proof: facts.proof, value_flag: facts.value, next_action: action }
   } else {
-    const wrong = new Set([...standing.values()].filter((r) => r.verdict === "wrong").map((r) => r.lead_id))
     const list = await todaysFive(now, { setAside: wrong })
     if (!list.ok) return { status: 503, error: "Today's list could not be checked right now, so nothing was saved. Try again in a few minutes." }
     const at = list.picks.findIndex((p) => p.id === v.leadId)

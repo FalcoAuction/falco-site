@@ -10,7 +10,7 @@ import Link from "next/link"
 import { Head, titleCase } from "@/app/crm/ui"
 import { AUCTION_FIRMS } from "@/lib/auction-firms"
 import { TodayFeedback } from "@/app/crm/(app)/today/feedback"
-import { ACT_MAX_DAYS, ACT_MIN_DAYS, MAX_PICKS, POOL_SIZE, WORKED_DAYS, centralDay, firmLine, moneyLine } from "@/lib/autopilot"
+import { ACT_MAX_DAYS, ACT_MIN_DAYS, MAX_PICKS, POOL_SIZE, WORKED_DAYS, centralDay, firmLine } from "@/lib/autopilot"
 import { todaysFive } from "@/lib/autopilot-server"
 import { fullDate } from "@/lib/pilot-review"
 import { countsLine, feedbackCounts, verdictsOn, wrongPicksOn } from "@/lib/today-feedback"
@@ -20,6 +20,14 @@ export const dynamic = "force-dynamic"
 
 // The CRM has no print rules of its own: drop the side menu and let cards break cleanly.
 const PRINT = "@media print { .crm-side, .crm-today-noprint { display: none !important; } .crm-main { overflow: visible !important; } .crm-today .crm-card { break-inside: avoid; box-shadow: none; } }"
+
+const CLOCK = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" })
+/** "today at 7:02 AM Central", or "just now" on the load that worked them out. */
+function listedAt(at: string, today: string): string {
+  const t = new Date(at)
+  if (Number.isNaN(t.getTime()) || centralDay(t) !== today) return "today"
+  return Date.now() - t.getTime() < 60_000 ? "just now" : `today at ${CLOCK.format(t)} Central`
+}
 
 export default async function TodaysFivePage() {
   const now = new Date(), today = centralDay(now)
@@ -46,7 +54,6 @@ export default async function TodaysFivePage() {
             </p>
             {t.notes.map((n) => <div key={n} className="crm-note">{n}</div>)}
             {t.picks.map((p, i) => {
-              const money = moneyLine({ ...p.money, firms: AUCTION_FIRMS })
               return (
                 <section key={p.id} className="crm-card">
                   <div className="crm-card-head">
@@ -59,7 +66,7 @@ export default async function TodaysFivePage() {
                     <dl className="crm-props">
                       <dt>Why today</dt><dd>{p.reason}</dd>
                       <dt>Weakest fact</dt><dd>{p.weakest}</dd>
-                      <dt>Money</dt><dd>{money.value}. {money.equity}.</dd>
+                      <dt>Money</dt><dd>{p.money.value}. {p.money.equity}.</dd>
                       <dt>Firm</dt><dd>{firmLine(AUCTION_FIRMS, p.county, p.routed)}</dd>
                       <dt>Next action</dt><dd><strong>{p.actionLabel}</strong></dd>
                     </dl>
@@ -98,6 +105,7 @@ export default async function TodaysFivePage() {
               How these are picked: a sale {ACT_MIN_DAYS} to {ACT_MAX_DAYS} days out comes first (closer leaves too little time to reach the owner and advertise an auction, further out the date often moves),
               then an owner and address the records confirm, then a value that is on file and not flagged, then rank. One entry per house. A lead with a call or note in the last {WORKED_DAYS} days
               waits for its follow-up date. Details are read for the first {POOL_SIZE} candidates only. The list is never padded.
+              {" "}The candidates were worked out {listedAt(t.listedAt, today)}, and are worked out again after each night&apos;s ranking. Holds, opt-outs and the call rules are checked again every time this page loads.
             </p>
             <p className="crm-faint" style={{ margin: 0, fontSize: 12.5 }}>
               {fb.state === "ok" ? `${countsLine(feedbackCounts(fb.rows), fb.capped)} A verdict is a note on the pick: it does not change the ranking, and a wrong pick leaves the list for that day only.`

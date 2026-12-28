@@ -24,7 +24,8 @@ base['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts', base)
 base['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', base)
 base['@/lib/autopilot'] = load('src/lib/autopilot.ts', base)
 base['@/lib/today-feedback'] = load('src/lib/today-feedback.ts', base)
-const lib = base['@/lib/today-feedback'], auto = base['@/lib/autopilot']
+base['@/lib/today-snapshot'] = load('src/lib/today-snapshot.ts', base)
+const lib = base['@/lib/today-feedback'], auto = base['@/lib/autopilot'], snap = base['@/lib/today-snapshot']
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const TODAY = auto.centralDay(new Date())
@@ -115,17 +116,20 @@ function fakeDb(tables, fail = {}) {
   } }
 }
 
-const T = 'crm_today_feedback'
+const T = 'crm_today_feedback', KEPT = 'crm_today_snapshot'
 // A card as todaysFive returns it, as far as the route reads it.
 const pick = (n, over = {}) => ({ id: uuid(n), leadKey: `invented-${n}`, rank: n * 3, days: 34, action: 'call_owner', facts: { saleWindow: 'in_window', proof: 'owner_and_address', value: 'sound' }, ...over })
 const stored = (n, verdict, over = {}) => ({ id: uuid(7000 + n), recorded_by: 'patrick', created_at: new Date(Date.now() - 3600e3).toISOString(), day: TODAY, lead_id: uuid(n), pipeline_lead_key: `invented-${n}`,
   verdict, reason: verdict === 'wrong' ? 'bad_value' : null, note: '', card_position: n, lead_rank: n * 3, ranked_day: TODAY, days_to_sale: 34, sale_window: 'in_window', proof: 'owner_and_address',
   value_flag: 'sound', next_action: 'call_owner', ...over })
 
-function site({ rows = [], picks = [pick(1), pick(2), pick(3)], fail = {}, list } = {}) {
-  const db = fakeDb({ [T]: rows }, fail), asked = []
+// `kept`: today's kept list (today-snapshot.ts), as rows of its table. `gate`: what the call gate answers for one lead, or 'throw'.
+function site({ rows = [], picks = [pick(1), pick(2), pick(3)], fail = {}, list, kept = [], gate = { ok: true, canCall: true } } = {}) {
+  const db = fakeDb({ [T]: rows, [KEPT]: kept }, fail), asked = [], gated = []
   const s = { ...base, '@/lib/supabase-admin': { supabaseAdmin: db },
-    '@/lib/autopilot-server': { todaysFive: async (now, opts) => { asked.push([...(opts?.setAside ?? [])]); return list ?? { ok: true, day: dayAgo(1), today: TODAY, picks: picks.filter((p) => !opts?.setAside?.has(p.id)), aside: [] } } } }
+    '@/lib/autopilot-server': { todaysFive: async (now, opts) => { asked.push([...(opts?.setAside ?? [])]); return list ?? { ok: true, day: dayAgo(1), today: TODAY, picks: picks.filter((p) => !opts?.setAside?.has(p.id)), aside: [] } },
+      callGate: async (id) => { gated.push(id); if (gate === 'throw') throw new Error('The call and do-not-call checks could not be read'); return gate } } }
+  s['@/lib/today-snapshot-server'] = load('src/lib/today-snapshot-server.ts', s)
   s['@/lib/session-signing'] = load('src/lib/session-signing.ts')
   s['@/lib/public-form-guard'] = load('src/lib/public-form-guard.ts', s)
   s['@/lib/admin-session'] = load('src/lib/admin-session.ts', s)
@@ -136,7 +140,7 @@ function site({ rows = [], picks = [pick(1), pick(2), pick(3)], fail = {}, list 
       { method: 'POST', headers: { origin, ...(cookie ? { cookie } : {}) }, body: raw ?? JSON.stringify(body) }))
     return { status: res.status, json: await res.json() }
   }
-  return { db, s, post, asked, saved: () => db.tables[T], server: s['@/lib/today-feedback-server'] }
+  return { db, s, post, asked, gated, saved: () => db.tables[T], server: s['@/lib/today-feedback-server'] }
 }
 const tap = (n, verdict = 'worked', over = {}) => ({ lead_id: uuid(n), verdict, ...(verdict === 'wrong' ? { reason: 'bad_value' } : {}), ...over })
 
@@ -192,7 +196,10 @@ test('a good tap saves one row with the day, the operator, the key and the card 
   // The second tap worked the list out with the first lead set aside, as the page would.
   assert.deepEqual(e.asked, [[], [uuid(2)]])
   // Reads are by day, newest first and capped; the only write is an insert into this one table.
-  assert.deepEqual([...new Set(e.db.calls.map((c) => `${c.name}:${c.op}:${c.filters.join()}:${c.order ?? ''}:${c.limit ?? ''}`))].sort(), [`${T}:insert:::`, `${T}:select:eq:day:created_at:desc:200`])
+  // The kept list is looked for first, by its day; there is none here, so the list was worked out.
+  assert.deepEqual([...new Set(e.db.calls.map((c) => `${c.name}:${c.op}:${c.filters.join()}:${c.order ?? ''}:${c.limit ?? ''}`))].sort(),
+    [`${T}:insert:::`, `${T}:select:eq:day:created_at:desc:200`, `${KEPT}:select:eq:day::1`])
+  assert.deepEqual(e.gated, [])
 })
 
 test('a changed mind is a new row that keeps the card as it first stood, without working the list out again', async () => {
@@ -207,6 +214,70 @@ test('a changed mind is a new row that keeps the card as it first stood, without
     ranked_day: TODAY, days_to_sale: 75, sale_window: 'later', proof: 'owner_and_address', value_flag: 'sound', next_action: 'call_owner' })
   assert.deepEqual(e.saved().slice(0, 2).map((x) => x.verdict), ['worked', 'wrong'], 'the earlier rows are untouched')
   assert.equal(e.db.calls.some((c) => !['select', 'insert'].includes(c.op)), false)
+})
+
+// A kept candidate as today-snapshot.ts keeps it, as far as the route reads it.
+const keptLead = (n, over = {}, d = {}) => ({ facts: { id: uuid(n), rank: n * 3, houseKey: `${n} invented way||davidson`, fitLabel: 'Foreclosure', distressType: 'PRE_FORECLOSURE', saleDate: dayAgo(-34),
+  status: null, lastWorkedAt: null, followUpAt: null }, detail: { rejected: false, hold: null, research: false, elapsed: false, owner: 'county', addressConfirmed: true, saleDoubt: null,
+  value: { low: 280000, high: 310000, best: 295000, sources: 2, check: false, reason: 'x' }, loanOnFile: true, hasPhone: true, routed: null, ...d }, leadKey: `kept-key-${n}`, houseKeys: [`kept-key-${n}`], listSaleDate: null,
+  address: `${n} Invented Way`, owner: 'SAMPLE PAT', county: 'davidson', money: { value: 'v', equity: 'e' }, kin: [], ...over })
+const keptRows = (pool, over = {}) => [snap.toRow({ day: TODAY, rankedDay: dayAgo(2), computedAt: new Date().toISOString(), ranked: 400, pool, passed: {}, notes: [], ...over })]
+const SEVEN = () => [keptLead(1), keptLead(2, { facts: { ...keptLead(2).facts, rank: 40, saleDate: null } }, { owner: 'notice', addressConfirmed: false, value: { low: null, high: null, best: null, sources: 0, check: false, reason: '' } }),
+  ...[3, 4, 5, 6, 7].map((n) => keptLead(n))]
+
+test('with a kept list the route checks the lead against it, takes the card from it, and does not work the list out', async () => {
+  const e = site({ kept: keptRows(SEVEN()), picks: [] })
+  assert.equal((await e.post(tap(2, 'wrong', { reason: 'wrong_record' }))).status, 200)
+  assert.equal((await e.post(tap(1))).status, 200)
+  assert.deepEqual(e.asked, [], 'the list is not worked out')
+  assert.deepEqual(e.gated, [uuid(1)], 'the gate is asked only where the action turns on it')
+  assert.deepEqual(e.saved().map(({ id, created_at, ...row }) => row), [
+    { recorded_by: 'patrick', day: TODAY, lead_id: uuid(2), pipeline_lead_key: 'kept-key-2', verdict: 'wrong', reason: 'wrong_record', note: '', card_position: 2, lead_rank: 40,
+      ranked_day: dayAgo(2), days_to_sale: null, sale_window: 'none', proof: 'neither', value_flag: 'none', next_action: 'confirm_owner' },
+    { recorded_by: 'patrick', day: TODAY, lead_id: uuid(1), pipeline_lead_key: 'kept-key-1', verdict: 'worked', reason: null, note: '', card_position: 1, lead_rank: 3,
+      ranked_day: dayAgo(2), days_to_sale: 34, sale_window: 'in_window', proof: 'owner_and_address', value_flag: 'sound', next_action: 'call_owner' }])
+  // One small read of the kept list per first verdict, by its day.
+  assert.deepEqual(e.db.calls.filter((c) => c.name === KEPT).map((c) => `${c.op}:${c.filters.join()}:${c.limit}`), ['select:eq:day:1', 'select:eq:day:1'])
+  assert.doesNotMatch(e.db.calls.find((c) => c.name === KEPT).cols, /\*/)
+  // A lead that is not among today's kept candidates is refused, and the list is still not worked out.
+  const r = await e.post(tap(9))
+  assert.equal(r.status, 409); assert.match(r.json.error, /not on today's list/); assert.deepEqual(e.asked, []); assert.equal(e.saved().length, 2)
+  // A list kept for another day is not today's.
+  const other = site({ kept: keptRows(SEVEN(), { day: dayAgo(1) }) })
+  assert.equal((await other.post(tap(7))).status, 409); assert.deepEqual(other.asked, [[]], 'no list for today: worked out as before')
+})
+
+test('from the kept list, "Call the owner" is recorded only on the call gate\'s yes, and a gate that cannot be read saves nothing', async () => {
+  for (const [gate, action] of [[{ ok: true, canCall: true }, 'call_owner'], [{ ok: true, canCall: false }, 'route_firm'], [{ ok: false, reason: 'hold' }, 'route_firm'], [{ ok: false, reason: 'opt_out' }, 'route_firm']]) {
+    const e = site({ kept: keptRows(SEVEN()), gate })
+    assert.equal((await e.post(tap(3))).status, 200); assert.equal(e.saved()[0].next_action, action); assert.deepEqual(e.gated, [uuid(3)])
+  }
+  const down = site({ kept: keptRows(SEVEN()), gate: 'throw' }), d = await down.post(tap(3))
+  assert.equal(d.status, 503); assert.match(d.json.error, /could not be checked right now, so nothing was saved/); assert.deepEqual(down.saved(), []); assert.deepEqual(down.asked, [])
+  // A lead already with a firm: the action does not turn on the gate, so it is not asked.
+  const routed = site({ kept: keptRows([keptLead(1, {}, { routed: { firmName: 'Invented Auction Co', outcome: null } })]), gate: 'throw' })
+  assert.equal((await routed.post(tap(1))).status, 200); assert.equal(routed.saved()[0].next_action, 'follow_firm'); assert.deepEqual(routed.gated, [])
+})
+
+test('from the kept list, the place recorded skips today\'s wrong picks and is never past the fifth card', async () => {
+  const e = site({ kept: keptRows(SEVEN()), rows: [stored(1, 'wrong'), stored(4, 'wrong'), stored(4, 'worked', { created_at: new Date(Date.now() - 7200e3).toISOString() }), stored(5, 'no_time')] })
+  for (const [n, place] of [[3, 2], [6, 4], [7, 5]]) {
+    assert.equal((await e.post(tap(n))).status, 200)
+    assert.equal(e.saved().at(-1).card_position, place, `lead ${n}`)
+  }
+  const last = site({ kept: keptRows([...SEVEN(), keptLead(8), keptLead(9)]) })
+  assert.equal((await last.post(tap(9))).status, 200); assert.equal(last.saved()[0].card_position, auto.MAX_PICKS)
+  assert.deepEqual([...e.asked, ...last.asked], [])
+})
+
+test('no kept list, or one that cannot be read or was not written by this code: the list is worked out as before', async () => {
+  for (const fail of ['42P01', 'PGRST205', '57014', 'throw']) {
+    const e = site({ kept: keptRows(SEVEN()), fail: { [KEPT]: fail } })
+    assert.equal((await e.post(tap(2))).status, 200, fail); assert.deepEqual(e.asked, [[]], fail)
+    assert.equal(e.saved()[0].pipeline_lead_key, 'invented-2', 'the card comes from the list as worked out')
+  }
+  const odd = site({ kept: [{ ...keptRows(SEVEN())[0], shape: 0 }] })
+  assert.equal((await odd.post(tap(2))).status, 200); assert.deepEqual(odd.asked, [[]])
 })
 
 test('before the migration the route says not available yet, and other failures do not leak a database message', async () => {
