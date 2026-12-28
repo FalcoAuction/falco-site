@@ -92,11 +92,12 @@ const centralMidnight = (day: string) => {
 }
 const addDays = (n: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d }
 
-export async function latestOpportunityDay(): Promise<string | null> {
+// Asked once a request: a page that checks several leads asked it again for each.
+export const latestOpportunityDay = cache(async (): Promise<string | null> => {
   if (!supabaseAdmin) return null
   const r = await supabaseAdmin.from("lead_opportunities").select("captured_on").order("captured_on", { ascending: false }).limit(1)
   return (r.data?.[0] as { captured_on: string } | undefined)?.captured_on ?? null
-}
+})
 
 function applyView<Q extends { ilike: Function; eq: Function; gte: Function; lte: Function; or: Function; in: Function; not: Function }>(q: Q, view: ViewKey): Q {
   const today = isoDay(new Date())
@@ -439,7 +440,8 @@ export async function otherRecords(id: string): Promise<OtherRecord[]> {
   return others.map((m) => withFile(m, files))
 }
 
-export async function getLead(id: string): Promise<{ metroDisposition: string | null; noticeHold: string | null; lead: StagedLead; opp: Opportunity | null; workflow: DialerWorkflow | null; activities: DialerActivity[] } | null> {
+/** `history: false` leaves out the workflow and the activity log (two reads), for a caller that only asks who may be contacted. */
+export async function getLead(id: string, history = true): Promise<{ metroDisposition: string | null; noticeHold: string | null; lead: StagedLead; opp: Opportunity | null; workflow: DialerWorkflow | null; activities: DialerActivity[] } | null> {
   if (!supabaseAdmin || !/^[0-9a-f-]{36}$/i.test(id)) return null
   const r = await supabaseAdmin.from("homeowner_requests_staging")
     .select("id,bot_source,staged_at,staging_status,pipeline_lead_key,property_address,county,full_name,owner_name_records,email,phone,property_value,property_value_source,mortgage_balance,trustee_sale_date,distress_type,admin_notes,source_url,year_built,alternate_phones,raw_payload,mackie_notice_hold,herald_elapsed_sale_date,shelby_value_review:phone_metadata->shelby_trustee_value_review,mt_review:phone_metadata->mt_juliet_issue_review,knoxville_review:phone_metadata->knoxville_hearing_review,city_review:phone_metadata->chattanooga_case_review")
@@ -449,8 +451,8 @@ export async function getLead(id: string): Promise<{ metroDisposition: string | 
   const day = await latestOpportunityDay()
   const [o, workflow, activities] = await Promise.all([
     day ? supabaseAdmin.from("crm_visible_opportunities").select(OPP_COLS).not("bot_source", "in", researchSourceFilter).eq("captured_on", day).eq("staging_id", id).maybeSingle() : Promise.resolve({ data: null }),
-    lead.pipeline_lead_key ? getWorkflow(lead.pipeline_lead_key) : Promise.resolve(null),
-    lead.pipeline_lead_key ? listActivities(lead.pipeline_lead_key, 100) : Promise.resolve([] as DialerActivity[]),
+    history && lead.pipeline_lead_key ? getWorkflow(lead.pipeline_lead_key) : Promise.resolve(null),
+    history && lead.pipeline_lead_key ? listActivities(lead.pipeline_lead_key, 100) : Promise.resolve([] as DialerActivity[]),
   ])
   const metroDisposition = (await metroDispositions([lead])).get(lead.id) ?? null
   return { metroDisposition, noticeHold: (await noticeHolds()).slugs.get(lead.pipeline_lead_key ?? "") ?? r.data?.mackie_notice_hold ?? null, lead, opp: lead.herald_elapsed_sale_date || lead.bot_source === "warn_notices" || (metroDisposition && metroDisposition !== "open") ? null : (o.data as Opportunity | null) ?? null, workflow, activities }

@@ -222,6 +222,34 @@ export async function dncInputs(slug: string): Promise<{ metadata: unknown[]; do
   return { metadata, doNotCallLogged: (logged.data ?? []).length > 0 }
 }
 
+/** dncInputs for several leads in three requests instead of three each. The same
+ *  flags and the same logged outcomes, read whole (paged) rather than the first
+ *  few rows per lead, so it can only find more, never less. Throws when a read fails. */
+export async function dncInputsFor(slugs: string[]): Promise<Map<string, { metadata: unknown[]; doNotCallLogged: boolean }>> {
+  if (!supabaseAdmin) throw new Error("Database unavailable")
+  const db = supabaseAdmin, keys = [...new Set(slugs.filter(Boolean))]
+  const out = new Map(keys.map((k) => [k, { metadata: [] as unknown[], doNotCallLogged: false }]))
+  const all = async <T,>(what: string, page: (part: string[], from: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> => {
+    const rows: T[] = []
+    for (let i = 0; i < keys.length; i += 80) for (let from = 0; ; from += 1000) {   // the API returns at most 1,000 rows a request
+      const { data, error } = await page(keys.slice(i, i + 80), from)
+      if (error || !Array.isArray(data)) throw new Error(what)
+      rows.push(...(data as T[]))
+      if (data.length < 1000) break
+    }
+    return rows
+  }
+  type Flags = { pipeline_lead_key: string; phone_metadata: unknown }
+  const [live, stage, logged] = await Promise.all([
+    all<Flags>("Unable to read phone flags", (part, from) => db.from("homeowner_requests").select("pipeline_lead_key,phone_metadata").eq("source", "bot").in("pipeline_lead_key", part).order("id").range(from, from + 999)),
+    all<Flags>("Unable to read phone flags", (part, from) => db.from("homeowner_requests_staging").select("pipeline_lead_key,phone_metadata").in("pipeline_lead_key", part).order("id").range(from, from + 999)),
+    all<{ listing_slug: string }>("Unable to read call history", (part, from) => db.from("dialer_activities").select("listing_slug").in("listing_slug", part).eq("outcome", "do_not_call").order("id").range(from, from + 999)),
+  ])
+  for (const r of [...live, ...stage]) out.get(r.pipeline_lead_key)?.metadata.push(r.phone_metadata)
+  for (const r of logged) { const o = out.get(r.listing_slug); if (o) o.doNotCallLogged = true }
+  return out
+}
+
 /** True when this number ever texted an opt-out. The STOP handler flags one
  *  lead by its main phone; this covers a second phone, a second lead on the
  *  same number, and a lead that was not promoted yet. */

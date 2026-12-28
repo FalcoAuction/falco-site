@@ -25,13 +25,22 @@ import "server-only"
 // a shorter list.
 // The two reads that only add evidence (field history, sale date changes) say
 // so in `notes` when they fail.
+//
+// The call gate is asked for each lead shown, and its reads are shared across
+// the load (gateReads): the ranked city cases once, the opt-out answer the
+// batched search above already holds, and the lead records, do-not-call flags
+// and stop texts of the next few leads together. The checks and their order
+// are the click-to-call's own (crm-call-target.ts); only where the facts come
+// from changes. A shared read that fails throws, and the page shows nothing.
 
 import { AUCTION_FIRMS } from "@/lib/auction-firms"
 import { contactDecision, targetFacts } from "@/lib/contact-gate"
-import { leadTarget } from "@/lib/crm-call-target"
-import { latestOpportunityDay, listLeads, type LeadRow, type StagedLead } from "@/lib/crm-data"
+import { leadTarget, type TargetReads } from "@/lib/crm-call-target"
+import { digits10 } from "@/lib/crm-calls"
+import { dncInputs, dncInputsFor, textedStop } from "@/lib/crm-calls-server"
+import { getLead, latestOpportunityDay, listLeads, type LeadRow, type StagedLead } from "@/lib/crm-data"
 import { rankedCodeCaseIds, rankedCodeCaseSources, researchOnlySources } from "@/lib/chattanooga-research"
-import { houseOptOuts } from "@/lib/house-opt-outs"
+import { houseOptOuts, houseRefusal, stoppedNumbers } from "@/lib/house-opt-outs"
 import { contactHoldReason, leadPhones, type LeadData } from "@/lib/lead-contact"
 import { leadProof, type OtherProof, type ProvenanceRow } from "@/lib/lead-proof"
 import { metroDispositions } from "@/lib/nashville-codes"
@@ -136,7 +145,7 @@ const asQualified = (l: StoredLead, today: string): Qualified => ({ ...l.facts, 
 
 /** The slow part: the ranked list, the closer look at the first POOL_SIZE candidates, and everyone who clears, in order.
  *  Opt-outs and the call gate are not asked here: they are asked on every load, for the leads about to be shown. */
-async function screen(now: Date, today: string): Promise<TodaySnapshot | { error: string }> {
+async function screen(now: Date, today: string, rankedCodeCases: () => Promise<ReadonlySet<string>>): Promise<TodaySnapshot | { error: string }> {
   const db = supabaseAdmin!
   const listed = await listLeads("all")
   if (listed.error) return { error: "The ranked list could not be read." }
@@ -155,7 +164,7 @@ async function screen(now: Date, today: string): Promise<TodaySnapshot | { error
   const [flows, logged, live, metro, rankedCases] = await Promise.all([
     readFlows(own), readLogged(own, now), readCopies(every),
     metroDispositions(pool.map((r) => ({ id: r.staging_id, bot_source: r.bot_source }))),
-    rankedCodeCaseIds(),
+    rankedCodeCases(),
   ])
   const worked = workedFacts(flows, logged), liveOf = byKey(live)
 
@@ -232,7 +241,7 @@ const RANKED = {} as NonNullable<LeadData["opp"]>
 /** For leads read back from the kept list: everything about them that can change during the day, read again by id.
  *  `why` is the reason a lead may no longer be shown (rejected, held, research only, elapsed, closed, worked, sale
  *  passed, or its record could not be found), decided by the same rules a fresh list uses. */
-async function readAgain(batch: StoredLead[], now: Date, today: string): Promise<Map<string, { why: Reason | null; now: Qualified }>> {
+async function readAgain(batch: StoredLead[], now: Date, today: string, rankedCodeCases: () => Promise<ReadonlySet<string>>): Promise<Map<string, { why: Reason | null; now: Qualified }>> {
   const staged = new Map((await readStaged([...new Set(batch.flatMap((l) => [l.facts.id, ...l.kin.map((k) => k.id)]))])).map((s) => [s.id, s]))
   const own = [...new Set(batch.map((l) => l.leadKey))], every = [...new Set(batch.flatMap((l) => [...l.houseKeys, ...l.kin.flatMap((k) => k.houseKeys)]))]
   const found = [...staged.values()]
@@ -240,7 +249,7 @@ async function readAgain(batch: StoredLead[], now: Date, today: string): Promise
     readFlows(own), readLogged(own, now), readCopies(every),
     metroDispositions(found.map((s) => ({ id: s.id, bot_source: s.bot_source }))),
     // Only a city code source asks which cases are ranked.
-    found.some((s) => researchOnlySources.includes(s.bot_source)) ? rankedCodeCaseIds() : new Set<string>(),
+    found.some((s) => researchOnlySources.includes(s.bot_source)) ? rankedCodeCases() : new Set<string>(),
     // A hand-off to a firm made since the list was kept changes the next step. A failed read keeps what was kept.
     routedTags(batch.map((l) => l.facts.id)),
   ])
@@ -260,9 +269,13 @@ async function readAgain(batch: StoredLead[], now: Date, today: string): Promise
   return out
 }
 
-/** The call gate's answer for one lead: the same function a click to call runs. Throws when it cannot be read. */
-export async function callGate(id: string): Promise<CallCheck> {
-  const t = await leadTarget(id, undefined)
+// The gate reads the lead for its holds and numbers only, never its workflow or activity log.
+const leadOnly = (id: string) => getLead(id, false)
+
+/** The call gate's answer for one lead: the same function a click to call runs. Throws when it cannot be read.
+ *  `reads`: facts this load already holds (todaysFive's gateReads). Left out, every read is made for this lead alone. */
+export async function callGate(id: string, reads: Partial<TargetReads> = {}): Promise<CallCheck> {
+  const t = await leadTarget(id, undefined, { getLead: leadOnly, ...reads })
   if ("error" in t && t.status !== 404) throw new Error("The call and do-not-call checks could not be read")
   if ("error" in t) return { ok: false, reason: "unchecked" }
   if (t.holdReason) return { ok: false, reason: "hold" }
@@ -287,7 +300,10 @@ export async function todaysFive(now = new Date(), opts: { max?: number; setAsid
   try {
     const today = centralDay(now), store = opts.store === undefined ? databaseStore : opts.store
     const kept = store ? await keptList(store, today) : null
-    const list = kept ?? await screen(now, today)
+    // The ranked city cases, read at most once a load, whoever asks first.
+    let cases: Promise<ReadonlySet<string>> | null = null
+    const rankedCodeCases = () => (cases ??= rankedCodeCaseIds())
+    const list = kept ?? await screen(now, today, rankedCodeCases)
     if ("error" in list) return { ok: false, error: list.error }
     if (!kept && store) await store.write(list).catch(() => undefined)
 
@@ -296,11 +312,13 @@ export async function todaysFive(now = new Date(), opts: { max?: number; setAsid
     const nextFew = (id: string, done: Map<string, unknown>, size: number) => order.slice(order.indexOf(id), order.indexOf(id) + size).filter((x) => !done.has(x))
     // Opt-outs under any record of the house, asked for the next few leads in
     // line at a time. A failed read throws, and the page shows nothing.
-    const refused = new Map<string, string | null>()
+    const refused = new Map<string, string | null>(), houseAnswer = new Map<string, string | null>()
     const optedOut = async (id: string): Promise<string | null> => {
       if (!refused.has(id)) {
-        const next = nextFew(id, refused, OPT_OUT_BATCH)
-        const found = await houseOptOuts([...new Set(next.flatMap((x) => of.get(x)!.houseKeys))])
+        const next = nextFew(id, refused, OPT_OUT_BATCH), keys = [...new Set(next.flatMap((x) => of.get(x)!.houseKeys))]
+        const found = await houseOptOuts(keys)
+        // Kept by lead key too: it is the answer the call gate would search for again, one lead at a time.
+        for (const s of keys) houseAnswer.set(s, found.get(s) ?? null)
         for (const x of next) refused.set(x, of.get(x)!.houseKeys.map((s) => found.get(s)).find(Boolean) ?? null)
       }
       return refused.get(id) ?? null
@@ -309,8 +327,28 @@ export async function todaysFive(now = new Date(), opts: { max?: number; setAsid
     // since these reads carry each record's stored notice text.
     const current = new Map<string, { why: Reason | null; now: Qualified }>()
     const readNow = async (id: string) => {
-      if (!current.has(id)) for (const [x, v] of await readAgain(nextFew(id, current, max).map((x) => of.get(x)!), now, today)) current.set(x, v)
+      if (!current.has(id)) for (const [x, v] of await readAgain(nextFew(id, current, max).map((x) => of.get(x)!), now, today, rankedCodeCases)) current.set(x, v)
       return current.get(id)!
+    }
+    // What the call gate reads, for the next few leads still in the running: each record, then their do-not-call flags
+    // and stop texts together. A lead or number not read here is read by the gate itself, as on a click to call.
+    const records = new Map<string, Awaited<ReturnType<typeof getLead>>>(), flags = new Map<string, Awaited<ReturnType<typeof dncInputs>>>(), stops = new Map<string, boolean>()
+    const prepare = async (id: string) => {
+      if (records.has(id)) return
+      const next = nextFew(id, records, max).filter((x) => x === id || (!current.get(x)?.why && !refused.get(x)))
+      const read = await Promise.all(next.map(leadOnly))
+      const asked = read.flatMap((d) => { const slug = d?.lead.pipeline_lead_key, phone = d ? leadPhones(d)[0] : null; return slug && phone ? [{ slug, phone }] : [] })
+      const [inputs, stopped] = await Promise.all([dncInputsFor(asked.map((a) => a.slug)), stoppedNumbers([...new Set(asked.map((a) => a.phone))])])
+      for (const [slug, v] of inputs) flags.set(slug, v)
+      for (const a of asked) stops.set(a.phone, stopped.has(a.phone))
+      next.forEach((x, i) => records.set(x, read[i]))
+    }
+    const gateReads: TargetReads = {
+      getLead: async (id) => (records.has(id) ? records.get(id)! : leadOnly(id)),
+      rankedCodeCaseIds: rankedCodeCases,
+      dncInputs: async (slug) => flags.get(slug) ?? dncInputs(slug),
+      textedStop: async (phone) => stops.get(digits10(phone)) ?? textedStop(phone),
+      houseRefusal: async (slug) => (houseAnswer.has(slug) ? houseAnswer.get(slug)! : houseRefusal(slug)),
     }
     // The call gate has the last word on every lead shown: the same function a click to call runs.
     const shown = new Map<string, Qualified>()
@@ -318,7 +356,8 @@ export async function todaysFive(now = new Date(), opts: { max?: number; setAsid
       const live = kept ? await readNow(id) : { why: null, now: asQualified(of.get(id)!, today) }
       if (live.why) return { ok: false, reason: live.why }
       if (await optedOut(id)) return { ok: false, reason: "opt_out" }
-      const gate = await callGate(id)
+      await prepare(id)
+      const gate = await callGate(id, gateReads)
       if (gate.ok) shown.set(id, live.now)
       return gate.ok ? { ...gate, now: live.now } : gate
     }

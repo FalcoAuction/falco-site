@@ -199,6 +199,11 @@ test('agreement: the route, the lead page, texts, letters, door routes, the Sund
     if (!allowed && said[n][channel].allowed && path !== 'page_letter') stricter.push(`${path} ${n}`)
   }
   assert.deepEqual(weaker, [], 'a path weaker than the gate')
+  // Today's five hands the gate reads it shares across the load. What it shows is exactly what the gate, asked one lead
+  // at a time with its own reads, lets through, less the two kinds of lead the list itself leaves out.
+  const alone = []
+  for (const n of NAMES) { const g = await get('@/lib/autopilot-server').callGate(idOf(n)); if (g.ok && g.canCall === said[n].call.allowed && !STRICTER[`today ${n}`]) alone.push(idOf(n)) }
+  assert.deepEqual(five.picks.map((p) => p.id).sort(), alone.sort(), "Today's five with shared reads against the gate asked alone")
   assert.deepEqual(stricter.sort(), Object.keys(STRICTER).sort(), 'the only places a path refuses what the gate allows')
   const row = (n) => `${n.padEnd(13)} gate ${CHANNELS.map((c) => (said[n][c].allowed ? 'ok' : 'no')).join(' ')} | ${Object.entries(paths[n]).map(([p, [, ok]]) => `${p} ${ok ? 'ok' : 'no'}`).join(', ')}`
   t.diagnostic('\n' + NAMES.map(row).join('\n'))
@@ -258,4 +263,26 @@ test('the lead page and the call route ask the gate, and nothing else decides a 
   for (const line of page.split('\n').filter((l) => /<CallButton|href=\{`mailto:\$\{lead\.email|href=\{`\/crm\/mail\?/.test(l))) assert.match(line, /mayCall\.allowed|mayEmail\.allowed|mayLetter\.allowed|gate\.decide\("call", \{ phone: p \}\)\.allowed/, line.trim().slice(0, 80))
   assert.match(fs.readFileSync('src/lib/autopilot-server.ts', 'utf8'), /canCall: contactDecision\("call", targetFacts\(t\)\)\.allowed/)
   assert.match(fs.readFileSync('src/lib/call-sheet.ts', 'utf8'), /contactDecision\("call", /)
+})
+
+test('the reads Today\'s five shares with the gate answer as the gate\'s own reads do, lead by lead', async () => {
+  const w = world(), get = w.s.get, server = get('@/lib/crm-calls-server'), house = get('@/lib/house-opt-outs'), data = get('@/lib/crm-data')
+  const slugs = NAMES.map(slugOf), phones = NAMES.map(phoneOf)
+  const [flags, stopped, refusals] = [await server.dncInputsFor(slugs), await house.stoppedNumbers(phones), await house.houseOptOuts(slugs)]
+  const sorted = (list) => list.map((m) => JSON.stringify(m)).sort()
+  for (const n of NAMES) {
+    const own = await server.dncInputs(slugOf(n)), both = flags.get(slugOf(n))
+    assert.deepEqual([sorted(both.metadata), both.doNotCallLogged], [sorted(own.metadata), own.doNotCallLogged], `do-not-call flags of ${CASES[n].says}`)
+    assert.equal(stopped.has(phoneOf(n)), await server.textedStop(phoneOf(n)), `stop texts of ${CASES[n].says}`)
+    assert.equal(refusals.get(slugOf(n)) ?? null, await house.houseRefusal(slugOf(n)), `the house of ${CASES[n].says}`)
+    const full = await data.getLead(idOf(n)), lean = await data.getLead(idOf(n), false)
+    assert.deepEqual({ ...lean, workflow: null, activities: [] }, { ...full, workflow: null, activities: [] }, `the record of ${CASES[n].says}`)
+  }
+  assert.equal(flags.get(slugOf('logged')).doNotCallLogged, true); assert.equal(stopped.has(phoneOf('stop')), true); assert.equal(refusals.size, 6)
+  // Each shared read fails closed: it throws, and Today's five then shows nothing.
+  for (const table of ['homeowner_requests', 'homeowner_requests_staging', 'dialer_activities']) await assert.rejects(world(table).s.get('@/lib/crm-calls-server').dncInputsFor(slugs), /Unable to read/, table)
+  for (const table of ['homeowner_requests_staging', 'dialer_activities', 'sms_messages', 'sms_outreach_state', 'lead_opportunities', 'crm_visible_opportunities']) {
+    const five = await world(table).s.get('@/lib/autopilot-server').todaysFive(NOW, { max: NAMES.length, store: null })
+    assert.equal(five.ok, false, table); assert.equal(five.picks, undefined, table)
+  }
 })
