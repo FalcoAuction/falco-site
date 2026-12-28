@@ -382,11 +382,16 @@ test('/crm/health: the snapshot, source timing and the backup line', async () =>
   assert.match(r.text, /tn_public_notice Notice first printed 1 day 4 days 40 leads, 3 more with no usable date/, `${at}: source timing`)
   assert.match(r.text, /smoke_undated_source No event date recorded/, at)
   assert.match(r.text, /Database backup weekly, Sundays 2am Central Last backup \w+ \d+: 41 tables, 50 MB, restore check passed\./, `${at}: backup status`)
+  assert.match(r.text, /How far each scanner has read times in Central .*Owner type 50% \w+ \d+, \d+:\d\d [AP]M 5,000 rows checked, 500 written, 250 of them new leads about 10 runs a pass about 3 days/, `${at}: scanner coverage`)
+  assert.match(r.text, /Loan estimate Not known yet No run recorded yet/, `${at}: a scanner with no saved position still has a row`)
   // backup-status.tsx: a failed read must not read as "no backup" or as a good one.
   const down = await show(P.health, { failing: 'bot_run_health' })
   assert.equal(down.error, undefined, `/crm/health [run history unreadable]: ${down.error?.stack}`)
   assert.match(down.text, /Database backup weekly, Sundays 2am Central Not available yet\./, '/crm/health [run history unreadable]')
   assert.doesNotMatch(down.text, /No backup has run yet|restore check passed/, '/crm/health [run history unreadable]')
+  // scan-coverage.tsx: a failed read must not read as "no run recorded".
+  assert.match(down.text, /How far each scanner has read times in Central Scanner progress is not available yet\./, '/crm/health [run history unreadable]')
+  assert.doesNotMatch(down.text, /No run recorded yet/, '/crm/health [run history unreadable]')
   // access-log-card.tsx: refusals, who they came from, where, and the last sign-ins, in Central time.
   assert.match(r.text, /CRM access refusals kept 90 days, sign-ins 30 Refused requests: 3 in the last 24 hours, 12 in the last 7 days\. From 1 client in 24 hours, 4 different clients in 7 days\. Last one \w+ \d+, \d+:\d\d [AP]M\./, `${at}: access log`)
   assert.match(r.text, /Most refused, 7 days: \/crm\/leads \(7\), \/api\/crm\/calls \(5\)\. Last sign-ins: \w+ \d+, \d+:\d\d [AP]M; \w+ \d+, \d+:\d\d [AP]M\. 1 client signed in over 7 days\./, `${at}: access log`)

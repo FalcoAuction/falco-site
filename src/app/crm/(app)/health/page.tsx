@@ -8,6 +8,7 @@ import { ForeclosureScorecard } from "@/app/crm/sale-results"
 import { BackupStatus } from "@/app/crm/backup-status"
 import { AccessLogCard } from "@/app/crm/access-log-card"
 import { SourceTiming } from "@/app/crm/source-timing"
+import { ScanCoverage } from "@/app/crm/scan-coverage"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { Head, shortDate } from "@/app/crm/ui"
 
@@ -90,6 +91,7 @@ export default async function HealthPage() {
           </table>
         </section>
         <Suspense fallback={null}><SourceTiming sources={rows.map((r) => r.bot_source)} /></Suspense>
+        <Suspense fallback={null}><ScanCoverage /></Suspense>
         <Suspense fallback={null}><ForeclosureScorecard /></Suspense>
         <Suspense fallback={null}><BackupStatus /></Suspense>
         <Suspense fallback={null}><AccessLogCard /></Suspense>
