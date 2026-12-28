@@ -61,21 +61,27 @@ export function resultText(r: SaleResult): string | null {
   if (r.outcome === "sold_third_party") return `Sold at foreclosure to a third party${facts ? ":" : ""}${tail}`
   if (r.outcome === "sold_buyer_unclear") return `Sold at foreclosure, buyer type unclear${facts ? ":" : ""}${tail}`
   if (r.outcome === "ownership_changed") return `Ownership changed after the sale date${facts ? ":" : ""}${tail} The record does not say it was a foreclosure deed.`
+  // What the record shows, not why: postponed, cancelled, reinstated or not recorded yet all read the same.
+  if (r.outcome === NO_SALE) return `No completed sale on record after the ${saleDay(r.sale_date)} sale date. The county record showed no deed${r.last_checked_on ? ` when last checked ${saleDay(r.last_checked_on)}` : ""}. The record does not say why.`
   if (r.outcome !== "unknown") return null
   const asked = r.last_checked_on ? ` Last checked ${saleDay(r.last_checked_on)}.` : ""
   const next = r.open && r.next_check_on ? ` Next check from ${saleDay(r.next_check_on)}.` : ""
   return `Result of the ${saleDay(r.sale_date)} sale is unknown: ${REASONS[r.reason ?? ""] ?? "not checked yet"}.${asked}${next}`
 }
 
+/** Written by the bots once the last county check has read the record and it
+ *  holds no deed from the sale date on. Never a sale, and never a cause. */
+export const NO_SALE = "no_sale_recorded"
+
 export const REASONS: Record<string, string> = {
   not_checked: "not checked yet", source_not_read: "the county record could not be read", no_deed_yet: "no later deed in the county record yet",
   no_deed_found: "no later deed found in about 120 days", no_current_county_source: "no current county record we can read",
   parcel_not_matched: "no exact parcel match", several_parcels: "more than one parcel matches", no_usable_address: "the lead has no exact street address",
-  lead_record_gone: "the lead record is gone",
+  lead_record_gone: "the lead record is gone", later_deed_unclear: "a later deed is on record but does not show a sale",
 }
 
 export type ScoreRow = { label: string; leads: number; notice: number | null; lender: number; thirdParty: number; soldUnclear: number
-  changed: number; moved: number; unknown: number }
+  changed: number; moved: number; noSale: number; unknown: number }
 
 const DAY = 86_400_000
 const days = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY)
@@ -90,7 +96,7 @@ function score(label: string, rows: SaleResult[]): ScoreRow {
   const n = (outcome: string) => rows.filter((r) => r.outcome === outcome).length
   return { label, leads: rows.length, notice: median(rows.flatMap((r) => r.first_seen_on ? [days(r.first_seen_on, r.sale_date)] : [])),
     lender: n("sold_lender"), thirdParty: n("sold_third_party"), soldUnclear: n("sold_buyer_unclear"),
-    changed: n("ownership_changed"), moved: n("moved"), unknown: n("unknown") }
+    changed: n("ownership_changed"), moved: n("moved"), noSale: n(NO_SALE), unknown: n("unknown") }
 }
 
 export const BANDS: [string, number, number][] = [["Rank 1 to 50", 1, 50], ["Rank 51 to 200", 51, 200], ["Rank 201 and up", 201, Infinity]]

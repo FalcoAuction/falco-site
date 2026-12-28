@@ -219,6 +219,9 @@ test('local trustee sales: counted when there are enough, never a surplus figure
   // Two records proven by one deed are one sale.
   assert.deepEqual({ ...net.localSales([{ staging_id: 'a', outcome: 'sold_lender', evidence_ref: 'D1' }, { staging_id: 'b', outcome: 'sold_lender', evidence_ref: 'D1' },
     { staging_id: 'c', outcome: 'sold_third_party', evidence_ref: null }]) }, { lender: 1, thirdParty: 1, unclear: 0 })
+  // No completed sale on record is not a sale to anyone, and neither is unknown.
+  assert.deepEqual({ ...net.localSales([{ staging_id: 'a', outcome: 'no_sale_recorded', evidence_ref: null }, { staging_id: 'b', outcome: 'unknown', evidence_ref: null },
+    { staging_id: 'c', outcome: 'sold_lender', evidence_ref: 'D1' }]) }, { lender: 1, thirdParty: 0, unclear: 0 })
 })
 
 test('wording: no em dash, nobody\'s charges, no promises, no firm called a partner', () => {
@@ -340,7 +343,7 @@ const render = async (db, leadOver = {}, sale = '2099-03-01', others) => {
 
 test('the card shows three paths with ranges, the verdict, the weakest input and what it rests on', async () => {
   const db = fakeDb({ homeowner_requests_staging: [{ id: ID, phone_metadata: {} }],
-    foreclosure_results: [...results(8, 'sold_lender'), ...results(3, 'sold_third_party'), ...results(4, 'unknown'), { staging_id: 'z', county: 'Shelby', outcome: 'sold_lender', evidence_ref: null }] })
+    foreclosure_results: [...results(8, 'sold_lender'), ...results(3, 'sold_third_party'), ...results(4, 'unknown'), ...results(5, 'no_sale_recorded'), { staging_id: 'z', county: 'Shelby', outcome: 'sold_lender', evidence_ref: null }] })
   const html = await render(db, { mortgage_balance: 150000 })
   assert.match(html, /<h2>Net to the owner, three paths<\/h2>.*<span class="pill green">Clear equity<\/span>/)
   assert.match(html, /Internal estimate for FALCO&#x27;s own use\. Ranges, not a quote/)

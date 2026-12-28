@@ -65,11 +65,12 @@ export const periodMonths = (month: string): string[] => Array.from({ length: PE
 
 // What is on record about a lead after the firm accepted it.
 
-export type SinceKey = "sold" | "ownership_changed" | "cancelled" | "passed_unknown" | "postponed" | "moved" | "not_listed" | "open" | "none"
+export type SinceKey = "sold" | "ownership_changed" | "cancelled" | "no_sale_recorded" | "passed_unknown" | "postponed" | "moved" | "not_listed" | "open" | "none"
 export const SINCE_LABEL: Record<SinceKey, string> = {
   sold: "Sold at the trustee sale",
   ownership_changed: "Ownership changed after the sale date, not confirmed as a foreclosure deed",
   cancelled: "A notice says the sale is cancelled",
+  no_sale_recorded: "No completed sale on record after the sale date",
   passed_unknown: "Sale date passed, result not on record",
   postponed: "Sale postponed",
   moved: "Sale date moved",
@@ -96,6 +97,8 @@ export function sinceAccepted(row: Routing, sale: SaleFacts): SinceKey {
   }
   if (latest?.kind === "cancelled") return "cancelled"
   // The county check runs after the date it tracks, so it is newer than a move to that date.
+  // Never a sale: the county record was read after the last check and showed no deed.
+  if (result === "no_sale_recorded") return "no_sale_recorded"
   if (result === "unknown") return "passed_unknown"
   if (latest) return latest.kind
   if (result === "moved") return "moved"

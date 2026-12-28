@@ -72,6 +72,7 @@ function Rows({ rows }: { rows: ScoreRow[] }) {
       <td className="num">{share(r.soldUnclear, r.leads)}</td>
       <td className="num">{share(r.changed, r.leads)}</td>
       <td className="num">{share(r.moved, r.leads)}</td>
+      <td className="num">{share(r.noSale, r.leads)}</td>
       <td className="num"><strong>{share(r.unknown, r.leads)}</strong></td>
     </tr>
   ))
@@ -92,13 +93,13 @@ export async function ForeclosureScorecard() {
           </div>
           <div style={{ overflowX: "auto" }}>
             <table className="crm-table">
-              <thead><tr><th>Group</th><th className="num">Leads</th><th className="num">Median days of notice</th><th className="num">Sold to lender</th><th className="num">Sold to third party</th><th className="num">Sold, buyer unclear</th><th className="num">Ownership changed</th><th className="num">Moved</th><th className="num">Unknown</th></tr></thead>
+              <thead><tr><th>Group</th><th className="num">Leads</th><th className="num">Median days of notice</th><th className="num">Sold to lender</th><th className="num">Sold to third party</th><th className="num">Sold, buyer unclear</th><th className="num">Ownership changed</th><th className="num">Moved</th><th className="num">No sale on record</th><th className="num">Unknown</th></tr></thead>
               <tbody><Rows rows={[card.total, ...card.sources]} /><Rows rows={card.bands} /></tbody>
             </table>
           </div>
         </> : <div className="crm-empty">No ranked lead with a recorded result yet.</div>}
         <div className="crm-card-body crm-faint" style={{ fontSize: 12.5 }}>
-          <p>Notice is counted from the day we first had the lead to its sale date. Rank is the best the lead reached. Only the Shelby and Davidson records name a foreclosure deed, so elsewhere a sale can only show as ownership changed.</p>
+          <p>Notice is counted from the day we first had the lead to its sale date. Rank is the best the lead reached. Only the Shelby and Davidson records name a foreclosure deed, so elsewhere a sale can only show as ownership changed. No sale on record means the county record was read after the last check and showed no deed. It does not say why.</p>
           {deeds.map((d) => <p key={d.county}>{titleCase(d.county)}: {d.deeds} trustee&apos;s deeds recorded since {saleDay(d.since)}. We had a foreclosure lead at {d.had}, none at {d.missed}, and {d.unclear} could not be told.</p>)}
           {deeds.length ? <p>Leads held without a street address cannot be matched, so some counted as none may have been on file.</p> : null}
         </div>

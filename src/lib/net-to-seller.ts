@@ -197,7 +197,8 @@ export function firmRatio(firms: ScoreFirm[], county: string | null | undefined)
 }
 
 /** Decided trustee sales from foreclosure_results rows. Two records proven by
- *  the same deed are one sale, as on the scorecard. */
+ *  the same deed are one sale, as on the scorecard. Only the three sold
+ *  outcomes count: "no_sale_recorded" and "unknown" are not sales to anyone. */
 export function localSales(rows: { staging_id: string; outcome: string; evidence_ref: string | null }[]): LocalSales {
   const seen = new Map<string, string>()
   for (const r of rows) seen.set(r.evidence_ref || r.staging_id, r.outcome)
