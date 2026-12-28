@@ -15,8 +15,13 @@
 //     Its caveat is always shown, and a thin sample gives no auction figure.
 //   - A sale date that has passed is said. Nothing is inferred from it.
 //   - Nothing here changes a stored value, the ranking or the math sheet.
+//   - A balance on file always wins. With none, the loan may be estimated from
+//     the original deed of trust (loan-estimate.ts): that band already holds
+//     the missed payments, it is labelled an estimate wherever it shows, and
+//     when it cannot be worked out safely the debt stays unknown.
 
 import { MIN_SALES_TO_RANK, SCOREBOARD_TYPE, SOLID_SALES, WEAKNESS, buildScoreboard, countyKey, pct, type ScoreFirm, type ScoreRow } from "@/lib/auction-firms/scoreboard"
+import { loanEstimateFor } from "@/lib/loan-estimate"
 import { loanFact, type BriefLead } from "@/lib/partner-brief"
 import { PILOT_DEBT_LABEL, pilotReview } from "@/lib/pilot-review"
 
@@ -47,12 +52,21 @@ export const TRUSTEE_MECHANICS = "The owner is paid only if the winning bid is m
 export const DEPENDS = "Depends on what is owed"
 export const NO_VALUE = "No value on file"
 export const PREMIUM_NOTE = "The buyer pays the buyer's premium on top of the bid, so nothing is taken out of the seller's price for it."
+/** Added to the verdict when what is owed is worked out from the original loan. */
+export const LOAN_ESTIMATE_NOTE = "The loan balance here is an estimate worked out from the original loan, not a balance on file."
 export const DEED_PRICE_NOTE = "The recorded prices behind the ratio may include the buyer's premium. Where they do, the seller's side is lower than shown."
 
 // ---- Types -----------------------------------------------------------------
 
 export type Known = "recorded" | "estimated" | "unknown"
-export type Debt = { amount: number | null; status: Known; basis: string }
+export type Debt = {
+  amount: number | null; status: Known; basis: string
+  /** Set only when the loan was worked out from the original deed of trust.
+   *  The band already holds the missed payments, so PAYOFF_OVER is not added. */
+  band?: { low: number; likely: number; high: number }
+  /** The assumptions behind that band, each a full sentence. */
+  assumptions?: string[]
+}
 export type SimValue = {
   low: number | null; best: number | null; high: number | null
   confidence: "high" | "medium" | "low" | "none"
@@ -109,6 +123,8 @@ export type Simulation = {
   paths: SimPath[]
   owed: Band | null
   verdict: { key: VerdictKey; text: string }
+  /** True when what is owed rests on a loan worked out from the original deed of trust. */
+  loanWorkedOut: boolean
   weakest: string
   assumptions: Assumption[]
   /** Lines about the sale date. */
@@ -139,15 +155,23 @@ export function appliesTo(distressType: string | null | undefined): boolean {
 // ---- Inputs from what the lead page already holds --------------------------
 
 /** What is owed, from the same loan reading the proof card uses. A stored
- *  balance is always an estimate; an original loan amount is never a balance. */
-export function debtsFor(lead: BriefLead, meta: Record<string, unknown> | null): { loan: Debt; liens: Debt } {
+ *  balance is always an estimate; an original loan amount is never a balance.
+ *  With no balance on file and `at` given, the loan is worked out from the
+ *  original deed of trust when that can be done safely. `at.value` is the
+ *  likely value, used only to refuse an amount that does not fit the house. */
+export function debtsFor(lead: BriefLead, meta: Record<string, unknown> | null, at?: { today: string; value?: number | null }): { loan: Debt; liens: Debt } {
   const m = meta ?? {}
   const fact = loanFact(lead, { mortgage: { signal: obj(m.mortgage_signal), amortized: obj(m.mortgage_balance_amortized), rod: obj(m.rod_lookup) } })
+  const worked = !fact.balance && at ? loanEstimateFor(lead.raw_payload, m, at) : null
+  const nothing = fact.original
+    ? `No balance on file. The original loan was ${money(fact.original.amount)} (${fact.original.basis}). That is what was borrowed, not what is owed`
+    : "No loan balance on file"
   const loan: Debt = fact.balance
     ? { amount: fact.balance.amount, status: "estimated", basis: fact.balance.basis }
-    : { amount: null, status: "unknown", basis: fact.original
-      ? `No balance on file. The original loan was ${money(fact.original.amount)} (${fact.original.basis}). That is what was borrowed, not what is owed`
-      : "No loan balance on file" }
+    : worked?.status === "estimated"
+      ? { amount: worked.likely, status: "estimated", basis: worked.basis, band: { low: worked.low, likely: worked.likely, high: worked.high }, assumptions: worked.assumptions }
+      // A refusal is said only when there was a loan to work from.
+      : { amount: null, status: "unknown", basis: worked?.status === "unknown" && worked.original ? `${nothing}. No estimate was made: ${worked.reason}` : nothing }
   const other = (pilotReview(lead.raw_payload)?.economics.knownDebt ?? []).filter((d) => !/^mortgage_/.test(d.kind))
   const priced = other.filter((d) => d.amount != null && d.amount > 0), blank = other.length - priced.length
   const names = [...new Set(priced.map((d) => (PILOT_DEBT_LABEL[d.kind] ?? "Other debt").toLowerCase()))].join(", ")
@@ -194,7 +218,10 @@ export function simulate(input: SimInput): Simulation {
   const loanAmount = input.loan.status === "unknown" ? null : pos(input.loan.amount)
   const lienAmount = input.liens.status === "unknown" ? 0 : pos(input.liens.amount) ?? 0
   const over = input.loan.status === "estimated" ? PAYOFF_OVER : { low: 0, likely: 0, high: 0 }
+  // A loan worked out from the original deed of trust brings its own band.
+  const worked = loanAmount != null && input.loan.status === "estimated" && input.loan.band && pos(input.loan.band.low) && pos(input.loan.band.high) ? input.loan.band : null
   const owed: Three | null = loanAmount == null ? null
+    : worked ? { low: worked.low + lienAmount, likely: loanAmount + lienAmount, high: worked.high + lienAmount }
     : { low: loanAmount * (1 + over.low) + lienAmount, likely: loanAmount * (1 + over.likely) + lienAmount, high: loanAmount * (1 + over.high) + lienAmount }
 
   if (value) {
@@ -202,7 +229,10 @@ export function simulate(input: SimInput): Simulation {
     assume(`Value ${span}. ${input.value.reason || "Source not recorded"}.`, input.value.bestIsEstimate === false ? "recorded" : "estimate", "A recent appraisal or a broker's price opinion")
   } else assume(`${NO_VALUE}.`, "assumption", "A county appraisal or any value source")
   if (loanAmount == null) assume(`What is owed on the loan: not on file. ${input.loan.basis}.`, "assumption", "A payoff letter from the lender, or the amount printed in the sale notice")
-  else if (input.loan.status === "estimated") {
+  else if (worked) {
+    assume(`Loan balance estimated at ${money(worked.low)} to ${money(worked.high)}, most likely ${money(loanAmount)}. ${input.loan.basis}.`, "estimate", "A payoff letter from the lender")
+    for (const text of input.loan.assumptions ?? []) assume(text, "assumption", "A payoff letter from the lender, or the amount printed in the sale notice")
+  } else if (input.loan.status === "estimated") {
     assume(`Loan balance ${money(loanAmount)}. ${input.loan.basis}.`, "estimate", "A payoff letter from the lender")
     assume(`The payoff is assumed to run ${share(PAYOFF_OVER.low)} to ${share(PAYOFF_OVER.high)} above that balance for missed payments and the lender's costs.`, "assumption", "A payoff letter from the lender")
   } else assume(`Loan payoff ${money(loanAmount)}. ${input.loan.basis}.`, "recorded")
@@ -293,6 +323,7 @@ export function simulate(input: SimInput): Simulation {
   // The single weakest input, worst first.
   const weakest = !value ? "The value: none is on file."
     : !owed ? "What is owed: no loan balance is on file."
+    : worked ? "What is owed: the loan balance is an estimate worked out from the original loan, with an assumed rate and assumed missed payments."
     : past ? "The sale date: the date on file has passed and what happened is not recorded."
     : shaky ? `The value: ${input.value.check ? "the figures on file disagree" : "low confidence"}${input.value.reason ? ` (${input.value.reason})` : ""}.`
     : !usable ? "The auction price: there are too few firm house sales to give a range."
@@ -301,5 +332,5 @@ export function simulate(input: SimInput): Simulation {
     : firm!.compared < SOLID_SALES ? "The auction price: the firm's sample of house sales is thin."
     : "Repairs: the condition of the house is not on file."
 
-  return { paths: [trustee, cash, auction], owed, verdict: { key, text: VERDICT[key] }, weakest, assumptions, timing }
+  return { paths: [trustee, cash, auction], owed, verdict: { key, text: worked ? `${VERDICT[key]} ${LOAN_ESTIMATE_NOTE}` : VERDICT[key] }, loanWorkedOut: !!worked, weakest, assumptions, timing }
 }

@@ -18,6 +18,7 @@ const same = (actual, expected, message) => assert.deepEqual(plain(actual), expe
 const lib = { '@/lib/auction-firms/scoreboard': load('src/lib/auction-firms/scoreboard.ts') }
 lib['@/lib/pilot-review'] = load('src/lib/pilot-review.ts')
 lib['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', lib)
+lib['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts')
 lib['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', lib)
 const A = load('src/lib/autopilot.ts', lib)
 const proof = load('src/lib/lead-proof.ts', lib)
@@ -159,6 +160,36 @@ test('five at most, and the opt-out records and the call gate have the last word
   await assert.rejects(A.pickVerified(q, async (id) => { if (id === 'q2') throw new Error('read failed'); return { ok: true, canCall: true } }), /read failed/)
 })
 
+test('a lead marked a wrong pick today is set aside after the same checks, and the next lead takes its place', async () => {
+  const pool = Array.from({ length: 8 }, (_, i) => cand({ id: 'q' + i, rank: i + 1 }))
+  const q = A.rankPool(pool, TODAY, NOW).qualified
+  const asked = []
+  const gate = async (id) => { asked.push(id); return id === 'q3' ? { ok: false, reason: 'hold' } : { ok: true, canCall: true } }
+  // q1 and q7 are marked and clear; q3 is marked and held; q9 is not on the list at all.
+  const r = await A.pickVerified(q, gate, 5, new Set(['q1', 'q3', 'q7', 'q9']))
+  same(r.picks.map((p) => p.id), ['q0', 'q2', 'q4', 'q5', 'q6'], 'five still, by the same order, never padded')
+  same(r.aside.map((p) => p.id), ['q1', 'q7'])
+  same(plain(r.passed), [{ id: 'q1', reason: 'wrong_pick' }, { id: 'q3', reason: 'hold' }, { id: 'q7', reason: 'wrong_pick' }], 'a held lead is held, marked or not')
+  same(asked, ['q0', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7'], 'every lead shown, picked or set aside, was asked about')
+  same(plain(A.tally(r.passed)), [{ reason: 'hold', label: 'On hold', count: 1 }, { reason: 'wrong_pick', label: 'Marked a wrong pick today', count: 2 }])
+  // With nobody left to take the place, the list is shorter.
+  const short = await A.pickVerified(q.slice(0, 3), allow, 5, new Set(['q0']))
+  same([short.picks.map((p) => p.id), short.aside.map((p) => p.id)], [['q1', 'q2'], ['q0']])
+  // Nothing marked: exactly as before.
+  const plainRun = await A.pickVerified(q, allow)
+  same([plainRun.picks.map((p) => p.id), plainRun.aside], [['q0', 'q1', 'q2', 'q3', 'q4'], []])
+  await assert.rejects(A.pickVerified(q, async () => { throw new Error('read failed') }, 5, new Set(['q0'])), /read failed/)
+})
+
+test('the facts that decided a card, in buckets', () => {
+  same(A.cardFacts(detail(), 34), { saleWindow: 'in_window', proof: 'owner_and_address', value: 'sound' })
+  same([61, null, 9, 10, 60].map((d) => A.cardFacts(detail(), d).saleWindow), ['later', 'none', 'too_close', 'in_window', 'in_window'])
+  same([['county', false], ['notice', true], ['missing', false], ['unconfirmed', true]].map(([owner, addressConfirmed]) => A.cardFacts(detail({ owner, addressConfirmed }), 34).proof),
+    ['owner_only', 'address_only', 'neither', 'address_only'])
+  same([value({ sources: 0, best: null }), value({ check: true }), value()].map((v) => A.cardFacts(detail({ value: v }), 34).value), ['none', 'flagged', 'sound'])
+  same([[...A.SALE_WINDOWS], [...A.PROOF_LEVELS], [...A.VALUE_FLAGS]], [['in_window', 'later', 'none', 'too_close'], ['owner_and_address', 'owner_only', 'address_only', 'neither'], ['sound', 'flagged', 'none']])
+})
+
 test('the reason is one sentence of fixed phrases and real facts', () => {
   const line = (over = {}, d = {}) => A.reasonLine(A.rankPool([cand(over, d)], TODAY, NOW).qualified[0])
   assert.equal(line(), 'Sale in 34 days, owner confirmed by county record, value $280,000 to $310,000 from 2 sources.')
@@ -229,6 +260,16 @@ test('the money line: the value range and the net-to-seller verdict with its wea
   const money = plain(A.moneyLine(input))
   same(money, { value: 'Value $280,000 to $310,000 from 2 sources, medium confidence', equity: 'Cannot tell: the figures on file do not settle whether there is equity. Weakest input: What is owed: no loan balance is on file' })
   assert.equal(A.EQUITY_PENDING, 'Equity not estimated yet')
+  // No balance on file, but the notice gives the original loan and its date: the verdict is worked out and says it rests on an estimate.
+  const notice = { extracted: { original_principal: 120000 }, structured: { trust_date: '12/26/2016' } }
+  same(A.moneyLine({ ...input, lead: { raw_payload: notice } }).equity, 'Clear equity: the figures on file put the value well above what is owed. The loan balance here is an estimate worked out from the original loan, not a balance on file. '
+    + 'Weakest input: What is owed: the loan balance is an estimate worked out from the original loan, with an assumed rate and assumed missed payments')
+  // A balance on file wins: the original loan is not used and the wording is the old one.
+  const stored = A.moneyLine({ ...input, lead: { raw_payload: notice, mortgage_balance: 150000 } }).equity
+  assert.doesNotMatch(stored, /worked out from the original loan/)
+  assert.match(stored, /Weakest input: The auction price: there are too few firm house sales to give a range$/)
+  // A loan that cannot be worked out safely stays "cannot tell".
+  assert.match(A.moneyLine({ ...input, lead: { raw_payload: { extracted: { original_principal: 120000 } } } }).equity, /^Cannot tell: .* Weakest input: What is owed: no loan balance is on file$/)
   assert.equal(A.valueLine({ ...range, low: 300000, high: 300000, best: 300000, sources: 1, bestIsEstimate: true, confidence: 'low' }), 'Estimated value $300,000 from 1 source, low confidence')
   assert.equal(A.valueLine({ ...range, check: true, confidence: 'low' }), 'Value $280,000 to $310,000 from 2 sources, low confidence. Check value: the figures disagree')
   assert.equal(A.valueLine({ ...range, sources: 0, best: null, low: null, high: null, confidence: 'none' }), 'No value on file')
@@ -360,6 +401,22 @@ test('the reads: a cap below the number that qualify counts the rest as lower pr
   assert.equal(result.picks.length, 2)
   assert.equal(result.passedOver.find((p) => p.reason === 'lower').count, 4)
   assert.equal(result.passedOver.find((p) => p.reason === 'opt_out'), undefined, 'opt-outs are asked only for the leads next in line')
+})
+
+test('the reads: a wrong pick is set aside and the next lead that clears every check takes its place', async () => {
+  const names = (list) => list.map((p) => NAMES.find((name) => idOf(name) === p.id))
+  const before = (await today(null, { max: 3 })).result
+  assert.deepEqual(names(before.picks), ['ready', 'followUp', 'noPhone']); assert.deepEqual(before.aside, [])
+  // An opted-out house and a rejected record are marked too: neither is shown anywhere.
+  const { result } = await today(null, { max: 3, setAside: new Set([idOf('followUp'), idOf('optedOut'), idOf('rejected')]) })
+  assert.deepEqual(names(result.picks), ['ready', 'noPhone', 'unseen'])
+  assert.deepEqual(names(result.aside), ['followUp'])
+  assert.equal(result.passedOver.find((p) => p.reason === 'wrong_pick').count, 1)
+  assert.equal(result.aside[0].leadKey, 'autopilot-followUp'); assert.equal(result.picks[0].leadKey, 'autopilot-ready')
+  assert.deepEqual(result.picks[0].facts, { saleWindow: 'in_window', proof: 'owner_and_address', value: 'sound' })
+  // Everyone marked: nobody is picked, and only those who clear are listed as set aside.
+  const all = (await today(null, { setAside: new Set(NAMES.map(idOf)) })).result
+  assert.deepEqual(all.picks, []); assert.deepEqual(names(all.aside), ['ready', 'followUp', 'noPhone', 'unseen', 'noticeOnly'])
 })
 
 test('the reads: a failed read is "not available", never a shorter or an empty list', async () => {

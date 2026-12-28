@@ -24,18 +24,27 @@ const card = (n, over = {}) => ({ id: `00000000-0000-4000-8000-00000000000${n}`,
   weakest: 'The loan balance is an estimate, not a payoff.', action: 'call_owner', actionLabel: 'Call the owner', canCall: true,
   address: `${n} Invented Way, Testville, TN 37000`, owner: 'SAMPLE PAT', county: 'davidson', fitLabel: 'Foreclosure', saleDate: '2027-01-29', routed: null,
   money: { range, lead: {}, meta: {}, saleDate: '2027-01-29', today: '2026-12-26', county: 'davidson' }, ...over })
-const ok = (picks, passedOver = [], notes = []) => ({ ok: true, day: '2026-12-26', today: '2026-12-26', ranked: 412, picks, passedOver, notes })
+const ok = (picks, passedOver = [], notes = [], aside = []) => ({ ok: true, day: '2026-12-26', today: '2026-12-26', ranked: 412, picks, aside, passedOver, notes })
+// A verdict row as the read returns it. Given today, so the page counts it as today's.
+const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date())
+const verdict = (n, v, over = {}) => ({ leadId: `00000000-0000-4000-8000-00000000000${n}`, leadKey: `invented-${n}`, day: TODAY, verdict: v, reason: v === 'wrong' ? 'bad_value' : null, note: '', position: n,
+  createdAt: new Date(Date.now() - 60e3).toISOString(), ...over })
+const asked = []
 
-async function page(result) {
-  const imports = { 'server-only': {}, 'next/link': { default: ({ href, children, className }) => React.createElement('a', { href, className }, children) },
-    '@/lib/autopilot-server': { todaysFive: async () => result }, '@/lib/auction-firms': { AUCTION_FIRMS: FIRMS } }
+async function page(result, feedback = { state: 'missing' }) {
+  asked.length = 0
+  const imports = { '@/lib/today-feedback-server': { recentFeedback: async () => feedback }, 'server-only': {}, 'next/link': { default: ({ href, children, className }) => React.createElement('a', { href, className }, children) },
+    '@/lib/autopilot-server': { todaysFive: async (now, opts) => { asked.push(opts); return result } }, '@/lib/auction-firms': { AUCTION_FIRMS: FIRMS } }
   imports['@/lib/dialer-types'] = load('src/lib/dialer-types.ts', imports)
   imports['@/app/crm/ui'] = load('src/app/crm/ui.tsx', imports)
   imports['@/lib/pilot-review'] = load('src/lib/pilot-review.ts', imports)
   imports['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts', imports)
   imports['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', imports)
+  imports['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts', imports)
   imports['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', imports)
   imports['@/lib/autopilot'] = load('src/lib/autopilot.ts', imports)
+  imports['@/lib/today-feedback'] = load('src/lib/today-feedback.ts', imports)
+  imports['@/app/crm/(app)/today/feedback'] = load('src/app/crm/(app)/today/feedback.tsx', imports)
   return renderToStaticMarkup(await load('src/app/crm/(app)/today/page.tsx', imports).default())
 }
 const text = (html) => html.replace(/<style>[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
@@ -88,6 +97,58 @@ test('a failed read says "not available right now", never "nothing to do"', asyn
   assert.match(html, /role="alert"/)
   assert.match(words, /Today's five is not available right now\. The lead records could not be read\. Nothing was checked, so this is not an empty list\./)
   assert.doesNotMatch(words, /No lead cleared|Passed over today|Why today|to work today/)
+})
+
+const buttons = (html) => [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1])
+
+test('before the verdict migration, or when verdicts cannot be read: the same page, no buttons, and no error', async () => {
+  for (const [state, line] of [['missing', /Verdicts on these picks are not available yet\./], ['down', /Verdicts on these picks could not be read right now\./]]) {
+    const html = await page(ok([card(1), card(2)]), { state }), words = text(html)
+    assert.doesNotMatch(html, /<form|<button|<input|role="alert"/, state)
+    assert.match(words, line)
+    assert.equal(html.split('<dt>Why today</dt>').length - 1, 2)
+    assert.doesNotMatch(words, /Your verdict|good pick|wrong pick/i)
+    assert.deepEqual(asked.map((o) => o.setAside), [undefined], 'nobody is set aside on a read that failed')
+  }
+})
+
+test('each card offers the three verdicts; nothing is recorded yet, and the footer says so', async () => {
+  const html = await page(ok([card(1), card(2)]), { state: 'ok', rows: [], capped: false }), words = text(html)
+  assert.deepEqual(buttons(html), ['Good pick, worked it', 'Good pick, no time', 'Wrong pick', 'Good pick, worked it', 'Good pick, no time', 'Wrong pick'])
+  assert.match(html, /role="group" aria-label="Verdict on 1 Invented Way, Testville, TN 37000"/)
+  assert.match(words, /No verdicts recorded in the last 30 days\. A verdict is a note on the pick: it does not change the ranking, and a wrong pick leaves the list for that day only\./)
+  assert.deepEqual([...asked[0].setAside], [])
+  // Every control is inside a block the print rules hide, and each is a real button a keyboard reaches.
+  assert.equal(html.split('class="crm-today-noprint" style="display:grid;gap:6px"').length - 1, 2)
+  assert.doesNotMatch(html, /<button(?![^>]*type="button")|tabindex="-1"/)
+  assert.doesNotMatch(html, /href="(tel|sms|mailto):|<form|\(\d{3}\) \d{3}-\d{4}|\d{3}-\d{3}-\d{4}|\u2014|\u2013/)
+})
+
+test('a recorded verdict shows on its card with Change; the newest row for the day wins; older days only count', async () => {
+  const old = (n, v, days, over) => verdict(n, v, { day: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(Date.now() - days * 86400e3)), ...over })
+  const rows = [verdict(1, 'worked'), verdict(1, 'no_time', { createdAt: new Date(Date.now() - 3600e3).toISOString() }), verdict(2, 'no_time', { note: 'out all day' }),
+    old(3, 'wrong', 2), old(4, 'wrong', 3, { reason: 'already_handled' }), old(5, 'worked', 4)]
+  const html = await page(ok([card(1), card(2), card(3)]), { state: 'ok', rows, capped: false }), words = text(html)
+  assert.match(words, /Your verdict: Good pick, worked it \. Change/)
+  assert.match(words, /Your verdict: Good pick, no time \. out all day Change/)
+  // Card 3 was a wrong pick two days ago: today it is an ordinary card with the three buttons, and it is not set aside.
+  assert.deepEqual(buttons(html), ['Change', 'Change', 'Good pick, worked it', 'Good pick, no time', 'Wrong pick'])
+  assert.deepEqual([...asked[0].setAside], [], 'a wrong pick on an earlier day sets nobody aside today')
+  assert.doesNotMatch(words, /Marked a wrong pick today/)
+  assert.match(words, /Your verdicts, last 30 days: 2 good pick, worked it; 1 good pick, no time; 2 wrong pick \(1 already handled, 1 bad value\)\./)
+  assert.match(text(await page(ok([card(1)]), { state: 'ok', rows, capped: true })), /Older ones may be missing from these counts\./)
+})
+
+test('a lead marked a wrong pick today is asked to be set aside, and is listed apart with its verdict and Change', async () => {
+  const rows = [verdict(2, 'wrong'), verdict(4, 'worked'), verdict(4, 'wrong', { createdAt: new Date(Date.now() - 3600e3).toISOString() })]
+  const html = await page(ok([card(1), card(3)], [{ reason: 'wrong_pick', label: 'Marked a wrong pick today', count: 1 }], [], [card(2)]), { state: 'ok', rows, capped: false }), words = text(html)
+  assert.deepEqual([...asked[0].setAside], ['00000000-0000-4000-8000-000000000002'], 'only a verdict that still stands as wrong; lead 4 was changed to a good pick')
+  assert.equal(html.split('<dt>Why today</dt>').length - 1, 2, 'the lead set aside has no card')
+  assert.match(words, /Only 2 cleared every check today\./)
+  assert.match(html, /<h2>Marked a wrong pick today<\/h2>[^]*<a href="\/crm\/leads\/00000000-0000-4000-8000-000000000002">2 Invented Way, Testville, TN 37000<\/a>/)
+  assert.match(words, /Your verdict: Wrong pick: bad value \. Change Set aside for today only\. The next lead that cleared every check took each one's place, when there was one\. Tomorrow these are ranked like any other lead\./)
+  assert.match(words, /Passed over today Marked a wrong pick today 1/)
+  assert.doesNotMatch(html, /href="(tel|sms|mailto):|<form|\(\d{3}\) \d{3}-\d{4}/)
 })
 
 test('the page is behind the CRM login and first in the menu', () => {

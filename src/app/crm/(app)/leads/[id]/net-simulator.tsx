@@ -52,14 +52,14 @@ export function NetSimulatorCard({ sim }: { sim: Simulation }) {
   const owed = sim.owed
   return (
     <section className="crm-card">
-      <div className="crm-card-head"><h2>Net to the owner, three paths</h2><span className="spacer" /><span className={`pill ${TONE[sim.verdict.key]}`}>{LABEL[sim.verdict.key]}</span></div>
+      <div className="crm-card-head"><h2>Net to the owner, three paths</h2><span className="spacer" />{sim.loanWorkedOut ? <span className="pill">Loan balance estimated</span> : null}<span className={`pill ${TONE[sim.verdict.key]}`}>{LABEL[sim.verdict.key]}</span></div>
       <div className="crm-card-body" style={{ display: "grid", gap: 12, fontSize: 13 }}>
         <div className="crm-muted">{INTERNAL_NOTE}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16 }}>
           {sim.paths.map((p) => <Path key={p.key} path={p} />)}
         </div>
         <div>{sim.verdict.text}</div>
-        <div><strong>Owed:</strong> {owed ? (round(owed.low) === round(owed.high) ? money(owed.low) : `${money(owed.low)} to ${money(owed.high)}`) : "not on file"}. <strong>Weakest input:</strong> {sim.weakest}</div>
+        <div><strong>Owed:</strong> {owed ? (round(owed.low) === round(owed.high) ? money(owed.low) : `${money(owed.low)} to ${money(owed.high)}`) : "not on file"}{sim.loanWorkedOut ? " (an estimate from the original loan, not a balance on file)" : ""}. <strong>Weakest input:</strong> {sim.weakest}</div>
         {sim.timing.map((t) => <div key={t} className="crm-muted">{t}</div>)}
         <div style={{ display: "grid", gap: 4 }}>
           <div className="crm-section-label">What this rests on</div>
@@ -107,9 +107,9 @@ export async function NetSimulatorBody({ data, sale }: { data: LeadData; sale: s
     lead: { property_value: lead.property_value ?? opp?.property_value ?? null, property_value_source: lead.property_value_source, raw_payload: lead.raw_payload },
     meta, others: (others ?? []).map((o) => o.property_value), othersUnread: others === null,
   })
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date())
   const sim = simulate({
-    value: range, ...debtsFor(lead, meta), saleDate: sale, county: lead.county,
-    today: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date()),
+    value: range, ...debtsFor(lead, meta, { today, value: range.best }), saleDate: sale, county: lead.county, today,
     firm: firmRatio(AUCTION_FIRMS, lead.county), localSales: local,
   })
   return <NetSimulatorCard sim={sim} />

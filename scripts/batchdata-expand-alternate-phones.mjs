@@ -26,6 +26,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { createClient } from "@supabase/supabase-js"
+import { recordLeadField } from "./record-lead-field.mjs"
 
 // ─────────────────── Env loading (matches sibling scripts) ────────────────────
 
@@ -281,19 +282,17 @@ async function main() {
           continue
         }
         // Provenance — record each alternate phone surfaced
-        try {
-          await supabase.from("lead_field_provenance").insert({
-            lead_id: lead.id,
-            field_name: "alternate_phones",
-            value: JSON.stringify(altPayload.map((p) => p.number)),
-            source: "batchdata_skiptrace_alt_expansion",
-            confidence: 0.8,
-            metadata: {
-              count: altPayload.length,
-              script: "batchdata-expand-alternate-phones",
-            },
-          })
-        } catch {}
+        await recordLeadField(supabase, {
+          lead_id: lead.id,
+          field_name: "alternate_phones",
+          value: JSON.stringify(altPayload.map((p) => p.number)),
+          source: "batchdata_skiptrace_alt_expansion",
+          confidence: 0.8,
+          metadata: {
+            count: altPayload.length,
+            script: "batchdata-expand-alternate-phones",
+          },
+        })
       }
       foundAlts++
       totalAltPhonesAdded += altPayload.length
