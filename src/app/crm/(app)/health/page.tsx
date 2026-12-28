@@ -2,6 +2,7 @@
 // source, and what blocks the rest (lead_quality_daily, refreshed nightly
 // at 03:30 UTC by pg_cron).
 
+import { requireCrmSession } from "@/lib/crm-session"
 import { Suspense } from "react"
 import { ForeclosureScorecard } from "@/app/crm/sale-results"
 import { BackupStatus } from "@/app/crm/backup-status"
@@ -24,6 +25,7 @@ const REASONS: Record<string, string> = {
 }
 
 export default async function HealthPage() {
+  await requireCrmSession()
   let day: string | null = null
   let rows: Row[] = []
   const prev = new Map<string, number>()

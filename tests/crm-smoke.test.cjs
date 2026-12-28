@@ -2,7 +2,7 @@
 // real data functions over one seeded in-memory database (crm-smoke-seed.cjs).
 // Only the edges are stand-ins (crm-smoke-helper.cjs). Each failure names the
 // page and the seeded state. Where a rule comes from is said beside it.
-const test = require('node:test'), assert = require('node:assert/strict')
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript')
 const { site, render, database, words, Redirect, NotFound, React } = require('./crm-smoke-helper.cjs')
 const { tables, LEAD, NAMES, STATE, FIRM, PRIVATE, routedMonth } = require('./crm-smoke-seed.cjs')
 
@@ -16,7 +16,7 @@ async function show(page, { props = page.props ?? {}, session = 'valid', failing
   const s = site({ db: db.client, session })
   const promised = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, Promise.resolve(v)]))
   let element = React.createElement(s.get(`@/app/crm/${page.file}`).default, { params: Promise.resolve({}), searchParams: Promise.resolve({}), ...promised })
-  // A page under (app) has no session check of its own: on a full page load the layout above it decides.
+  // On a full page load the (app) layout sits above the page; `alone` renders the page without it.
   if (page.app && !alone) element = React.createElement(s.get('@/app/crm/(app)/layout').default, null, element)
   element = React.createElement(s.get('@/app/crm/layout').default, null, element)
   try {
@@ -406,18 +406,40 @@ test('every page was rendered through the loader, with no module stubbed by hand
     'src/app/crm/(app)/layout.tsx', 'src/app/crm/(app)/leads/[id]/routing-card.tsx', 'src/app/crm/(app)/leads/[id]/outcome-log.tsx', 'src/app/crm/(app)/leads/[id]/proof-heirs.tsx']) assert.ok(loaded.includes(real), `${real} was not loaded`)
 })
 
-// ---- Known failures ---------------------------------------------------------
-// Each of these fails today. They are written as the rule that should hold and
-// marked todo, so the suite stays green and the gap stays on the record. Fixing
-// product code is outside this file's job.
+// ---- Each page checks the session itself -----------------------------------
 
-test('KNOWN: a page under (app) checks the session itself before it reads anything', { todo: 'Only (app)/layout.tsx checks the session. Rendered without it, as Next can do on a client navigation, each page reads the database signed out.' }, async () => {
-  const read = []
-  for (const page of PAGES.filter((p) => p.app)) {
-    const r = await show(page, { props: page.props, session: 'none', alone: true })
-    if (r.db.calls.length) read.push(`${page.path} (${r.db.calls.length} reads${r.error ? '' : ', rendered'})`)
+// Every page file under (app), found by listing the directory: a new page is held to the rule without being named here.
+const APP_DIR = path.join(__dirname, '..', 'src', 'app', 'crm', '(app)')
+const pageFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? pageFiles(path.join(dir, e.name)) : e.name === 'page.tsx' ? [path.join(dir, e.name)] : []))
+const APP_PAGES = pageFiles(APP_DIR).map((full) => {
+  const file = `(app)/${path.relative(APP_DIR, full).replace(/\\/g, '/').replace(/\.tsx$/, '')}`
+  const params = Object.fromEntries([...file.matchAll(/\[(?:\.\.\.)?(\w+)\]/g)].map((m) => [m[1], 'placeholder']))
+  return { full, file, path: `/crm/${file}`, app: true, props: { params } }
+})
+/** The first statement of the page's default export, as written. */
+function firstStatement(full) {
+  const src = ts.createSourceFile(full, fs.readFileSync(full, 'utf8'), ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX)
+  const page = src.statements.find((s) => ts.isFunctionDeclaration(s) && s.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword))
+  return page?.body?.statements[0]?.getText(src) ?? null
+}
+
+test('a page under (app) checks the session itself before it reads anything', async () => {
+  assert.ok(APP_PAGES.length >= 24, `found only ${APP_PAGES.length} pages under (app)`)
+  // Each page the signed-in tests above render is one of the files found here.
+  for (const page of PAGES.filter((p) => p.app)) assert.ok(APP_PAGES.some((a) => a.file === page.file), `${page.file} was not found by listing (app)`)
+  const unchecked = [], read = []
+  for (const page of APP_PAGES) {
+    // As written: the check is the first thing the page does (src/lib/crm-session.ts).
+    if (firstStatement(page.full) !== 'await requireCrmSession()') unchecked.push(page.path)
+    // As run: the page alone, with no layout above it, as Next can render it on a client navigation.
+    for (const session of ['none', 'forged']) {
+      const r = await show(page, { session, alone: true })
+      if (!(r.error instanceof Redirect) || r.error.to !== '/crm/login') read.push(`${page.path} [${session} session]: ${r.error ? r.error.message : 'rendered'}`)
+      else if (r.db.calls.length || r.s.network.length) read.push(`${page.path} [${session} session]: ${r.db.calls.length} database reads, ${r.s.network.length} network tries before the redirect`)
+    }
   }
-  assert.deepEqual(read, [], 'pages that read the database with no session')
+  assert.deepEqual(unchecked, [], 'pages whose first statement is not "await requireCrmSession()"')
+  assert.deepEqual(read, [], 'pages that did not send a signed-out visitor to /crm/login before reading anything')
 })
 
 test('/crm/leads/[id] offers no Call, Email or Letter on a do-not-call lead or a house that opted out', async () => {

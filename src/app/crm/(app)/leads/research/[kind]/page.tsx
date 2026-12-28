@@ -1,3 +1,4 @@
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Head } from "@/app/crm/ui"
@@ -7,6 +8,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin"
 export const dynamic = "force-dynamic"
 
 export default async function ResearchPage({params}: {params: Promise<{kind: string}>}) {
+  await requireCrmSession()
   const {kind} = await params
   if (kind !== "church" && kind !== "receiver") notFound()
   if (!supabaseAdmin) throw new Error("Database unavailable")

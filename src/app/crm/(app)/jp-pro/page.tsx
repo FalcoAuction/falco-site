@@ -1,6 +1,7 @@
 // JP Pro jobs: who to call today, and every lead as a card. Patrick books the
 // visit, JP prices and does the work.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { KINDS, isDue, isKind, isOpen, startHere, todayCentral, type JpLead } from "@/lib/jp-pro"
 import { jpLeads } from "@/lib/jp-pro-server"
@@ -23,6 +24,7 @@ const SHOW = {
 type Show = keyof typeof SHOW
 
 export default async function JpProPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireCrmSession()
   const sp = await searchParams
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k][0] : sp[k]) ?? ""
   const leads = await jpLeads()

@@ -1,0 +1,43 @@
+name: Signed-out Sweep
+
+# Asks the live site for every signed-in CRM page with no session and fails
+# unless each answer is a redirect to the sign-in page with next to no body.
+# Runs after each production deploy and once a day. GET requests only, no
+# secrets, and it prints paths, status codes and byte counts, never a body.
+# See scripts/signed-out-sweep.cjs.
+
+on:
+  deployment_status:
+  schedule:
+    # 11:23 UTC, early morning Central.
+    - cron: "23 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signed-out-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    # A deploy event counts only when a production deploy has finished well.
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' &&
+       startsWith(github.event.deployment.environment, 'Production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Node built-ins only, so nothing is installed.
+      - name: Sweep the live site signed out
+        run: node scripts/signed-out-sweep.cjs https://falco.llc

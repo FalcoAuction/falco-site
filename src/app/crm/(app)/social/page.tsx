@@ -11,6 +11,7 @@
 //            only went to Facebook), read fresh on each load because Meta's
 //            file URLs expire.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { type MediaLink, checkConnection, fbMediaLinks, igMediaLinks, metaConfig, metaMissingEnv } from "@/lib/meta"
 import type { SocialInteraction, SocialPost } from "@/lib/social"
@@ -48,6 +49,7 @@ function Media({ video, image, link, label }: { video: string | null; image: str
 }
 
 export default async function SocialPage() {
+  await requireCrmSession()
   const cfg = metaConfig()
   const missing = metaMissingEnv()
   const db = supabaseAdmin

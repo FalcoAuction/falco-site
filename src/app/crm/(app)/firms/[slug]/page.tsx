@@ -3,6 +3,7 @@
 // table, note, source and method sits in one collapsed "All details" block.
 // Nothing here is estimated; medians are taken over the deed-checked rows.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import { Suspense } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -123,6 +124,7 @@ function sourceLine(firm: AuctionFirm, researchedOn: string | null): string {
 }
 
 export default async function FirmPage({ params }: { params: Promise<{ slug: string }> }) {
+  await requireCrmSession()
   const { slug } = await params
   const firm = findFirm(slug)
   if (!firm) notFound()

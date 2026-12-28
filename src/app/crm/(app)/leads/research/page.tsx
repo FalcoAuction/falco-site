@@ -2,6 +2,7 @@
 // keeps a short tab row. Each queue holds records whose evidence is still
 // being checked; nothing here is cleared for owner contact.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { Head } from "@/app/crm/ui"
 
@@ -14,7 +15,8 @@ const QUEUES: { href: string; title: string; what: string }[] = [
   { href: "/crm/leads/chattanooga", title: "Chattanooga code research", what: "City code cases with the county parcel review." },
 ]
 
-export default function ResearchIndexPage() {
+export default async function ResearchIndexPage() {
+  await requireCrmSession()
   return (
     <>
       <Head title="Research" sub="Evidence still being checked. Nothing here is cleared for owner contact.">

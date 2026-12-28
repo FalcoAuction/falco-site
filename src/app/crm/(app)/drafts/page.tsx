@@ -3,6 +3,7 @@
 // then send, or Discard, through the shared approval path
 // (/api/crm/drafts/[id]). Numbers show as the last four digits only.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { maskPhone } from "@/lib/crm-calls"
 import { draftKind } from "@/lib/sms-draft-approval"
@@ -17,6 +18,7 @@ const KIND_LABEL = { call_follow_up: "Call follow-up", campaign: "Campaign", rep
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
 export default async function DraftsPage() {
+  await requireCrmSession()
   const drafts = await listPendingDrafts(LIMIT)
   const slugs = drafts.map((d) => d.listing_slug).filter((s): s is string => !!s)
   const [linked, leads] = await Promise.all([callFollowUpDraftIds(drafts.map((d) => d.id)), draftLeadLabels(slugs)])

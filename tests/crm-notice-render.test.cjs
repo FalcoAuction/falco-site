@@ -55,6 +55,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
     imports['@/lib/'+name]=load('src/lib/'+name+'.ts',imports)
   }
   imports['@/lib/crm-data']={...imports['@/lib/crm-data'],bucketCounts:()=>({assets:0,commercial:0}),mathSheetIdFor:()=>null}
+  imports['@/lib/crm-session']={requireCrmSession:async()=>{}}
   imports['@/app/crm/ui']=load('src/app/crm/ui.tsx',imports)
   Object.assign(imports,{'next/link':{default:({href,children})=>React.createElement('a',{href},children)},
     'next/navigation':{notFound:()=>assert.fail('Missing lead')},'@/app/crm/icons':{Icon:()=>null},

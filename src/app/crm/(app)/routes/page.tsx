@@ -3,6 +3,7 @@
 // reads and holds: src/lib/door-routes-server.ts. If any hold cannot be
 // checked the page shows the error and no stops.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { COUNTIES } from "@/app/foreclosure/county-list"
 import { MAX_STOPS, POOL, ROUTE_TYPES, RouteError, planRoute, type RoutePlan } from "@/lib/door-routes-server"
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
 export default async function RoutesPage({ searchParams }: { searchParams: Promise<{ county?: string; start?: string; type?: string; n?: string }> }) {
+  await requireCrmSession()
   const sp = await searchParams
   const county = COUNTIES.find((c) => c.county.toLowerCase() === sp.county)?.county.toLowerCase() ?? null
   const start = (sp.start ?? "").replace(/\s+/g, " ").trim().slice(0, 160) || null

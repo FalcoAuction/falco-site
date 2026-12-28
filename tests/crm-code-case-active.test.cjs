@@ -140,6 +140,7 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
 
   // Lead page.
   imports['@/lib/crm-data'] = { ...crm, mathSheetIdFor: () => assert.fail('a code case must not load a math sheet') }
+  imports['@/lib/crm-session'] = { requireCrmSession: async () => {} }
   imports['@/app/crm/ui'] = load('src/app/crm/ui.tsx', imports)
   Object.assign(imports, { 'next/link': { default: ({ href, children }) => React.createElement('a', { href }, children) },
     'next/navigation': { notFound: () => assert.fail('Missing lead') }, '@/app/crm/icons': { Icon: () => null },

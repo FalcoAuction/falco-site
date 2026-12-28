@@ -1,3 +1,4 @@
+import { requireCrmSession } from "@/lib/crm-session"
 import { pretraceGeneration } from "@/lib/pretrace-state"
 import { churchRecord, receiverRecord, EvidenceCard } from "@/app/crm/closure-receiver-record"
 import { postponedCalendar, probateNotice } from "@/lib/estate-trustee-notices"
@@ -55,6 +56,7 @@ export const dynamic = "force-dynamic"
 const fmtPhone = (d: string) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireCrmSession()
   const { id } = await params
   const data = await getLead(id)
   if (!data) notFound()

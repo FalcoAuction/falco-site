@@ -223,6 +223,7 @@ test('the plan page shows the error and no stops when a hold cannot be checked; 
   const im = { 'next/link': { default: ({ href, children }) => React.createElement('a', { href }, children) }, 'next/navigation': { redirect: () => { throw Error('login') } }, '@/lib/door-routes': lib, '@/lib/dialer-types': load('src/lib/dialer-types.ts'),
     '@/app/crm/visit-log': { VisitLog: ({ slug }) => React.createElement('i', null, slug) }, '@/app/foreclosure/county-list': { COUNTIES: [{ slug: 'davidson-county', county: 'Davidson' }] },
     '@/app/crm/leads/[id]/brief/print-button': { PrintButton: () => React.createElement('b', null, 'Print') }, '@/app/crm/crm.css': {}, '@/lib/admin-session': { readAdminSessionFromCookies: async () => im.session }, session: {} }
+  im['@/lib/crm-session'] = { requireCrmSession: async () => {} }
   im['@/app/crm/ui'] = load('src/app/crm/ui.tsx', im)
   im['@/app/crm/route-sheet'] = load('src/app/crm/route-sheet.tsx', im)
   const page = async (file, w, searchParams) => renderToStaticMarkup(await load(file, { ...im, '@/lib/door-routes-server': w }).default({ searchParams: Promise.resolve(searchParams) }))

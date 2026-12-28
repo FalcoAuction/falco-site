@@ -6,6 +6,7 @@
 // aside for the rest of that day and nothing more. The rules are in
 // src/lib/autopilot.ts.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { Head, titleCase } from "@/app/crm/ui"
 import { AUCTION_FIRMS } from "@/lib/auction-firms"
@@ -30,6 +31,7 @@ function listedAt(at: string, today: string): string {
 }
 
 export default async function TodaysFivePage() {
+  await requireCrmSession()
   const now = new Date(), today = centralDay(now)
   // One small read, by day: today's verdicts for the cards and the last 30 days for the footer.
   // Before its migration, or when it fails, the page shows no verdict buttons and is otherwise unchanged.

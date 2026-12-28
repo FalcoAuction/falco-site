@@ -1,3 +1,4 @@
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { Head } from "@/app/crm/ui"
 import { listMtJulietResearch } from "@/lib/mt-juliet-research"
@@ -5,6 +6,7 @@ import { listMtJulietResearch } from "@/lib/mt-juliet-research"
 export const dynamic = "force-dynamic"
 
 export default async function MtJulietResearchPage() {
+  await requireCrmSession()
   const rows = await listMtJulietResearch()
   return <>
     <Head title="Mt. Juliet complaint research"><Link href="/crm/leads">Back to leads</Link></Head>

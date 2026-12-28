@@ -1,3 +1,4 @@
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { Head } from "@/app/crm/ui"
 import { HearingRecord } from "@/app/crm/hearing-record"
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic"
 const route = "/crm/leads/knoxville"
 
 export default async function KnoxvilleResearchPage({searchParams}: {searchParams: Promise<{after?:string}>}) {
+  await requireCrmSession()
   const {after} = await searchParams
   const {rows, next} = await listKnoxvilleResearch(after)
   return <>

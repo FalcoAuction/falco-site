@@ -1,6 +1,7 @@
 // Today: what needs action now (Close's inbox idea). Callbacks due, sales
 // closing in, recent activity, and the health of the data behind it.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import { Suspense } from "react"
 import Link from "next/link"
 import { MissingOutcomes } from "./missing-outcomes"
@@ -16,6 +17,7 @@ import { Head, SalePill, StatusPill, compactMoney, relTime, shortDate, titleCase
 export const dynamic = "force-dynamic"
 
 export default async function TodayPage() {
+  await requireCrmSession()
   const [t, brain, problems] = await Promise.all([getToday(), getBrain(), readPipelineProblems()])
   const { ranking, notes } = brain
   const age = ranking ? brainAgeDays(ranking.day) : 0

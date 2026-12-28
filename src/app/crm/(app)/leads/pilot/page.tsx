@@ -1,3 +1,4 @@
+import { requireCrmSession } from "@/lib/crm-session"
 import { pretraceGeneration } from "@/lib/pretrace-state"
 import Link from "next/link"
 import { Head, money, titleCase } from "@/app/crm/ui"
@@ -41,6 +42,7 @@ async function routeCount(route: PilotRoute): Promise<number> {
 }
 
 export default async function PilotWorklist({ searchParams }: { searchParams: Promise<{ route?: string }> }) {
+  await requireCrmSession()
   const sp = await searchParams
   const route = ROUTES.includes(sp.route as PilotRoute) ? (sp.route as PilotRoute) : "first_trace_review"
   const [cards, counts] = await Promise.all([cardsFor(route), Promise.all(ROUTES.map(routeCount))])
