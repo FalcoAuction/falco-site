@@ -4,7 +4,7 @@
 // page and the seeded state. Where a rule comes from is said beside it.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript')
 const { site, render, database, words, Redirect, NotFound, React } = require('./crm-smoke-helper.cjs')
-const { tables, LEAD, NAMES, STATE, FIRM, PRIVATE, routedMonth } = require('./crm-smoke-seed.cjs')
+const { tables, answers, LEAD, NAMES, STATE, FIRM, PRIVATE, routedMonth } = require('./crm-smoke-seed.cjs')
 
 const NOW = new Date()
 const { standInDatabase } = site().get('@/lib/gate-check-db')
@@ -12,7 +12,7 @@ const FIRMS = site().get('@/lib/auction-firms').AUCTION_FIRMS
 
 /** One request: a fresh copy of the site over a fresh copy of the seeded database. */
 async function show(page, { props = page.props ?? {}, session = 'valid', failing = null, seed = {}, alone = false } = {}) {
-  const db = database(standInDatabase, tables(NOW, seed), failing)
+  const db = database(standInDatabase, tables(NOW, seed), failing, answers(NOW))
   const s = site({ db: db.client, session })
   const promised = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, Promise.resolve(v)]))
   let element = React.createElement(s.get(`@/app/crm/${page.file}`).default, { params: Promise.resolve({}), searchParams: Promise.resolve({}), ...promised })
@@ -387,6 +387,17 @@ test('/crm/health: the snapshot, source timing and the backup line', async () =>
   assert.equal(down.error, undefined, `/crm/health [run history unreadable]: ${down.error?.stack}`)
   assert.match(down.text, /Database backup weekly, Sundays 2am Central Not available yet\./, '/crm/health [run history unreadable]')
   assert.doesNotMatch(down.text, /No backup has run yet|restore check passed/, '/crm/health [run history unreadable]')
+  // access-log-card.tsx: refusals, who they came from, where, and the last sign-ins, in Central time.
+  assert.match(r.text, /CRM access refusals kept 90 days, sign-ins 30 Refused requests: 3 in the last 24 hours, 12 in the last 7 days\. From 1 client in 24 hours, 4 different clients in 7 days\. Last one \w+ \d+, \d+:\d\d [AP]M\./, `${at}: access log`)
+  assert.match(r.text, /Most refused, 7 days: \/crm\/leads \(7\), \/api\/crm\/calls \(5\)\. Last sign-ins: \w+ \d+, \d+:\d\d [AP]M; \w+ \d+, \d+:\d\d [AP]M\. 1 client signed in over 7 days\./, `${at}: access log`)
+  assert.ok(r.db.calls.includes('rpc crm_access_summary'), `${at}: the card asks once, through the summary function`)
+  // Before the migration the function is missing: the card says so and never reads as "nothing was refused".
+  const early = await show(P.health, { failing: 'rpc crm_access_summary' })
+  assert.equal(early.error, undefined, `/crm/health [access log not migrated]: ${early.error?.stack}`)
+  assert.deepEqual(early.errors.map((e) => e.message), [], '/crm/health [access log not migrated]')
+  assert.match(early.text, /CRM access refusals kept 90 days, sign-ins 30 Not available yet\./, '/crm/health [access log not migrated]')
+  assert.doesNotMatch(early.text, /Refused requests|Nothing recorded/, '/crm/health [access log not migrated]')
+  assert.match(early.text, /Last backup \w+ \d+: 41 tables/, '/crm/health [access log not migrated]: the rest of the page is unchanged')
 })
 
 test('/crm/social: the queued post, and that nothing will post while Meta is not connected', async () => {
