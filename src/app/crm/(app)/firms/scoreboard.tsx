@@ -6,7 +6,7 @@
 import Link from "next/link"
 import { AUCTION_FIRMS } from "@/lib/auction-firms"
 import { buildScoreboard, pct, standingLine, RULES, SCOREBOARD_TYPE, WEAKNESS, MIN_SALES_FOR_MIDDLE_HALF, type Confidence, type ScoreFirm, type ScoreRow } from "@/lib/auction-firms/scoreboard"
-import { basisLine, likeWithLike } from "@/lib/auction-firms/premium-basis"
+import { basisLine, basisSource, likeWithLike } from "@/lib/auction-firms/premium-basis"
 import { RowLink } from "@/app/crm/row-link"
 
 type Firm = ScoreFirm & { trackRecord?: (ScoreFirm["trackRecord"] & { built_on?: string }) | null }
@@ -65,8 +65,8 @@ export function FirmScoreboard({ firms = AUCTION_FIRMS as Firm[] }: { firms?: Fi
         {built ? ` Deed checks built ${fullDate(built)}; sales since then are not in it.` : ""}
         {rows.some((r) => bases[r.slug]) ? (
           <div style={{ marginTop: 8 }}>
-            <div>What the recorded prices are, worked out from the prices themselves. {note}</div>
-            {rows.map((r) => (bases[r.slug] ? <div key={r.slug}>{r.name}: {basisLine(bases[r.slug])}</div> : null))}
+            <div>What the recorded prices are: from the auction terms kept with each sale where enough are on file, otherwise worked out from the prices themselves. {note}</div>
+            {rows.map((r) => (bases[r.slug] ? <div key={r.slug}>{r.name}: {basisLine(bases[r.slug])} {basisSource(bases[r.slug])}</div> : null))}
           </div>
         ) : null}
       </div>
@@ -82,7 +82,7 @@ export function FirmStanding({ slug, firms = AUCTION_FIRMS as Firm[] }: { slug: 
     <div className="crm-note">
       Scoreboard. {line} <Link href="/crm/firms">See all firms</Link>
       <div className="crm-faint" style={{ fontSize: 12, marginTop: 4 }}>{WEAKNESS}</div>
-      {bases[slug] ? <div className="crm-faint" style={{ fontSize: 12, marginTop: 4 }}>{basisLine(bases[slug])} {note}</div> : null}
+      {bases[slug] ? <div className="crm-faint" style={{ fontSize: 12, marginTop: 4 }}>{basisLine(bases[slug])} {basisSource(bases[slug])} {note}</div> : null}
     </div>
   )
 }

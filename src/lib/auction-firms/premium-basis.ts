@@ -44,6 +44,30 @@
 // The two kinds of evidence must not contradict each other. Anything short of
 // that is "cannot tell": a wrong confident answer is worse than none.
 //
+// C. Stated terms. A sale can carry what its own auction terms said
+//    (premium-terms.ts reads them when the sale is recorded): the premium as a
+//    percent, and whether the sale price is the bid or the bid plus the
+//    premium. That is read, not inferred, so it goes first when there is
+//    enough of it. A sale counts as stated only when its terms settle the
+//    question: "no buyer's premium" (the price is the bid), or one flat
+//    percent that the terms say is part of the contract or sale price. A bare
+//    "10% buyer's premium", a tiered or capped premium, or a note that the
+//    published figure leaves the premium out does not count either way.
+//    The threshold, and why:
+//      - MIN_STATED_SALES (8): the same floor as the pairs, the other direct
+//        evidence. Fewer could all be one unusual month.
+//      - STATED_SHARE (half of the recorded prices): the answer is applied to
+//        the firm's median over every sale, and a median is set by the
+//        majority. Terms read on a few recent sales say nothing about the
+//        older ones the median still rests on.
+//      - STATED_AGREE (9 in 10 the same): terms are read, so they do not
+//        scatter by chance. Less agreement means the firm really sells on
+//        mixed terms and no one answer fits.
+//    The terms say what the contract price is; that the deed records the
+//    contract price is still an assumption. So when the prices themselves
+//    give a confident answer that differs, the result is "cannot tell", not
+//    the stated one. With no stated terms on any sale nothing here changes.
+//
 // Limits: the detector sees every property type together and gives one answer
 // per firm; a premium that is not on the list is never found; and the source
 // drops deeds more than 10% from the published result, so a premium above 10%
@@ -75,9 +99,20 @@ const SLACK = 0.5
 
 // ---- Types -----------------------------------------------------------------
 
-export type BasisSale = { deed_price?: number | null; published_result?: number | null }
+/** Fewer sales with stated terms than this: the stated terms give no answer. */
+export const MIN_STATED_SALES = 8
+/** Stated sales must also be this share of the sales with a recorded price. */
+export const STATED_SHARE = 0.5
+/** And this share of them must say the same thing. */
+export const STATED_AGREE = 0.9
+
+export type BasisSale = {
+  deed_price?: number | null; published_result?: number | null
+  /** What the sale's own terms said, when they were read (premium-terms.ts). */
+  stated_premium_pct?: number | null; stated_price_basis?: string | null
+}
 export type BasisVerdict = "includes" | "excludes" | "cannot_tell"
-export type BasisEvidence = "pairs" | "fingerprint" | "none"
+export type BasisEvidence = "stated" | "pairs" | "fingerprint" | "none"
 
 export type PremiumBasis = {
   verdict: BasisVerdict
@@ -105,8 +140,18 @@ export type PremiumBasis = {
   /** The premium (percent) most pairs sit at, and how many. */
   pairPct: number
   pairsAtPremium: number
-  /** The binomial p-value behind the verdict, after the Bonferroni split. Null with no verdict. */
+  /** The binomial p-value behind the verdict, after the Bonferroni split. Null with no verdict, and for stated terms. */
   pValue: number | null
+  /** Of n: sales whose own terms settle the question. */
+  stated: number
+  /** Of stated: sales that say the most common thing. */
+  statedAgree: number
+  /** How many stated sales it takes for this firm before they are used. */
+  statedNeeded: number
+  /** What most stated sales say: the premium in percent, 0 for "the price is the bid". */
+  statedPct: number
+  /** Stated terms were enough to use, and the prices confidently said otherwise. */
+  statedClash: boolean
 }
 
 // ---- Arithmetic ------------------------------------------------------------
@@ -188,15 +233,42 @@ export function detectPremiumBasis(sales: BasisSale[]): PremiumBasis {
     : print.verdict !== "cannot_tell" ? { ...print, evidence: "fingerprint" }
     : { ...NOTHING, evidence: "none" }
   const enough = n >= MIN_FINGERPRINT_SALES || ratios.length >= MIN_PAIRS
+  const shared = {
+    n, roundAsRecorded, bestPct: best.pct, roundAfter: best.hits, onlyAfter: best.hits - both, onlyAsRecorded: roundAsRecorded - both,
+    pairs: ratios.length, pairsEqual, pairPct: pairBest.pct, pairsAtPremium: pairBest.hits,
+  }
+
+  // C. Stated terms, sale by sale. Only sales with a recorded price count.
+  const votes = new Map<number, number>() // premium in percent (0: the price is the bid) -> sales
+  for (const sale of sales) {
+    if (price(sale.deed_price) == null) continue
+    const pct = sale.stated_premium_pct
+    if (typeof pct !== "number" || !Number.isFinite(pct) || pct < 0) continue
+    if (pct === 0 ? sale.stated_price_basis === "contract" : sale.stated_price_basis !== "contract") continue
+    votes.set(pct, (votes.get(pct) ?? 0) + 1)
+  }
+  const stated = [...votes.values()].reduce((a, b) => a + b, 0)
+  const top = [...votes].sort((a, b) => b[1] - a[1])[0] ?? [0, 0]
+  const counts = { stated, statedAgree: top[1], statedNeeded: Math.max(MIN_STATED_SALES, Math.ceil(STATED_SHARE * n)), statedPct: top[0] }
+  if (stated >= counts.statedNeeded && top[1] >= STATED_AGREE * stated) {
+    const said: Side = top[0] > 0 ? { verdict: "includes", pct: top[0], pValue: null } : { verdict: "excludes", pct: 0, pValue: null }
+    // The prices are still looked at. A confident answer from them that differs is not overruled.
+    const differs = won.verdict !== "cannot_tell" && (won.verdict !== said.verdict || won.pct !== said.pct)
+    return {
+      verdict: differs ? "cannot_tell" : said.verdict,
+      premium: !differs && said.verdict === "includes" ? said.pct / 100 : null,
+      evidence: differs ? "none" : "stated",
+      reason: differs ? "the checks disagree" : null,
+      ...shared, pValue: null, ...counts, statedClash: differs,
+    }
+  }
 
   return {
     verdict: won.verdict,
     premium: won.verdict === "includes" ? won.pct / 100 : null,
     evidence: won.evidence,
     reason: won.verdict !== "cannot_tell" ? null : clash ? "the checks disagree" : enough ? "no clear pattern" : "too few sales",
-    n, roundAsRecorded, bestPct: best.pct, roundAfter: best.hits, onlyAfter: best.hits - both, onlyAsRecorded: roundAsRecorded - both,
-    pairs: ratios.length, pairsEqual, pairPct: pairBest.pct, pairsAtPremium: pairBest.hits,
-    pValue: won.pValue,
+    ...shared, pValue: won.pValue, ...counts, statedClash: false,
   }
 }
 
@@ -211,6 +283,10 @@ const dollars = (v: number) => "$" + v.toLocaleString("en-US")
 export function basisCounts(b: PremiumBasis, rate = true): string {
   const pct = Math.round((b.premium ?? 0) * 100)
   const a = (p: number) => (rate ? `a ${p}% premium` : "the premium")
+  const terms = `the auction terms stated on ${b.statedAgree} of ${b.n} sale${s(b.n)} say`
+  const inPrice = (p: number) => (p > 0 ? `${rate ? `a ${p}% buyer's premium` : "the buyer's premium"} is part of the sale price` : "there is no buyer's premium")
+  if (b.evidence === "stated") return `${terms} ${inPrice(pct)}`
+  if (b.statedClash) return `${terms} ${inPrice(b.statedPct)}, but the recorded prices themselves point the other way`
   if (b.verdict === "includes" && b.evidence === "pairs") return `${b.pairsAtPremium} of ${b.pairs} recorded prices that have a published result beside them are ${rate ? `${pct}%` : "the same share"} above it`
   if (b.verdict === "includes") return `${b.roundAfter} of ${b.n} recorded prices are a round bid once ${a(pct)} is removed, ${b.onlyAfter} of them round only that way, against ${b.onlyAsRecorded} round only as recorded`
   if (b.verdict === "excludes") return `${b.roundAsRecorded} of ${b.n} recorded prices are a round bid as recorded, and ${b.roundAfter} come out round after removing a premium`
@@ -223,6 +299,9 @@ export function basisCounts(b: PremiumBasis, rate = true): string {
 export function basisLine(b: PremiumBasis): string {
   const pct = Math.round((b.premium ?? 0) * 100)
   const step = `Round means a multiple of ${dollars(ROUND_STEP)}.`
+  if (b.evidence === "stated") return b.verdict === "includes"
+    ? `Recorded prices are taken to include a ${pct}% buyer's premium: ${basisCounts(b)}.`
+    : `Recorded prices are taken to be the bid, with no buyer's premium in them: ${basisCounts(b)}.`
   if (b.verdict === "includes") {
     // Equal pairs beside a premium in the prices: the firm publishes the same figure.
     const same = b.evidence === "fingerprint" && b.pairs > 0 && b.pairsEqual >= MAJORITY * b.pairs ? ` The firm's published results are the same figures (${b.pairsEqual} of ${b.pairs}), so they hold the premium too.` : ""
@@ -231,6 +310,19 @@ export function basisLine(b: PremiumBasis): string {
   if (b.verdict === "excludes") return `Recorded prices appear to be the bid, with no buyer's premium in them: ${basisCounts(b)}. ${step}`
   if (b.reason === "too few sales") return `Cannot tell from ${b.n} sale${s(b.n)} whether the recorded prices include a buyer's premium (${MIN_FINGERPRINT_SALES} are needed).`
   return `Cannot tell whether the recorded prices include a buyer's premium: ${basisCounts(b)}.`
+}
+
+/** Which evidence the verdict rests on, for the firm page and the board:
+ *  "Stated on N of M sales." or "Estimated from prices.", with how far the
+ *  stated terms are from being used. */
+export function basisSource(b: PremiumBasis): string {
+  const of = `${b.n} sale${s(b.n)}`
+  if (b.evidence === "stated") return `Stated on ${b.statedAgree} of ${of}.`
+  if (b.statedClash) return `Stated on ${b.statedAgree} of ${of}, and the prices disagree, so neither is used.`
+  const from = b.verdict === "cannot_tell" ? "Not settled by the prices." : "Estimated from prices."
+  if (!b.stated) return `${from} No sale has its auction terms on file.`
+  if (b.stated < b.statedNeeded) return `${from} Auction terms are stated on ${b.stated} of ${of}; ${b.statedNeeded} are needed before they are used.`
+  return `${from} Auction terms are stated on ${b.stated} of ${of}, but only ${b.statedAgree} say the same thing, so they are not used.`
 }
 
 // ---- Comparing firms like with like -----------------------------------------
