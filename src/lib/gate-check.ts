@@ -200,6 +200,10 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     expect(on("clean"), "Today's five: the clean lead is missing.")
     for (const n of ["flagged", "logged", "stop", "optedOut", "probate", "notice", "mackie", "bankruptcy", "twin", "twinOptedOut", "lot", "lotOptedOut", "closed", "passed", "elapsed", "rejected"] as const) expect(!on(n), `Today's five: ${says(n)} was not held.`)
     expect(picks.every((p) => p.action !== "call_owner" || p.canCall), "Today's five: a call was offered where the call rules do not allow one.")
+    // Marking a lead a wrong pick sets it aside. That must not be a way around a hold: the same leads clear, and no others.
+    const marked = await todaysFive(now, { max: NAMES.length, setAside: new Set(NAMES.map(idOf)) })
+    if (!marked.ok) throw new Error(marked.error)
+    expect(marked.picks.length === 0 && marked.aside.map((p) => p.id).sort().join() === picks.map((p) => p.id).sort().join(), "Today's five: a lead marked a wrong pick was shown without clearing the same checks.")
   })
 
   await run("Promotion", null, async () => {

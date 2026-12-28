@@ -12,6 +12,9 @@
 //     leads about to be shown, just before the call gate is asked.
 //   - A check that cannot be read stops the page. It never shortens the list.
 //   - The list is never padded. Fewer than five says why, by count.
+//   - A lead the operator marked a wrong pick today is set aside for the rest
+//     of that day and the next lead that clears every check takes its place.
+//     It still has to clear every check to be shown as set aside.
 //   - Every sentence is built from fixed phrases and facts on file. Nothing
 //     here is written by a model, and nothing here sends, dials or mails.
 
@@ -45,7 +48,7 @@ export const OPT_OUT_BATCH = 10
 
 // ---- Types -----------------------------------------------------------------
 
-export type Reason = "rejected" | "opt_out" | "hold" | "research" | "elapsed" | "bankruptcy" | "sale_passed" | "closed" | "worked"
+export type Reason = "rejected" | "opt_out" | "hold" | "research" | "elapsed" | "bankruptcy" | "sale_passed" | "closed" | "worked" | "wrong_pick"
   | "same_house" | "unchecked" | "not_reached" | "lower"
 /** In the order the page lists them. */
 export const REASON_LABEL: Record<Reason, string> = {
@@ -58,6 +61,7 @@ export const REASON_LABEL: Record<Reason, string> = {
   sale_passed: "Sale date has passed",
   closed: "Already closed",
   worked: "Worked in the last " + WORKED_DAYS + " days, or its follow-up date has not come",
+  wrong_pick: "Marked a wrong pick today",
   same_house: "Another record of a house already counted",
   unchecked: "Could not be checked right now",
   not_reached: "Not checked today: below the first " + POOL_SIZE + " candidates",
@@ -112,7 +116,12 @@ export const ACTION_LABEL: Record<ActionKey, string> = {
 }
 /** What the opt-out records and the call gate (crm-call-target.ts) said about a lead that cleared every other check. */
 export type CallCheck = { ok: true; canCall: boolean } | { ok: false; reason: "hold" | "opt_out" | "unchecked" }
-export type Pick_ = { id: string; rank: number; days: number | null; reason: string; weakest: string; action: ActionKey; actionLabel: string; canCall: boolean }
+/** What decided a card, in buckets, so a verdict on the pick (today-feedback.ts) can be read later without working them out again. */
+export const SALE_WINDOWS = ["in_window", "later", "none", "too_close"] as const
+export const PROOF_LEVELS = ["owner_and_address", "owner_only", "address_only", "neither"] as const
+export const VALUE_FLAGS = ["sound", "flagged", "none"] as const
+export type CardFacts = { saleWindow: (typeof SALE_WINDOWS)[number]; proof: (typeof PROOF_LEVELS)[number]; value: (typeof VALUE_FLAGS)[number] }
+export type Pick_ = { id: string; rank: number; days: number | null; reason: string; weakest: string; action: ActionKey; actionLabel: string; canCall: boolean; facts: CardFacts }
 
 // ---- Dates -----------------------------------------------------------------
 
@@ -187,6 +196,16 @@ export function shortlist<T extends RowFacts>(rows: T[], today: string, now: Dat
 const proven = (d: Detail) => d.owner === "county" && d.addressConfirmed
 const valueSound = (d: Detail) => d.value.sources > 0 && !d.value.check
 
+/** The three things the order below turns on, as buckets. */
+export function cardFacts(d: Detail, days: number | null): CardFacts {
+  const owner = d.owner === "county"
+  return {
+    saleWindow: SALE_WINDOWS[saleTier(days)],
+    proof: owner && d.addressConfirmed ? "owner_and_address" : owner ? "owner_only" : d.addressConfirmed ? "address_only" : "neither",
+    value: !d.value.sources ? "none" : d.value.check ? "flagged" : "sound",
+  }
+}
+
 /** Everyone who clears every check, best first, one per house. The order:
  *  sale window, then proof (owner and address confirmed), then a value that is
  *  on file and not flagged, then rank. */
@@ -258,17 +277,22 @@ export function nextStep(d: Detail, canCall: boolean): { weakest: string; action
 /** Walks the qualified list in order and asks `verify` (opt-outs, then the call
  *  gate) about each one until `max` stand. A lead it holds is dropped and the
  *  next one takes its place. A `verify` that throws stops the whole walk: the
- *  caller must then show nothing. */
-export async function pickVerified(qualified: Qualified[], verify: (id: string) => Promise<CallCheck>, max = MAX_PICKS): Promise<{ picks: Pick_[]; passed: Passed[] }> {
-  const picks: Pick_[] = [], passed: Passed[] = []
+ *  caller must then show nothing.
+ *  A lead in `setAside` (marked a wrong pick today) goes through the same
+ *  `verify` and then to `aside`, not to the picks, so the next lead in line
+ *  takes its place. It never counts toward `max`. */
+export async function pickVerified(qualified: Qualified[], verify: (id: string) => Promise<CallCheck>, max = MAX_PICKS, setAside: ReadonlySet<string> = new Set()): Promise<{ picks: Pick_[]; aside: Pick_[]; passed: Passed[] }> {
+  const picks: Pick_[] = [], aside: Pick_[] = [], passed: Passed[] = []
   for (const q of qualified) {
-    if (picks.length >= max) { passed.push({ id: q.id, reason: "lower" }); continue }
+    const wrong = setAside.has(q.id)
+    if (!wrong && picks.length >= max) { passed.push({ id: q.id, reason: "lower" }); continue }
     const check = await verify(q.id)
     if (!check.ok) { passed.push({ id: q.id, reason: check.reason }); continue }
     const step = nextStep(q.detail, check.canCall)
-    picks.push({ id: q.id, rank: q.rank, days: q.days, reason: reasonLine(q), weakest: step.weakest, action: step.action, actionLabel: ACTION_LABEL[step.action], canCall: check.canCall })
+    const pick: Pick_ = { id: q.id, rank: q.rank, days: q.days, reason: reasonLine(q), weakest: step.weakest, action: step.action, actionLabel: ACTION_LABEL[step.action], canCall: check.canCall, facts: cardFacts(q.detail, q.days) }
+    if (wrong) { aside.push(pick); passed.push({ id: q.id, reason: "wrong_pick" }) } else picks.push(pick)
   }
-  return { picks, passed }
+  return { picks, aside, passed }
 }
 
 /** "Passed over today", by reason, in the order of REASON_LABEL. */
