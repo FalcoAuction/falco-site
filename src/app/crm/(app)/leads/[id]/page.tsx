@@ -35,8 +35,8 @@ import { loadHomeownerSnapshot } from "@/app/crm/math-sheet/[id]/load-snapshot"
 import { ContentsForm } from "./contents-form"
 import { CallButton } from "./call-actions"
 import { CallLog } from "./calls"
-import { isOwnerContactHeld, leadPhones } from "@/lib/lead-contact"
-import { houseOptOuts } from "@/lib/house-opt-outs"
+import { leadPhones } from "@/lib/lead-contact"
+import { leadContactGate } from "@/lib/contact-gate"
 import { listCalls } from "@/lib/crm-calls-server"
 import { draftsByIds } from "@/lib/sms-draft-approval-server"
 import { AUCTION_FIRMS } from "@/lib/auction-firms"
@@ -152,16 +152,13 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const request = String(attrs.Request_Nbr ?? "").trim()
   const caseLink = "https://services2.arcgis.com/HdTo6HJqh92wn4D8/arcgis/rest/services/Property_Standards_Violations_2/FeatureServer/0/query?f=pjson&outFields=Request_Nbr,Status,Property_Address,Property_APN,Violations_Noted,Reported_Problem&returnGeometry=false&where=" +
     encodeURIComponent("Request_Nbr='" + request.replaceAll("'", "''") + "'").replaceAll("'", "%27")
-  const ownerContactHeld = isOwnerContactHeld(data)
-  // Do not call, a logged refusal, a text to stop, or any of those on another record of this house.
-  // The call and letter routes refuse these too; the buttons must not be offered, and Email has no route to refuse it.
-  // A check that cannot be read turns contact off.
-  let noContact: string | null = null
-  if (lead.pipeline_lead_key) {
-    try { noContact = (await houseOptOuts([lead.pipeline_lead_key])).get(lead.pipeline_lead_key) ?? null }
-    catch { noContact = "The do-not-contact check could not be read, so contact is off for now." }
-  }
-  const contactOff = ownerContactHeld || noContact !== null
+  // One gate (contact-gate.ts) answers for every contact button here, and the call route asks it again on the click:
+  // a hold, do not call, a logged refusal, a text to stop, or any of those on another record of this house.
+  // Email has no route to refuse it, so the button must not be offered. A check that cannot be read turns contact off.
+  const gate = await leadContactGate(data)
+  const mayCall = gate.decide("call"), mayEmail = gate.decide("email"), mayLetter = gate.decide("letter")
+  // Why the owner may not be reached at all. A call can also be refused for its number alone.
+  const contactOff = mayEmail.allowed ? null : mayEmail
   const contents = (lead.raw_payload?.operator_contents ?? null) as OperatorContents | null
   const phones = leadPhones(data)
   const calls = lead.pipeline_lead_key ? await listCalls(lead.pipeline_lead_key) : []
@@ -249,15 +246,16 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <ValueRangeLine data={data} />
 
           <div className="crm-actions">
-            {contactOff ? null : phones[0] ? <CallButton id={lead.id} /> : <span className="crm-btn" aria-disabled="true" style={{ opacity: 0.5 }}><Icon name="calls" />No phone</span>}
-            {!contactOff && lead.email ? <a className="crm-btn" href={`mailto:${lead.email}`}><Icon name="mail" />Email</a> : null}
+            {mayCall.allowed ? <CallButton id={lead.id} /> : !contactOff && !phones[0] ? <span className="crm-btn" aria-disabled="true" style={{ opacity: 0.5 }}><Icon name="calls" />No phone</span> : null}
+            {mayEmail.allowed && lead.email ? <a className="crm-btn" href={`mailto:${lead.email}`}><Icon name="mail" />Email</a> : null}
             {mathSheetId ? <Link className="crm-btn" href={`/crm/math-sheet/${mathSheetId}`}>Math sheet</Link> : null}
             <Link className="crm-btn" href={`/crm/leads/${lead.id}/brief`}>Property brief</Link>
-            {!contactOff && lead.property_address && opp?.fit_label.startsWith("Foreclosure") ? <Link className="crm-btn" href={`/crm/mail?q=${encodeURIComponent(lead.property_address.split(",")[0])}`}><Icon name="mail" />Letter</Link> : null}
+            {mayLetter.allowed && lead.property_address && opp?.fit_label.startsWith("Foreclosure") ? <Link className="crm-btn" href={`/crm/mail?q=${encodeURIComponent(lead.property_address.split(",")[0])}`}><Icon name="mail" />Letter</Link> : null}
             {lead.source_url ? <a className="crm-btn ghost" href={lead.source_url} target="_blank" rel="noreferrer"><Icon name="external" />Source</a> : null}
           </div>
-          {ownerContactHeld ? <div className="crm-faint">Owner contact is on hold for this lead. See All details.</div> : null}
-          {noContact ? <div className="crm-faint">{noContact} Call, Email and Letter are off.</div> : null}
+          {contactOff?.kind === "hold" ? <div className="crm-faint">Owner contact is on hold for this lead. See All details.</div> : null}
+          {contactOff && contactOff.kind !== "hold" ? <div className="crm-faint">{contactOff.reason} Call, Email and Letter are off.</div> : null}
+          {!contactOff && !mayCall.allowed && phones[0] ? <div className="crm-faint">{mayCall.reason}</div> : null}
         </aside>
 
         <div className="crm-record-main">
@@ -399,7 +397,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <div className="crm-section-label">Contact</div>
             <dl className="crm-props">
               <dt>{estate ? "Decedent in notice" : memphis ? "Notice borrower" : warn ? "Employer" : receiver ? "Name on tax-sale record" : "Owner"}</dt><dd>{titleCase(owner) || "Unknown"}</dd>
-              <dt>Phone</dt><dd>{phones.length ? phones.map((p) => <div key={p}>{contactOff ? fmtPhone(p) : <CallButton id={lead.id} phone={p} label={fmtPhone(p)} link />}</div>) : <span className="crm-faint">None. Skip trace is parked until licensed.</span>}</dd>
+              <dt>Phone</dt><dd>{phones.length ? phones.map((p) => <div key={p}>{gate.decide("call", { phone: p }).allowed ? <CallButton id={lead.id} phone={p} label={fmtPhone(p)} link /> : fmtPhone(p)}</div>) : <span className="crm-faint">None. Skip trace is parked until licensed.</span>}</dd>
               {lead.email ? <><dt>Email</dt><dd>{lead.email}</dd></> : null}
               {!estate && opp?.contact ? <><dt>Path</dt><dd>{opp.contact}</dd></> : null}
             </dl>

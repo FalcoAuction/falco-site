@@ -42,7 +42,10 @@ const L = 'src/lib/'
 // The lead's own checks and the whole-address check cover for each other, so each is
 // broken here with the other switched off.
 const HOUSE_OFF = [L + 'house-opt-outs.ts', 'if (!supabaseAdmin) throw new Error("Database unavailable")\n  const keys', 'return new Map()\n  const keys'], NUMBER_OFF = [L + 'house-opt-outs.ts', 'return d.length === 10 && (await stoppedNumbers([d])).size', 'return false']
-const ALONE = new Set(['calls: lead flag', 'calls: logged', 'calls: STOP', 'calls: failed read ignored', 'texts: lead flag', 'texts: STOP', 'texts: drip opt-out', 'texts: old page flag', 'sheet: lead flag', 'sheet: failed read ignored'])
+// The letter queue asks the whole-address check too, so its own opt-out and same-house rules are broken with that check off.
+// The Sunday sheet asks the contact gate last (gateCleared), so each of its own rules is broken with the gate's answer ignored.
+const SHEET_GATE_OFF = [L + 'call-sheet.ts', 'callable = await gateCleared(listed, optedOut)', 'callable = listed']
+const ALONE = new Set(['letters: logged opt-out', 'letters: other record of the house', 'letters: failed read ignored', 'list: parcel combining, letters', 'list: parcel keys not read', 'calls: lead flag', 'calls: logged', 'calls: STOP', 'calls: failed read ignored', 'texts: lead flag', 'texts: STOP', 'texts: drip opt-out', 'texts: old page flag', 'sheet: lead flag', 'sheet: failed read ignored'])
 const H = L + 'house-opt-outs.ts'
 const A = L + 'autopilot.ts', AS = L + 'autopilot-server.ts'
 const RE_READ = 'if (live.why) return { ok: false, reason: live.why }', OPT_OUT = 'if (await optedOut(id)) return { ok: false, reason: "opt_out" }'
@@ -62,6 +65,8 @@ const BROKEN = [
   ['letters: bankruptcy lane', L + 'crm-data.ts', 'return q.ilike("fit_label", "Foreclosure%")', 'return q', /^Letters: a bankruptcy lead was held for the wrong reason/],
   ['letters: refuses everyone', L + 'mail-letters.ts', 'if (lead.closedLost) return', 'if (true) return', /^Letters: the clean lead was refused/],
   ['letters: failed read ignored', L + 'mail-letters-server.ts', 'if (staged.error || live.error || optOuts.error || letters.error || closed.error) throw', 'if (staged.error) throw', /^Letters: a lead was cleared while dialer_activities could not be read/],
+  ['letters: text to stop', L + 'mail-letters-server.ts', ' || refusedHouse.has(slug)', '', /^Letters: a number that texted STOP was not held/],
+  ['letters: text opt-out', L + 'mail-letters-server.ts', ' || refusedHouse.has(slug)', '', /^Letters: an owner who opted out of texts was not held/],
   ['list: notice holds', L + 'crm-data.ts', 'opps.filter(o => !holds.stagingIds.has(o.staging_id) && ', 'opps.filter(o => ', /^Lead list: a lead whose sale notice is under review was not held/],
   ['list: past sale', L + 'crm-data.ts', '.gte("sale_date", today)', '', /^Lead list: a sale date that has passed shows as coming up/],
   ['list: combining', L + 'same-property.ts', 'street: "st"', 'street: "street"', /^Lead list: two records of one house were not combined/],
@@ -89,6 +94,8 @@ const BROKEN = [
   ['sheet: history', L + 'call-sheet.ts', '!finished.has(l.pipeline_lead_key)', 'true', /^Sunday call sheet: a closed lead was not held/],
   ['sheet: past sale', L + 'call-sheet.ts', '.gte("trustee_sale_date", today)', '', /^Sunday call sheet: a lead whose sale date has passed was not held/],
   ['sheet: failed read ignored', L + 'call-sheet.ts', 'if (refused.error || closed.error)', 'if (false)', /^Sunday call sheet: a lead was cleared while dialer_activities/],
+  ['sheet: contact hold', ...SHEET_GATE_OFF, /^Sunday call sheet: a lead on a probate contact hold was not held/],
+  ['sheet: trustee notice hold', ...SHEET_GATE_OFF, /^Sunday call sheet: a lead whose trustee notice is on hold was not held/],
   ['house: calls', L + 'crm-call-target.ts', ' ?? await houseRefusal(slug)', '', /^Calls: a house whose other record opted out was not held/],
   ['house: calls, texted opt-out state', L + 'crm-call-target.ts', ' ?? await houseRefusal(slug)', '', /^Calls: an owner who opted out of texts was not held/],
   ['house: texts', L + 'sms-draft-approval-server.ts', 'if (house) return house', '', /^Texts: a house whose other record opted out was not held/],
@@ -147,7 +154,8 @@ const BROKEN = [
   ['kept list: never read back', AS, 'return rankedDay && String(rankedDay).slice(0, 10) === kept.rankedDay ? kept : null', 'return null', /^Today's five, kept list: this check could not run \(the kept list was not used\)/],
 ]
 for (const [name, file, from, to, expected, env, also = []] of BROKEN) test(`a broken gate is reported: ${name}`, async () => {
-  const found = await problems([[file, from, to], ...also, ...(ALONE.has(name) ? [HOUSE_OFF, NUMBER_OFF] : [])], { env })
+  const sheet = /^\^Sunday call sheet/.test(expected.source) && from !== SHEET_GATE_OFF[1]
+  const found = await problems([[file, from, to], ...also, ...(ALONE.has(name) ? [HOUSE_OFF, NUMBER_OFF] : []), ...(sheet ? [SHEET_GATE_OFF] : [])], { env })
   assert.ok(found.some((p) => expected.test(p)), JSON.stringify(found, null, 1))
 })
 

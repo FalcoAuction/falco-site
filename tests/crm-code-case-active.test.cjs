@@ -152,8 +152,11 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   Object.assign(imports, { './call-actions': { CallButton: ({ label }) => React.createElement('button', null, label ?? 'Call') }, './calls': { CallLog: () => null },
     '@/lib/crm-calls-server': { listCalls: async () => [] }, '@/lib/sms-draft-approval-server': { draftsByIds: async () => new Map() } })
   imports['@/lib/lead-contact'] = load('src/lib/lead-contact.ts', imports)
-  // The lead page asks the house do-not-contact check; none of these leads has one (covered in crm-smoke.test.cjs).
-  imports['@/lib/house-opt-outs'] = { houseOptOuts: async () => new Map() }
+  // The lead page asks the contact gate: the real gate and call target, over reads that find no do-not-contact request
+  // (none of these leads has one; those are covered in crm-smoke.test.cjs and contact-gate.test.cjs).
+  imports['@/lib/house-opt-outs'] = { houseOptOuts: async () => new Map(), houseRefusal: async () => null }
+  Object.assign(imports['@/lib/crm-calls-server'], { dncInputs: async () => ({ metadata: [], doNotCallLogged: false }), textedStop: async () => false, ownerLabel: () => 'the owner' })
+  for (const name of ['crm-calls', 'crm-call-target', 'contact-gate']) imports['@/lib/' + name] = load('src/lib/' + name + '.ts', imports)
   const page = load('src/app/crm/(app)/leads/[id]/page.tsx', imports).default
   const screen = async row => renderToStaticMarkup(await page({ params: Promise.resolve({ id: row.id }) }))
 

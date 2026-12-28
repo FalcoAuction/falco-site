@@ -11,7 +11,9 @@
 // Refuses when calling is not configured, the lead has no pipeline key,
 // owner contact is held (the lead page's own hold logic), there is no
 // phone, the number or lead is flagged do not call, or it is outside
-// 8am to 9pm Central. The response never contains a phone number.
+// 8am to 9pm Central. The response never contains a phone number. The
+// decision is the contact gate's (contact-gate.ts), the one the lead page asks
+// before it offers the button.
 //
 // Auth: CRM admin session.
 
@@ -20,7 +22,8 @@ import { getAdminSession } from "@/lib/admin-session"
 import { leadTarget, STOP_REASON, type CallFailure, type CallTarget } from "@/lib/crm-call-target"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { outreachEnabled, OUTREACH_DISABLED } from "@/lib/message-guards"
-import { callEnv, callRefusal, digits10, dncReason, envRefusal, quietHours, toE164 } from "@/lib/crm-calls"
+import { callEnv, digits10, dncReason, envRefusal, quietHours, toE164 } from "@/lib/crm-calls"
+import { contactDecision, targetFacts } from "@/lib/contact-gate"
 import { textedStop, insertCall, ownerLabel, placeBridgeCall, siteBase, updateCall } from "@/lib/crm-calls-server"
 
 export const dynamic = "force-dynamic"
@@ -38,8 +41,8 @@ export async function POST(req: NextRequest) {
 
   const target = body.kind ? await inboxTarget(String(body.kind), String(body.inboxId ?? "")) : await leadTarget(String(body.id ?? "").trim(), body.phone)
   if ("error" in target) return NextResponse.json({ error: target.error }, { status: target.status })
-  const refusal = callRefusal({ env, slug: target.slug, holdReason: target.holdReason, phone: target.phone, dnc: target.dnc, quiet: quietHours(new Date()), needsSlug: target.needsSlug })
-  if (refusal) return NextResponse.json({ error: refusal.error }, { status: refusal.status })
+  const decision = contactDecision("call", targetFacts(target), { env, quiet: quietHours(new Date()) })
+  if (!decision.allowed) return NextResponse.json({ error: decision.reason }, { status: decision.status })
 
   const callId = await insertCall({
     direction: "outbound", listing_slug: target.slug, staging_id: target.stagingId, to_phone: toE164(target.phone), from_phone: toE164(env.from),
