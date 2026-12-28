@@ -68,6 +68,8 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   Object.assign(imports,{'./call-actions':{CallButton:({label})=>React.createElement('button',null,label??'Call')},'./calls':{CallLog:()=>null},
     '@/lib/crm-calls-server':{listCalls:async()=>[]},'@/lib/sms-draft-approval-server':{draftsByIds:async()=>new Map()}})
   imports['@/lib/lead-contact']=load('src/lib/lead-contact.ts',imports)
+  // The lead page asks the house do-not-contact check; none of these leads has one (covered in crm-smoke.test.cjs).
+  imports['@/lib/house-opt-outs'] = { houseOptOuts: async () => new Map() }
   const render = async (path,props) => renderToStaticMarkup(await load('src/app/crm/(app)/'+path+'page.tsx',imports).default(props))
   for (const html of [await render('',{}),await render('leads/',{searchParams:Promise.resolve({})})]) {
     assert.doesNotMatch(html,/Removed Address|Closed Address/)
