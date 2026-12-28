@@ -167,7 +167,9 @@ test('old addresses that carry an id or a lead key forward only into /crm, which
   }
   assert.ok(redirects.some((r) => r.source === '/dialer/:slug/:rest*' && r.destination === '/crm/l/:slug'))
   assert.ok(redirects.some((r) => r.source === '/admin/math-sheet/:id' && r.destination === '/crm/math-sheet/:id'))
-  assert.deepEqual([...load('src/proxy.ts', { stubs: { '@/lib/session-signing': {} } }).config.matcher], ['/crm', '/crm/:path*'])
+  // The gate must cover /crm and everything under it. It may match more (the access log also watches /api/crm).
+  const matcher = [...load('src/proxy.ts', { stubs: { '@/lib/session-signing': {}, '@/lib/crm-access': {}, '@/lib/crm-access-log': {} } }).config.matcher]
+  for (const m of ['/crm', '/crm/:path*']) assert.ok(matcher.includes(m), m)
 })
 
 // ---- 2. CRM handlers -------------------------------------------------------
