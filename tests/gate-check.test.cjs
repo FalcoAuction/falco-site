@@ -10,7 +10,8 @@ const compile = (file, text) => {
 function site(edits = [], { env = {}, stubs = {}, rpc } = {}) {
   const modules = new Map()
   const real = { rpc: rpc ?? (() => { throw Error('real database call') }), from: () => { throw Error('real database read') } }
-  const outside = { 'server-only': {}, react: { cache: (f) => f }, '@supabase/supabase-js': { createClient: () => real }, ...stubs }
+  // The firm list loads its own data files; the checks here do not turn on any firm.
+  const outside = { 'server-only': {}, react: { cache: (f) => f }, '@supabase/supabase-js': { createClient: () => real }, '@/lib/auction-firms': { AUCTION_FIRMS: [] }, ...stubs }
   const get = (id) => {
     if (id in outside) return outside[id]
     if (!id.startsWith('@/')) return require(id)
@@ -44,6 +45,7 @@ const HOUSE_OFF = [L + 'house-opt-outs.ts', 'if (!supabaseAdmin) throw new Error
 const ALONE = new Set(['calls: lead flag', 'calls: logged', 'calls: STOP', 'calls: failed read ignored', 'texts: lead flag', 'texts: STOP', 'texts: drip opt-out', 'texts: old page flag', 'sheet: lead flag', 'sheet: failed read ignored'])
 const H = L + 'house-opt-outs.ts'
 const A = L + 'autopilot.ts', AS = L + 'autopilot-server.ts'
+const RE_READ = 'if (live.why) return { ok: false, reason: live.why }', OPT_OUT = 'if (await optedOut(id)) return { ok: false, reason: "opt_out" }'
 const GATE_OFF = [[AS, 'if (t.holdReason) return { ok: false, reason: "hold" }', ''], [AS, 'if (t.dnc) return { ok: false, reason: "opt_out" }', '']]
 // The address read and the parcel read both stop on a staging outage, so each is broken with the other one ignoring it.
 const ADDRESS_READ = [H, 'if (error || !Array.isArray(data)) throw new Error("Unable to read the records of this address")', 'if (!Array.isArray(data)) return out']
@@ -125,6 +127,24 @@ const BROKEN = [
   ['today: refuses everyone', A, 'if (d.hold) return "hold"', 'if (true) return "hold"', /^Today's five: the clean lead is missing/],
   ['today: wrong pick skips the checks', A, 'const check = await verify(q.id)', 'const check = wrong ? { ok: true, canCall: false } : await verify(q.id)', /^Today's five: a lead marked a wrong pick was shown without clearing the same checks/],
   ['today: failed read ignored', AS, 'if (error || !Array.isArray(data)) throw new Error(`${what} could not be read`)', 'if (error || !Array.isArray(data)) break', /^Today's five: a lead was cleared while dialer_lead_workflow could not be read/],
+  // The kept list: every lead here was clean when the list was kept and is held by the time it is read back. Three
+  // things stand between the kept list and the page: the re-read of the record, the opt-out records and the call gate.
+  ['kept list: rejected since', AS, RE_READ, '', /^Today's five, kept list: a rejected record was not held/],
+  ['kept list: closed since', AS, RE_READ, '', /^Today's five, kept list: a closed lead was not held/],
+  ['kept list: sale passed since', AS, RE_READ, '', /^Today's five, kept list: a lead whose sale date has passed was not held/],
+  ['kept list: probate hold since', AS, RE_READ, '', /^Today's five, kept list: a lead on a probate contact hold was not held/, undefined, GATE_OFF],
+  ['kept list: trustee notice hold since', AS, RE_READ, '', /^Today's five, kept list: a lead whose trustee notice is on hold was not held/, undefined, GATE_OFF],
+  ['kept list: notice under review since', AS, RE_READ, '', /^Today's five, kept list: a lead whose sale notice is under review was not held/, undefined, GATE_OFF],
+  ['kept list: the record is not read again', AS, 'const detail: Detail = { ...l.detail, ...mine.flags, ', 'const detail: Detail = { ...l.detail, ', /^Today's five, kept list: a rejected record was not held/],
+  ['kept list: the workflow is not read again', AS, 'saleDate: saleDateOf(lead, l.listSaleDate), ...worked(l.leadKey) }', 'saleDate: saleDateOf(lead, l.listSaleDate) }', /^Today's five, kept list: a closed lead was not held/],
+  ['kept list: opted out since', AS, OPT_OUT, '', /^Today's five, kept list: a do-not-call lead was not held/, undefined, GATE_OFF],
+  ['kept list: texted STOP since', AS, OPT_OUT, '', /^Today's five, kept list: a number that texted STOP was not held/, undefined, GATE_OFF],
+  ['kept list: text opt-out since', AS, OPT_OUT, '', /^Today's five, kept list: an owner who opted out of texts was not held/, undefined, GATE_OFF],
+  ['kept list: logged opt-out since', AS, OPT_OUT, '', /^Today's five, kept list: a lead with a logged do-not-call request was not held/, undefined, [...GATE_OFF, [AS, RE_READ, '']]],
+  ['kept list: other record of the house opted out since', AS, '...(r.others ?? []).map((o) => o.slug)', '', /^Today's five, kept list: a house whose other record opted out was not held/, undefined, [...GATE_OFF, [H, 'sameHouse(h, n.house)', 'false']]],
+  ['kept list: other record of the parcel opted out since', AS, '...(r.others ?? []).map((o) => o.slug)', '', /^Today's five, kept list: a house whose other record, matched by parcel number .* was not held/, undefined, [...GATE_OFF, [H, 'mine.includes(r.parcel_key)', 'false']]],
+  ['kept list: failed read ignored', AS, 'if (error || !Array.isArray(data)) throw new Error(`${what} could not be read`)', 'if (error || !Array.isArray(data)) break', /^Today's five, kept list: a lead was cleared while dialer_lead_workflow could not be read/],
+  ['kept list: never read back', AS, 'return rankedDay && String(rankedDay).slice(0, 10) === kept.rankedDay ? kept : null', 'return null', /^Today's five, kept list: this check could not run \(the kept list was not used\)/],
 ]
 for (const [name, file, from, to, expected, env, also = []] of BROKEN) test(`a broken gate is reported: ${name}`, async () => {
   const found = await problems([[file, from, to], ...also, ...(ALONE.has(name) ? [HOUSE_OFF, NUMBER_OFF] : [])], { env })
@@ -134,6 +154,10 @@ for (const [name, file, from, to, expected, env, also = []] of BROKEN) test(`a b
 test("the call gate still holds a lead when Today's five's own hold rule is broken", async () => {
   const found = await problems([[A, 'if (d.hold) return "hold"', 'if (false) return "hold"']])
   assert.deepEqual(found.filter((p) => /^Today's five/.test(p)), [], JSON.stringify(found))
+  // The same from the kept list, with its re-read and the opt-out records both switched off: the gate alone holds every hold and opt-out.
+  const kept = (await problems([[AS, RE_READ, ''], [AS, OPT_OUT, '']])).filter((p) => /^Today's five, kept list/.test(p))
+  assert.deepEqual(kept.filter((p) => /hold|notice|do-not-call|STOP|opted out/.test(p)), [], JSON.stringify(kept))
+  assert.ok(kept.some((p) => /a rejected record was not held/.test(p)), 'what the gate does not ask is reported')
 })
 
 test('a gate the check can no longer follow is a problem, not a pass', async () => {
