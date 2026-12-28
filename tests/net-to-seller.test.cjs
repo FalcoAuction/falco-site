@@ -17,6 +17,7 @@ function load(path, imports = {}) {
 const lib = { 'server-only': {} }
 lib['@/lib/pilot-review'] = load('src/lib/pilot-review.ts')
 lib['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', lib)
+const estimate = lib['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts')
 lib['@/lib/property-value-consensus'] = load('src/lib/property-value-consensus.ts')
 lib['@/lib/value-range'] = load('src/lib/value-range.ts', lib)
 const board = lib['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts')
@@ -119,6 +120,39 @@ test('unknown debt: no path shows a net, only the price before debts', () => {
   assert.equal(run({ loan: { amount: 150000, status: 'unknown', basis: 'x' } }).owed, null)
 })
 
+test('a loan worked out from the original deed of trust: its own band, labelled, and named as the weakest input', () => {
+  const worked = { amount: 190000, status: 'estimated', basis: 'Worked out from the original loan of $200,000 dated Dec 26, 2016 (Published sale notice). Not a payoff',
+    band: { low: 172000, likely: 190000, high: 214000 }, assumptions: ['Interest rate not on file. Assumed 2.65% to 5.15%.', 'Missed payments are not on file. Assumed 4 to 24 months unpaid.'] }
+  const sim = run({ loan: worked })
+  // The band already holds the missed payments: nothing is added on top.
+  band(sim.owed, 172000, 190000, 214000)
+  band(path(sim, 'cash').net, 150000 - 214000, 180000 - 190000, 195000 - 172000)
+  near(path(sim, 'auction').net.low, 240000 * 0.97 - 214000)
+  assert.equal(sim.loanWorkedOut, true)
+  // $300,000 less the high $214,000 leaves $86,000, over the 20% that counts as clear.
+  assert.equal(sim.verdict.key, 'clear')
+  assert.equal(sim.verdict.text, `${net.VERDICT.clear} ${net.LOAN_ESTIMATE_NOTE}`)
+  assert.equal(run({ loan: { ...worked, band: { ...worked.band, high: 250000 } } }).verdict.key, 'thin')
+  assert.equal(net.LOAN_ESTIMATE_NOTE, 'The loan balance here is an estimate worked out from the original loan, not a balance on file.')
+  assert.equal(sim.weakest, 'What is owed: the loan balance is an estimate worked out from the original loan, with an assumed rate and assumed missed payments.')
+  const loanLine = sim.assumptions.find((a) => /^Loan balance/.test(a.text))
+  assert.deepEqual([loanLine.kind, loanLine.text], ['estimate', 'Loan balance estimated at $172,000 to $214,000, most likely $190,000. Worked out from the original loan of $200,000 dated Dec 26, 2016 (Published sale notice). Not a payoff.'])
+  for (const text of worked.assumptions) assert.ok(sim.assumptions.some((a) => a.kind === 'assumption' && a.text === text && a.replacedBy), text)
+  assert.ok(!sim.assumptions.some((a) => /The payoff is assumed to run/.test(a.text)))
+  // Liens still add to every figure.
+  band(run({ loan: worked, liens: { amount: 10000, status: 'recorded', basis: 'x' } }).owed, 182000, 200000, 224000)
+  // It outranks a passed sale date and a thin sample as the weakest input, but not a missing value.
+  assert.match(run({ loan: worked, saleDate: '2026-12-01', firm: null }).weakest, /^What is owed: the loan balance is an estimate worked out/)
+  assert.equal(run({ loan: worked, value: { low: null, best: null, high: null, confidence: 'none' } }).weakest, 'The value: none is on file.')
+  // A stored balance keeps the old meaning: no band, the 0% to 10% payoff margin, the old weakest input.
+  const stored = run()
+  assert.deepEqual([stored.loanWorkedOut, stored.verdict.text, stored.weakest], [false, net.VERDICT.clear, 'What is owed: the loan balance is an estimate, not a payoff.'])
+  assert.equal(run({ loan: loan(100000, 'recorded') }).loanWorkedOut, false)
+  // A band beside a recorded or unknown status is not used.
+  band(run({ loan: { ...worked, status: 'recorded' } }).owed, 190000, 190000, 190000)
+  assert.equal(run({ loan: { ...worked, status: 'unknown' } }).owed, null)
+})
+
 test('a thin firm sample gives no auction figure and says why', () => {
   const sim = run({ firm: { ...FIRM, compared: 4, q1: 0.7, q3: 0.95 } })
   const a = path(sim, 'auction')
@@ -188,13 +222,15 @@ test('local trustee sales: counted when there are enough, never a surplus figure
 })
 
 test('wording: no em dash, nobody\'s charges, no promises, no firm called a partner', () => {
-  const all = [run(), run({ loan: loan(null, 'unknown') }), run({ loan: loan(400000) }), run({ firm: null }), run({ saleDate: '2026-12-01' }),
+  const worked = net.debtsFor(lead({ raw_payload: { extracted: { original_principal: 200000 }, structured: { trust_date: '12/26/2016' } } }), {}, { today: '2026-12-26', value: 300000 }).loan
+  assert.equal(worked.status, 'estimated')
+  const all = [run(), run({ loan: worked }), run({ loan: loan(null, 'unknown') }), run({ loan: loan(400000) }), run({ firm: null }), run({ saleDate: '2026-12-01' }),
     run({ value: { low: null, best: null, high: null, confidence: 'none' } }), run({ localSales: { lender: 9, thirdParty: 3, unclear: 0 } })]
     .map(words).join(' ') + Object.values(net.VERDICT).join(' ') + net.INTERNAL_NOTE
   assert.doesNotMatch(all, /\u2014|\u2013/)
   assert.doesNotMatch(all, /\bfees?\b|commission|\bsplit\b|partner|FALCO fee|premium of|\d+% (buyer|premium)|guarantee|\b(owner|you) will\b|\bwill (get|receive|walk)|advice|you should/i)
   assert.match(net.INTERNAL_NOTE, /^Internal estimate/)
-  for (const file of ['src/lib/net-to-seller.ts', 'src/app/crm/(app)/leads/[id]/net-simulator.tsx']) {
+  for (const file of ['src/lib/net-to-seller.ts', 'src/lib/loan-estimate.ts', 'src/app/crm/(app)/leads/[id]/net-simulator.tsx']) {
     const strings = fs.readFileSync(file, 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')
     assert.doesNotMatch(strings, /\u2014|\u2013/, file)
     assert.doesNotMatch(strings, /expected_fee|AUCTION_REALIZATION/, file)
@@ -222,6 +258,37 @@ test('what is owed: a stored balance is an estimate, an original loan is not a b
   // A failed metadata read still reads the stored column.
   assert.equal(net.debtsFor(lead({ mortgage_balance: 90000 }), null).loan.status, 'estimated')
   assert.equal(net.debtsFor(lead(), null).loan.status, 'unknown')
+})
+
+test('what is owed: with no balance on file the loan is worked out from the original deed of trust, or refused', () => {
+  const AT = { today: '2026-12-26', value: 300000 }
+  const notice = { extracted: { original_principal: 200000 }, structured: { trust_date: '12/26/2016' } }
+  const worked = net.debtsFor(lead({ raw_payload: notice }), {}, AT).loan
+  const direct = estimate.loanEstimateFor(notice, {}, AT)
+  assert.equal(worked.status, 'estimated')
+  assert.deepEqual([worked.amount, worked.band.low, worked.band.likely, worked.band.high], [direct.likely, direct.low, direct.likely, direct.high])
+  assert.equal(worked.basis, 'Worked out from the original loan of $200,000 dated Dec 26, 2016 (Published sale notice). Not a payoff')
+  assert.equal(worked.assumptions.length, 5)
+  // A balance on file always wins: the stored column, and the reviewed card's own estimate.
+  const stored = net.debtsFor(lead({ raw_payload: notice, mortgage_balance: 150000 }), {}, AT).loan
+  assert.deepEqual([stored.amount, stored.status, stored.band, stored.assumptions], [150000, 'estimated', undefined, undefined])
+  assert.deepEqual({ ...stored }, { ...net.debtsFor(lead({ raw_payload: notice, mortgage_balance: 150000 }), {}).loan })
+  const carded = net.debtsFor(lead({ raw_payload: { ...notice, pilot_review: { version: 'pilot-review-1', lane: 'pre_foreclosure', route: 'first_trace_review',
+    economics: { known_debt: [{ kind: 'mortgage_estimate', amount: 140000, source: { label: 'Invented source' } }] } } } }), {}, AT).loan
+  assert.deepEqual([carded.amount, carded.band], [140000, undefined])
+  // Without today's date nothing is worked out, as before.
+  assert.equal(net.debtsFor(lead({ raw_payload: notice }), {}).loan.status, 'unknown')
+  // A refusal leaves the debt unknown and says why.
+  const undated = net.debtsFor(lead({ raw_payload: { extracted: { original_principal: 200000 } } }), {}, AT).loan
+  assert.deepEqual([undated.amount, undated.status, undated.band], [null, 'unknown', undefined])
+  assert.equal(undated.basis, 'No loan balance on file. No estimate was made: the date of the loan is not on file')
+  const tooBig = net.debtsFor(lead({ raw_payload: notice }), {}, { today: '2026-12-26', value: 100000 }).loan
+  assert.match(tooBig.basis, /No estimate was made: the original amount on file, \$200,000, is more than 150% of the value/)
+  // Nothing to work from: the old words exactly.
+  assert.equal(net.debtsFor(lead(), {}, AT).loan.basis, 'No loan balance on file')
+  const sim = run({ loan: undated })
+  assert.deepEqual([sim.owed, sim.verdict.key, sim.loanWorkedOut, sim.weakest], [null, 'cannot_tell', false, 'What is owed: no loan balance is on file.'])
+  assert.ok(sim.assumptions.some((a) => a.text === 'What is owed on the loan: not on file. No loan balance on file. No estimate was made: the date of the loan is not on file.'))
 })
 
 test('firm ratio: the top-ranked firm, in the county only when that sample is solid', () => {
@@ -306,6 +373,28 @@ test('unknown debt on the card: gross figures only', async () => {
   assert.match(html, /<span class="pill ">Cannot tell<\/span>/)
   assert.match(html, /<strong>Owed:<\/strong> not on file\./)
   assert.match(html, /No local data yet on how Davidson County trustee sales end \(0 checked against a deed so far\)/)
+})
+
+test('an estimated loan on the card: labelled an estimate, with its assumptions', async () => {
+  const notice = { extracted: { original_principal: 200000 }, structured: { trust_date: '12/26/2016' } }
+  const html = await render(fakeDb({ homeowner_requests_staging: [{ id: ID, phone_metadata: {} }] }), { raw_payload: notice })
+  assert.match(html, /<span class="pill">Loan balance estimated<\/span><span class="pill [a-z]*">(Clear|Thin) equity<\/span>/)
+  assert.match(html, /The loan balance here is an estimate worked out from the original loan, not a balance on file\./)
+  assert.match(html, /<strong>Owed:<\/strong> \$[\d,]+ to \$[\d,]+ \(an estimate from the original loan, not a balance on file\)\. <strong>Weakest input:<\/strong> What is owed: the loan balance is an estimate worked out from the original loan, with an assumed rate and assumed missed payments\./)
+  assert.match(html, /<strong>Estimate:<\/strong> Loan balance estimated at \$[\d,]+ to \$[\d,]+, most likely \$[\d,]+\. Worked out from the original loan of \$200,000 dated Dec 26, 2016 \(Published sale notice\)\. Not a payoff\./)
+  assert.match(html, /<strong>Assumption:<\/strong> Interest rate not on file\. Assumed 2\.65% to 5\.15%, 3\.65% in the middle/)
+  assert.match(html, /<strong>Assumption:<\/strong> Missed payments are not on file\. Assumed 4 to 24 months unpaid/)
+  assert.equal(html.match(/Would likely leave the owner/g).length, 3)
+  assert.doesNotMatch(html, /\u2014|\u2013|\bfees?\b|commission|partner/i)
+  // A balance on file: no estimate label anywhere.
+  const stored = await render(fakeDb({ homeowner_requests_staging: [{ id: ID, phone_metadata: {} }] }), { raw_payload: notice, mortgage_balance: 150000 })
+  assert.doesNotMatch(stored, /Loan balance estimated|worked out from the original loan|an estimate from the original loan/)
+  assert.match(stored, /<strong>Owed:<\/strong> \$150,000 to \$165,000\. <strong>Weakest input:<\/strong>/)
+  // A refusal: still "cannot tell", with the reason under what it rests on.
+  const refused = await render(fakeDb({ homeowner_requests_staging: [{ id: ID, phone_metadata: {} }] }), { raw_payload: { extracted: { original_principal: 200000 } } })
+  assert.match(refused, /<span class="pill ">Cannot tell<\/span>/)
+  assert.doesNotMatch(refused, /Loan balance estimated/)
+  assert.match(refused, /No estimate was made: the date of the loan is not on file\./)
 })
 
 test('an underwater lead reads short, and a held or missing sale date says so', async () => {

@@ -34,6 +34,7 @@ async function page(result) {
   imports['@/lib/pilot-review'] = load('src/lib/pilot-review.ts', imports)
   imports['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts', imports)
   imports['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', imports)
+  imports['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts', imports)
   imports['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', imports)
   imports['@/lib/autopilot'] = load('src/lib/autopilot.ts', imports)
   return renderToStaticMarkup(await load('src/app/crm/(app)/today/page.tsx', imports).default())

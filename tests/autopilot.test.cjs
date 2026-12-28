@@ -18,6 +18,7 @@ const same = (actual, expected, message) => assert.deepEqual(plain(actual), expe
 const lib = { '@/lib/auction-firms/scoreboard': load('src/lib/auction-firms/scoreboard.ts') }
 lib['@/lib/pilot-review'] = load('src/lib/pilot-review.ts')
 lib['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', lib)
+lib['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts')
 lib['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', lib)
 const A = load('src/lib/autopilot.ts', lib)
 const proof = load('src/lib/lead-proof.ts', lib)
@@ -229,6 +230,16 @@ test('the money line: the value range and the net-to-seller verdict with its wea
   const money = plain(A.moneyLine(input))
   same(money, { value: 'Value $280,000 to $310,000 from 2 sources, medium confidence', equity: 'Cannot tell: the figures on file do not settle whether there is equity. Weakest input: What is owed: no loan balance is on file' })
   assert.equal(A.EQUITY_PENDING, 'Equity not estimated yet')
+  // No balance on file, but the notice gives the original loan and its date: the verdict is worked out and says it rests on an estimate.
+  const notice = { extracted: { original_principal: 120000 }, structured: { trust_date: '12/26/2016' } }
+  same(A.moneyLine({ ...input, lead: { raw_payload: notice } }).equity, 'Clear equity: the figures on file put the value well above what is owed. The loan balance here is an estimate worked out from the original loan, not a balance on file. '
+    + 'Weakest input: What is owed: the loan balance is an estimate worked out from the original loan, with an assumed rate and assumed missed payments')
+  // A balance on file wins: the original loan is not used and the wording is the old one.
+  const stored = A.moneyLine({ ...input, lead: { raw_payload: notice, mortgage_balance: 150000 } }).equity
+  assert.doesNotMatch(stored, /worked out from the original loan/)
+  assert.match(stored, /Weakest input: The auction price: there are too few firm house sales to give a range$/)
+  // A loan that cannot be worked out safely stays "cannot tell".
+  assert.match(A.moneyLine({ ...input, lead: { raw_payload: { extracted: { original_principal: 120000 } } } }).equity, /^Cannot tell: .* Weakest input: What is owed: no loan balance is on file$/)
   assert.equal(A.valueLine({ ...range, low: 300000, high: 300000, best: 300000, sources: 1, bestIsEstimate: true, confidence: 'low' }), 'Estimated value $300,000 from 1 source, low confidence')
   assert.equal(A.valueLine({ ...range, check: true, confidence: 'low' }), 'Value $280,000 to $310,000 from 2 sources, low confidence. Check value: the figures disagree')
   assert.equal(A.valueLine({ ...range, sources: 0, best: null, low: null, high: null, confidence: 'none' }), 'No value on file')

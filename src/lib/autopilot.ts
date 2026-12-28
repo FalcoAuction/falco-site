@@ -336,7 +336,7 @@ export function valueLine(range: Pick<ValueRange, "low" | "high" | "best" | "sou
 /** The one place the page gets its money picture from: the value range, and
  *  the verdict and weakest input from the net-to-seller simulator. */
 export function moneyLine(input: MoneyInput): { value: string; equity: string } {
-  const sim = simulate({ value: input.range, ...debtsFor(input.lead, input.meta), saleDate: input.saleDate, today: input.today, county: input.county, firm: firmRatio(input.firms, input.county) })
+  const sim = simulate({ value: input.range, ...debtsFor(input.lead, input.meta, { today: input.today, value: input.range.best }), saleDate: input.saleDate, today: input.today, county: input.county, firm: firmRatio(input.firms, input.county) })
   return { value: valueLine(input.range), equity: `${sim.verdict.text} Weakest input: ${sim.weakest.replace(/\.+$/, "")}` }
 }
 
