@@ -449,13 +449,13 @@ test('/crm/leads/[id]: a blocked lead says why contact is off, a clean lead stil
   assert.match(down.text, /could not be read, so contact is off/)
 })
 
-test('KNOWN: a rejected record with an open follow-up is not on a list of leads to work', { todo: 'Today\'s five drops rejected records (autopilot.ts). Follow-ups due on /crm and the In progress view read the workflow table and have no such rule.' }, async () => {
+test('a rejected record with an open follow-up is not on a list of leads to work', async () => {
   const listed = []
   if (lists(await shown(P.today), 'rejected')) listed.push('/crm Follow-ups due')
   if (lists(await shown(P.leads, 'view=working', { props: { searchParams: { view: 'working' } } }), 'rejected')) listed.push('/crm/leads?view=working')
   assert.deepEqual(listed, [])
 })
 
-test('KNOWN: /crm/leads/[id] has no em dash in its copy', { todo: 'The status choices "Closed \u2014 Won" and "Closed \u2014 Lost" come from DIALER_STATUS_LABELS in src/lib/dialer-types.ts.' }, async () => {
+test('/crm/leads/[id] has no em dash in its copy', async () => {
   assert.doesNotMatch((await leadPage('clean')).text, /[\u2014\u2013]/)
 })
