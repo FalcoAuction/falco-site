@@ -19,12 +19,11 @@ function load(path, imports) {
 
 const sale = (ratio) => ({ auction_date: '2026-06-01', county: 'Davidson', type: 'residential', deed_price: 100000 * ratio, appraised_value: 100000, days: 30 })
 const FIRMS = [{ slug: 'invented-a', name: 'Invented Auction Co', trackRecord: { sales: Array.from({ length: 16 }, () => sale(0.95)) } }]
-const range = { low: 280000, high: 310000, best: 295000, bestIsEstimate: false, sources: 2, confidence: 'medium', spreadPct: 0.1, reason: '2 county figures within 10%', check: false, figures: [] }
 const card = (n, over = {}) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, rank: n * 3, days: 34, reason: 'Sale in 34 days, owner confirmed by county record, value $280,000 to $310,000 from 2 sources.',
   weakest: 'The loan balance is an estimate, not a payoff.', action: 'call_owner', actionLabel: 'Call the owner', canCall: true,
   address: `${n} Invented Way, Testville, TN 37000`, owner: 'SAMPLE PAT', county: 'davidson', fitLabel: 'Foreclosure', saleDate: '2027-01-29', routed: null,
-  money: { range, lead: {}, meta: {}, saleDate: '2027-01-29', today: '2026-12-26', county: 'davidson' }, ...over })
-const ok = (picks, passedOver = [], notes = [], aside = []) => ({ ok: true, day: '2026-12-26', today: '2026-12-26', ranked: 412, picks, aside, passedOver, notes })
+  money: { value: 'Value $280,000 to $310,000 from 2 sources, medium confidence', equity: 'Cannot tell: the figures on file do not settle whether there is equity. Weakest input: What is owed: no loan balance is on file' }, ...over })
+const ok = (picks, passedOver = [], notes = [], aside = [], listedAt = new Date().toISOString()) => ({ ok: true, day: '2026-12-26', today: '2026-12-26', ranked: 412, listedAt, picks, aside, passedOver, notes })
 // A verdict row as the read returns it. Given today, so the page counts it as today's.
 const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date())
 const verdict = (n, v, over = {}) => ({ leadId: `00000000-0000-4000-8000-00000000000${n}`, leadKey: `invented-${n}`, day: TODAY, verdict: v, reason: v === 'wrong' ? 'bad_value' : null, note: '', position: n,
@@ -39,6 +38,7 @@ async function page(result, feedback = { state: 'missing' }) {
   imports['@/app/crm/ui'] = load('src/app/crm/ui.tsx', imports)
   imports['@/lib/pilot-review'] = load('src/lib/pilot-review.ts', imports)
   imports['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts', imports)
+  imports['@/lib/auction-firms/premium-basis'] = load('src/lib/auction-firms/premium-basis.ts', imports)
   imports['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', imports)
   imports['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts', imports)
   imports['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', imports)
@@ -149,6 +149,19 @@ test('a lead marked a wrong pick today is asked to be set aside, and is listed a
   assert.match(words, /Your verdict: Wrong pick: bad value \. Change Set aside for today only\. The next lead that cleared every check took each one's place, when there was one\. Tomorrow these are ranked like any other lead\./)
   assert.match(words, /Passed over today Marked a wrong pick today 1/)
   assert.doesNotMatch(html, /href="(tel|sms|mailto):|<form|\(\d{3}\) \d{3}-\d{4}/)
+})
+
+test('the footer says when the candidates were worked out, and that the checks run on every load', async () => {
+  const now = text(await page(ok([card(1)])))
+  assert.match(now, /The list is never padded\. The candidates were worked out just now, and are worked out again after each night's ranking\. Holds, opt-outs and the call rules are checked again every time this page loads\./)
+  // Earlier the same Central day: the time, in Central.
+  const noon = new Date(`${TODAY}T18:05:00Z`), earlier = noon.getTime() < Date.now() - 60e3 ? noon : new Date(`${TODAY}T06:05:00Z`)
+  if (earlier.getTime() < Date.now() - 60e3) {
+    const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' }).format(earlier)
+    assert.ok(text(await page(ok([card(1)], [], [], [], earlier.toISOString()))).includes(`The candidates were worked out today at ${clock} Central, and`))
+  }
+  assert.match(text(await page(ok([card(1)], [], [], [], 'not a time'))), /The candidates were worked out today, and/)
+  assert.doesNotMatch(await page(ok([card(1)])), /\u2014|\u2013/)
 })
 
 test('the page is behind the CRM login and first in the menu', () => {

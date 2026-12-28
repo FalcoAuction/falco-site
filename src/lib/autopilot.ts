@@ -15,11 +15,16 @@
 //   - A lead the operator marked a wrong pick today is set aside for the rest
 //     of that day and the next lead that clears every check takes its place.
 //     It still has to clear every check to be shown as set aside.
+//   - The candidates that clear the slow checks are worked out once a day and
+//     kept (today-snapshot.ts). A lead read back from there is shown only
+//     after its record, its holds, the opt-outs and the call gate are read
+//     again on that page load. Nothing kept ever clears a lead.
 //   - Every sentence is built from fixed phrases and facts on file. Nothing
 //     here is written by a model, and nothing here sends, dials or mails.
 
 import { debtsFor, firmRatio, simulate } from "@/lib/net-to-seller"
 import { SCOREBOARD_TYPE, buildScoreboard, compareFirmsInCounty, standingLine, type ScoreFirm } from "@/lib/auction-firms/scoreboard"
+import { likeWithLike } from "@/lib/auction-firms/premium-basis"
 import type { Fact } from "@/lib/lead-proof"
 import type { BriefLead } from "@/lib/partner-brief"
 import type { ValueRange } from "@/lib/value-range"
@@ -115,7 +120,10 @@ export const ACTION_LABEL: Record<ActionKey, string> = {
   route_firm: "Route to a firm",
 }
 /** What the opt-out records and the call gate (crm-call-target.ts) said about a lead that cleared every other check. */
-export type CallCheck = { ok: true; canCall: boolean } | { ok: false; reason: "hold" | "opt_out" | "unchecked" }
+export type CallCheck =
+  /** `now`: the lead as it stands on this load, when it was read back from the kept list and read again. */
+  | { ok: true; canCall: boolean; now?: Qualified }
+  | { ok: false; reason: Reason }
 /** What decided a card, in buckets, so a verdict on the pick (today-feedback.ts) can be read later without working them out again. */
 export const SALE_WINDOWS = ["in_window", "later", "none", "too_close"] as const
 export const PROOF_LEVELS = ["owner_and_address", "owner_only", "address_only", "neither"] as const
@@ -179,6 +187,11 @@ export function detailExclusion(d: Detail): Reason | null {
   return null
 }
 
+/** Why a candidate may not be picked, or null: the closer look first, then the list row. */
+export function exclusion(c: Candidate, today: string, now: Date): Reason | null {
+  return !c.detail ? "unchecked" : detailExclusion(c.detail) ?? rowExclusion(c, today, now)
+}
+
 /** The candidates worth a closer look: everyone the row does not rule out,
  *  sale window first and then rank, cut at `size`. */
 export function shortlist<T extends RowFacts>(rows: T[], today: string, now: Date, size = POOL_SIZE): { pool: T[]; passed: Passed[] } {
@@ -213,7 +226,7 @@ export function rankPool(pool: Candidate[], today: string, now: Date): { qualifi
   const passed: Passed[] = [], clear: Qualified[] = []
   const held = new Map<string, Reason>()
   for (const c of pool) {
-    const why: Reason | null = !c.detail ? "unchecked" : detailExclusion(c.detail) ?? rowExclusion(c, today, now)
+    const why = exclusion(c, today, now)
     if (why) {
       passed.push({ id: c.id, reason: why })
       if (c.houseKey && why === "hold") held.set(c.houseKey, why)
@@ -288,8 +301,9 @@ export async function pickVerified(qualified: Qualified[], verify: (id: string) 
     if (!wrong && picks.length >= max) { passed.push({ id: q.id, reason: "lower" }); continue }
     const check = await verify(q.id)
     if (!check.ok) { passed.push({ id: q.id, reason: check.reason }); continue }
-    const step = nextStep(q.detail, check.canCall)
-    const pick: Pick_ = { id: q.id, rank: q.rank, days: q.days, reason: reasonLine(q), weakest: step.weakest, action: step.action, actionLabel: ACTION_LABEL[step.action], canCall: check.canCall, facts: cardFacts(q.detail, q.days) }
+    const live = check.now ?? q
+    const step = nextStep(live.detail, check.canCall)
+    const pick: Pick_ = { id: q.id, rank: q.rank, days: live.days, reason: reasonLine(live), weakest: step.weakest, action: step.action, actionLabel: ACTION_LABEL[step.action], canCall: check.canCall, facts: cardFacts(live.detail, live.days) }
     if (wrong) { aside.push(pick); passed.push({ id: q.id, reason: "wrong_pick" }) } else picks.push(pick)
   }
   return { picks, aside, passed }
@@ -370,7 +384,8 @@ export function moneyLine(input: MoneyInput): { value: string; equity: string } 
  *  handed to a firm shows that firm; otherwise the county comparison, whose
  *  note is always shown, and the firm at the top of the board. */
 export function firmLine(firms: ScoreFirm[], county: string | null, routed: { firmName: string; outcome: string | null } | null): string {
-  const board = buildScoreboard(firms, { type: SCOREBOARD_TYPE })
+  // The same like-with-like order the firms page shows.
+  const board = likeWithLike((list: ScoreFirm[], premiums) => buildScoreboard(list, { type: SCOREBOARD_TYPE }, premiums), firms).rows
   if (routed) {
     const firm = firms.find((f) => f.name === routed.firmName)
     const line = firm ? standingLine(board, firm.slug) : null

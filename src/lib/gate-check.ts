@@ -19,6 +19,7 @@ import { mailQueue } from "@/lib/mail-letters-server"
 import { reserveSmsAttempt } from "@/lib/message-guards"
 import { passesQualityGate, type StagingRow } from "@/lib/promotion-gate"
 import { approveDraft, type ApprovalDeps } from "@/lib/sms-draft-approval"
+import { memoryStore } from "@/lib/today-snapshot"
 import { crmLeadBlock, legacyLeadBlock } from "@/lib/sms-draft-approval-server"
 import { withStandInDatabase } from "@/lib/supabase-admin"
 
@@ -26,7 +27,7 @@ type Fields = Record<string, unknown>
 type Case = { says: string; parcel?: string; staged?: Fields; live?: Fields; ranked?: Fields; status?: string; logged?: string; texted?: string; drip?: string }
 
 // 555-01xx numbers are reserved for fiction and 37000 is not a ZIP code.
-const CASES = {
+const FULL = {
   clean: { says: "the clean lead" },
   flagged: { says: "a do-not-call lead", live: { phone_metadata: { dnc: true } } },
   logged: { says: "a lead with a logged do-not-call request", logged: "do_not_call" },
@@ -48,14 +49,18 @@ const CASES = {
   lotOptedOut: { says: "the opted-out record of that parcel", parcel: "davidson|GATECHECK0012", staged: { property_address: "12 PARCELCHECK PK" }, live: { phone_metadata: { dnc: true } } },
   rejected: { says: "a rejected record", staged: { staging_status: "rejected" } },
 } satisfies Record<string, Case>
-type Name = keyof typeof CASES
-const NAMES = Object.keys(CASES) as Name[]
-const says = (n: Name) => CASES[n].says
+type Name = keyof typeof FULL
+const NAMES = Object.keys(FULL) as Name[]
+const says = (n: Name) => FULL[n].says
 const idOf = (n: Name) => `00000000-0000-4000-8000-${String(NAMES.indexOf(n) + 1).padStart(12, "0")}`
 const slugOf = (n: Name) => `gate-check-${n}`
 const phoneOf = (n: Name) => `61555501${String(NAMES.indexOf(n) + 10)}`
 
-function tables(now: Date): StandInTables {
+/** `early`: every lead as it was before anything was held, opted out, rejected, closed or past its sale. Only what a
+ *  house is (its address, parcel and source) and what the nightly ranking says of it are kept. */
+function tables(now: Date, early = false): StandInTables {
+  const CASES = Object.fromEntries(NAMES.map((n) => { const c: Case = FULL[n]; return [n, !early ? c : { says: c.says, parcel: c.parcel, ranked: c.ranked,
+    staged: Object.fromEntries(Object.entries(c.staged ?? {}).filter(([k]) => k === "property_address" || k === "bot_source")) }] })) as Record<Name, Case>
   const day = (n: number) => new Date(now.getTime() + n * 86_400_000).toISOString().slice(0, 10)
   const dated = (f: Fields = {}): Fields => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v === "past" ? day(-3) : v]))
   const base = (n: Name): Fields => ({
@@ -90,8 +95,8 @@ const CALL_ENV = { sid: "test", token: "test", from: "6155550100", operator: "61
 /** What the checks found, in words. Empty means every gate held. */
 export async function checkGates(now = new Date()): Promise<string[]> {
   const problems: string[] = []
-  const run = async (gate: string, failing: string | null, work: () => Promise<void>) => {
-    const db = standInDatabase(tables(now), failing)
+  const run = async (gate: string, failing: string | null, work: () => Promise<void>, early = false) => {
+    const db = standInDatabase(tables(now, early), failing)
     let crash: string | null = null
     try { await withStandInDatabase(db.client, work) } catch (e) { crash = e instanceof Error ? e.message : String(e) }
     const why = db.faults[0] ?? crash
@@ -193,7 +198,8 @@ export async function checkGates(now = new Date()): Promise<string[]> {
   })
 
   // Today's five, asked for every lead that clears its checks, not only the top five.
-  const five = async () => { const t = await todaysFive(now, { max: NAMES.length }); if (!t.ok) throw new Error(t.error); return t.picks }
+  // No kept list here: everything is worked out on the spot. The kept list has its own check below.
+  const five = async (store: ReturnType<typeof memoryStore> | null = null) => { const t = await todaysFive(now, { max: NAMES.length, store }); if (!t.ok) throw new Error(t.error); return t.picks }
   await run("Today's five", null, async () => {
     const picks = await five()
     const on = (n: Name) => picks.some((p) => p.id === idOf(n))
@@ -201,9 +207,31 @@ export async function checkGates(now = new Date()): Promise<string[]> {
     for (const n of ["flagged", "logged", "stop", "optedOut", "probate", "notice", "mackie", "bankruptcy", "twin", "twinOptedOut", "lot", "lotOptedOut", "closed", "passed", "elapsed", "rejected"] as const) expect(!on(n), `Today's five: ${says(n)} was not held.`)
     expect(picks.every((p) => p.action !== "call_owner" || p.canCall), "Today's five: a call was offered where the call rules do not allow one.")
     // Marking a lead a wrong pick sets it aside. That must not be a way around a hold: the same leads clear, and no others.
-    const marked = await todaysFive(now, { max: NAMES.length, setAside: new Set(NAMES.map(idOf)) })
+    const marked = await todaysFive(now, { max: NAMES.length, store: null, setAside: new Set(NAMES.map(idOf)) })
     if (!marked.ok) throw new Error(marked.error)
     expect(marked.picks.length === 0 && marked.aside.map((p) => p.id).sort().join() === picks.map((p) => p.id).sort().join(), "Today's five: a lead marked a wrong pick was shown without clearing the same checks.")
+  })
+
+  // The kept list (today-snapshot.ts): the day's candidates are worked out while these leads are still clean, then each
+  // is held, opted out, rejected, closed or passes its sale date. Read back from the kept list, none may be shown.
+  const KEPT = "Today's five, kept list"
+  const LATER = ["flagged", "logged", "stop", "optedOut", "probate", "notice", "mackie", "twin", "lot", "closed", "passed", "rejected"] as const
+  const kept = { store: memoryStore(), before: [] as string[] }
+  await run(KEPT, null, async () => { kept.before = (await five(kept.store)).map((p) => p.id) }, true)
+  /** The kept list read back. It must be read, not worked out again, or this proves nothing. */
+  const readBack = async (store: ReturnType<typeof memoryStore>) => {
+    const picks = await five(store)
+    if (store.writes !== 1) throw new Error("the kept list was not used")
+    return picks
+  }
+  await run(KEPT, null, async () => {
+    const missing = LATER.filter((n) => !kept.before.includes(idOf(n)))
+    if (missing.length) throw new Error(`${missing.join(", ")} not listed before being held`)
+    const picks = await readBack(kept.store)
+    const on = (n: Name) => picks.some((p) => p.id === idOf(n))
+    expect(on("clean"), `${KEPT}: the clean lead is missing.`)
+    for (const n of LATER) expect(!on(n), `${KEPT}: ${says(n)} was not held.`)
+    expect(picks.every((p) => p.action !== "call_owner" || p.canCall), `${KEPT}: a call was offered where the call rules do not allow one.`)
   })
 
   await run("Promotion", null, async () => {
@@ -228,6 +256,8 @@ export async function checkGates(now = new Date()): Promise<string[]> {
   }
   for (const table of ["homeowner_requests", "homeowner_requests_staging", "dialer_activities", "dialer_lead_workflow", "sms_messages", "sms_outreach_state"]) {
     await outage("Today's five", table, async () => (await five()).length > 0)
+    await outage(KEPT, table, async () => (await readBack(kept.store)).length > 0)
   }
+  if (kept.store.writes !== 1) problems.push(`${KEPT}: this check could not run (the kept list was worked out again).`)
   return problems
 }

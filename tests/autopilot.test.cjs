@@ -15,7 +15,7 @@ function load(path, imports = {}) {
 const plain = (v) => JSON.parse(JSON.stringify(v))
 // Values come from another vm realm, so compare them as plain data.
 const same = (actual, expected, message) => assert.deepEqual(plain(actual), expected, message)
-const lib = { '@/lib/auction-firms/scoreboard': load('src/lib/auction-firms/scoreboard.ts') }
+const lib = { '@/lib/auction-firms/scoreboard': load('src/lib/auction-firms/scoreboard.ts'), '@/lib/auction-firms/premium-basis': load('src/lib/auction-firms/premium-basis.ts') }
 lib['@/lib/pilot-review'] = load('src/lib/pilot-review.ts')
 lib['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', lib)
 lib['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts')
@@ -318,7 +318,7 @@ const compiled = new Map()
 function site() {
   const modules = new Map()
   const real = { rpc: () => { throw Error('real database call') }, from: () => { throw Error('real database read') } }
-  const outside = { 'server-only': {}, react: { cache: (f) => f }, '@supabase/supabase-js': { createClient: () => real } }
+  const outside = { 'server-only': {}, react: { cache: (f) => f }, '@supabase/supabase-js': { createClient: () => real }, '@/lib/auction-firms': { AUCTION_FIRMS: [] } }
   const get = (id) => {
     if (id in outside) return outside[id]
     if (!id.startsWith('@/')) return require(id)
@@ -375,7 +375,7 @@ function tables() {
 }
 async function today(failing = null, opts, change = (t) => t) {
   const get = site(), db = get('@/lib/gate-check-db').standInDatabase(change(tables()), failing)
-  const result = await get('@/lib/supabase-admin').withStandInDatabase(db.client, () => get('@/lib/autopilot-server').todaysFive(NOW, opts))
+  const result = await get('@/lib/supabase-admin').withStandInDatabase(db.client, () => get('@/lib/autopilot-server').todaysFive(NOW, { store: null, ...opts }))
   return { result: plain(result), faults: db.faults }
 }
 
@@ -391,7 +391,7 @@ test('the reads: who is shown, with what reason and next action, and who is pass
   assert.equal(by.noPhone.actionLabel, 'Route to a firm'); assert.equal(by.noPhone.canCall, false)
   assert.equal(by.unseen.actionLabel, 'Pull the notice'); assert.equal(by.unseen.weakest, 'The notice was last seen on its source 20 days ago.')
   assert.equal(by.noticeOnly.actionLabel, 'Confirm the owner'); assert.match(by.noticeOnly.reason, /owner named in the notice only/)
-  assert.equal(by.ready.address, '200 Invented Way, Testville, TN 37000'); assert.equal(by.ready.saleDate, SALE); assert.equal(by.ready.money.county, 'davidson')
+  assert.equal(by.ready.address, '200 Invented Way, Testville, TN 37000'); assert.equal(by.ready.saleDate, SALE); assert.match(by.ready.money.value, /^Value \$300,000 from 1 source/); assert.match(by.ready.money.equity, /Weakest input: /)
   assert.deepEqual(Object.fromEntries(result.passedOver.map((p) => [p.reason, p.count])), { opt_out: 1, research: 1, rejected: 1, worked: 2, unchecked: 1 })
   assert.equal(result.ranked, NAMES.length); assert.equal(result.day, TODAY); assert.deepEqual(result.notes, [])
 })

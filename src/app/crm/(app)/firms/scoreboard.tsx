@@ -6,6 +6,7 @@
 import Link from "next/link"
 import { AUCTION_FIRMS } from "@/lib/auction-firms"
 import { buildScoreboard, pct, standingLine, RULES, SCOREBOARD_TYPE, WEAKNESS, MIN_SALES_FOR_MIDDLE_HALF, type Confidence, type ScoreFirm, type ScoreRow } from "@/lib/auction-firms/scoreboard"
+import { basisLine, likeWithLike } from "@/lib/auction-firms/premium-basis"
 import { RowLink } from "@/app/crm/row-link"
 
 type Firm = ScoreFirm & { trackRecord?: (ScoreFirm["trackRecord"] & { built_on?: string }) | null }
@@ -18,7 +19,8 @@ const fullDate = (iso: string) =>
 const TONE: Record<Confidence, string> = { solid: "green", thin: "amber", "too few to rank": "", "no sales": "" }
 const SAMPLE: Record<Confidence, string> = { solid: "Solid", thin: "Thin", "too few to rank": "Too few to rank", "no sales": "No deed-checked sales" }
 
-const board = (firms: Firm[]) => buildScoreboard(firms, { type: SCOREBOARD_TYPE })
+// Ranked firms are compared on one price basis: see premium-basis.ts.
+const board = (firms: Firm[]) => likeWithLike((list: Firm[], premiums) => buildScoreboard(list, { type: SCOREBOARD_TYPE }, premiums), firms)
 
 function Row({ r }: { r: ScoreRow }) {
   const ranked = r.rank != null
@@ -42,7 +44,7 @@ function Row({ r }: { r: ScoreRow }) {
 }
 
 export function FirmScoreboard({ firms = AUCTION_FIRMS as Firm[] }: { firms?: Firm[] }) {
-  const rows = board(firms)
+  const { rows, note, bases } = board(firms)
   const built = firms.map((f) => f.trackRecord?.built_on).filter((d): d is string => !!d).sort().at(-1)
   return (
     <section>
@@ -61,18 +63,26 @@ export function FirmScoreboard({ firms = AUCTION_FIRMS as Firm[] }: { firms?: Fi
       <div className="crm-body crm-faint" style={{ paddingTop: 10, paddingBottom: 20, fontSize: 12 }}>
         {RULES} Middle half is the 25th to 75th percentile, shown from {MIN_SALES_FOR_MIDDLE_HALF} sales up. Auction to deed is the median.
         {built ? ` Deed checks built ${fullDate(built)}; sales since then are not in it.` : ""}
+        {rows.some((r) => bases[r.slug]) ? (
+          <div style={{ marginTop: 8 }}>
+            <div>What the recorded prices are, worked out from the prices themselves. {note}</div>
+            {rows.map((r) => (bases[r.slug] ? <div key={r.slug}>{r.name}: {basisLine(bases[r.slug])}</div> : null))}
+          </div>
+        ) : null}
       </div>
     </section>
   )
 }
 
 export function FirmStanding({ slug, firms = AUCTION_FIRMS as Firm[] }: { slug: string; firms?: Firm[] }) {
-  const line = standingLine(board(firms), slug)
+  const { rows, note, bases } = board(firms)
+  const line = standingLine(rows, slug)
   if (!line) return null
   return (
     <div className="crm-note">
       Scoreboard. {line} <Link href="/crm/firms">See all firms</Link>
       <div className="crm-faint" style={{ fontSize: 12, marginTop: 4 }}>{WEAKNESS}</div>
+      {bases[slug] ? <div className="crm-faint" style={{ fontSize: 12, marginTop: 4 }}>{basisLine(bases[slug])} {note}</div> : null}
     </div>
   )
 }
