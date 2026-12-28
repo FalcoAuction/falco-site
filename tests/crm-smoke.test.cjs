@@ -55,6 +55,8 @@ const contactLinks = (html) => [...html.matchAll(/href="((?:tel|sms|mailto):[^"]
 const digits = (s) => s.replace(/\D/g, '').slice(-10)
 // The lead page's bridge-call button (leads/[id]/call-actions.tsx CallButton).
 const CALL_BUTTON = /<button class="crm-btn primary" type="button"[^>]*>(?:<svg[^]*?<\/svg>)?Call</
+// A phone number that places the bridge call when clicked (CallButton with link).
+const CALL_LINK = /title="Call from the business number"/
 const SEEDED = NAMES.map((n) => LEAD[n])
 const FIRM_PHONES = new Set([...FIRMS.map((f) => digits(f.contact?.phone ?? '')), '6155550190'].filter(Boolean))
 
@@ -418,7 +420,7 @@ test('KNOWN: a page under (app) checks the session itself before it reads anythi
   assert.deepEqual(read, [], 'pages that read the database with no session')
 })
 
-test('KNOWN: /crm/leads/[id] offers no Call, Email or Letter on a do-not-call lead or a house that opted out', { todo: 'leads/[id]/page.tsx hides them for contact holds only (isOwnerContactHeld). The call and letter are refused later on the server; the Email link is a plain mailto.' }, async () => {
+test('/crm/leads/[id] offers no Call, Email or Letter on a do-not-call lead or a house that opted out', async () => {
   const offered = []
   for (const name of ['flagged', 'twin', 'twinOptedOut']) {
     const r = await leadPage(name)
@@ -427,6 +429,24 @@ test('KNOWN: /crm/leads/[id] offers no Call, Email or Letter on a do-not-call le
     if (/href="\/crm\/mail\?/.test(r.html)) offered.push(`${STATE[name]}: Letter`)
   }
   assert.deepEqual(offered, [])
+})
+
+test('/crm/leads/[id]: a blocked lead says why contact is off, a clean lead still offers the call, and a check that cannot be read turns contact off', async () => {
+  const clean = await leadPage('clean')
+  assert.match(clean.html, CALL_BUTTON, 'the clean lead offers Call')
+  assert.doesNotMatch(clean.text, /Call, Email and Letter are off/)
+  assert.match(clean.html, CALL_LINK, 'the clean lead has a phone number that calls')
+  for (const name of ['flagged', 'twin', 'twinOptedOut']) {
+    const r = await leadPage(name)
+    assert.match(r.text, /Call, Email and Letter are off/, STATE[name])
+    assert.doesNotMatch(r.html, CALL_LINK, `${STATE[name]}: no phone number is a call link`)
+  }
+  const down = await show(P.lead, { props: { params: { id: LEAD.clean.id } }, failing: 'sms_outreach_state' })
+  assert.doesNotMatch(down.html, CALL_BUTTON, 'no Call when the check fails')
+  assert.doesNotMatch(down.html, CALL_LINK, 'no call link when the check fails')
+  assert.equal(contactLinks(down.html).filter((l) => l.includes('.owner@')).length, 0, 'no Email when the check fails')
+  assert.doesNotMatch(down.html, /href="\/crm\/mail\?/, 'no Letter when the check fails')
+  assert.match(down.text, /could not be read, so contact is off/)
 })
 
 test('KNOWN: a rejected record with an open follow-up is not on a list of leads to work', { todo: 'Today\'s five drops rejected records (autopilot.ts). Follow-ups due on /crm and the In progress view read the workflow table and have no such rule.' }, async () => {
