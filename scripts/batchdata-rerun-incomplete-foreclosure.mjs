@@ -36,6 +36,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { createClient } from "@supabase/supabase-js"
+import { recordLeadField } from "./record-lead-field.mjs"
 
 // ─────────────────── Env loading (matches sibling scripts) ────────────────────
 
@@ -519,16 +520,14 @@ async function main() {
       // Provenance writes — fire-and-forget. Use any() on table to
       // tolerate missing table in non-prod environments.
       for (const pv of provenanceWrites) {
-        try {
-          await supabase.from("lead_field_provenance").insert({
-            lead_id: lead.id,
-            field_name: pv.field,
-            value: pv.value,
-            source: pv.source,
-            confidence: pv.confidence,
-            metadata: pv.metadata,
-          })
-        } catch {}
+        await recordLeadField(supabase, {
+          lead_id: lead.id,
+          field_name: pv.field,
+          value: pv.value,
+          source: pv.source,
+          confidence: pv.confidence,
+          metadata: pv.metadata,
+        })
       }
     }
     processed++
