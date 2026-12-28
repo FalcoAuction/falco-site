@@ -13,6 +13,9 @@
 //     never taken off the seller's side. Nobody's charges are shown here.
 //   - The firm ratio is price against the county's appraisal (scoreboard.ts).
 //     Its caveat is always shown, and a thin sample gives no auction figure.
+//   - Recorded prices may be the bid or the bid plus the buyer's premium
+//     (premium-basis.ts). Where they include it, it is taken out; where that
+//     cannot be told, the low end is widened and the card says so.
 //   - A sale date that has passed is said. Nothing is inferred from it.
 //   - Nothing here changes a stored value, the ranking or the math sheet.
 //   - A balance on file always wins. With none, the loan may be estimated from
@@ -21,6 +24,7 @@
 //     when it cannot be worked out safely the debt stays unknown.
 
 import { MIN_SALES_TO_RANK, SCOREBOARD_TYPE, SOLID_SALES, WEAKNESS, buildScoreboard, countyKey, pct, type ScoreFirm, type ScoreRow } from "@/lib/auction-firms/scoreboard"
+import { basisCounts, likeWithLike, type PremiumBasis } from "@/lib/auction-firms/premium-basis"
 import { loanEstimateFor } from "@/lib/loan-estimate"
 import { loanFact, type BriefLead } from "@/lib/partner-brief"
 import { PILOT_DEBT_LABEL, pilotReview } from "@/lib/pilot-review"
@@ -54,7 +58,19 @@ export const NO_VALUE = "No value on file"
 export const PREMIUM_NOTE = "The buyer pays the buyer's premium on top of the bid, so nothing is taken out of the seller's price for it."
 /** Added to the verdict when what is owed is worked out from the original loan. */
 export const LOAN_ESTIMATE_NOTE = "The loan balance here is an estimate worked out from the original loan, not a balance on file."
-export const DEED_PRICE_NOTE = "The recorded prices behind the ratio may include the buyer's premium. Where they do, the seller's side is lower than shown."
+/** The premium allowed for at the low end when it cannot be told whether a
+ *  firm's recorded prices include one. 10% is the common figure in this market. */
+export const POSSIBLE_PREMIUM = 0.1
+/** What the firm's recorded prices are taken to be, and what was done about
+ *  it. The size of a premium is not printed here (nobody's charges are shown
+ *  on this card): the effect on the figures is, and the firm page has the rest. */
+export function deedPriceNote(name: string, median: number, basis: PremiumBasis | null | undefined): string {
+  if (basis?.verdict === "includes" && basis.premium) return `${name}'s recorded prices appear to include the buyer's premium (${basisCounts(basis, false)}). The seller's side rests on the bid, so the auction figures use the recorded prices with the premium taken out: a median ${pct(median / (1 + basis.premium))} of the county's appraisal in place of ${pct(median)}.`
+  if (basis?.verdict === "excludes") return `${name}'s recorded prices appear to be the bid, with no buyer's premium in them (${basisCounts(basis, false)}), so the ratio is used as it stands.`
+  const why = basis ? `cannot be told (${basisCounts(basis, false)})` : "was not checked"
+  const cut = share(1 - 1 / (1 + POSSIBLE_PREMIUM))
+  return `Whether ${name}'s recorded prices include the buyer's premium ${why}. The likely and high auction figures use them as recorded. The low figure is cut by ${cut} in case they do. If they do, the likely and high figures are about ${cut} too high.`
+}
 
 // ---- Types -----------------------------------------------------------------
 
@@ -81,6 +97,9 @@ export type FirmRatio = {
   /** House sales with a recorded price and a county appraisal. */
   compared: number
   median: number | null; q1: number | null; q3: number | null
+  /** What the firm's recorded prices are, from every sale it has on file.
+   *  Missing is treated as "cannot tell". The figures above are as recorded. */
+  basis?: PremiumBasis | null
 }
 /** Decided trustee sales in the county from foreclosure_results. */
 export type LocalSales = { lender: number; thirdParty: number; unclear: number }
@@ -184,10 +203,19 @@ export function debtsFor(lead: BriefLead, meta: Record<string, unknown> | null, 
 
 /** The firm ratio the auction path uses: the top-ranked firm on the houses
  *  board. Its sales in the lead's county when that sample is solid, otherwise
- *  its sales in every county. Null when no firm has a comparable house sale. */
+ *  its sales in every county. Null when no firm has a comparable house sale.
+ *  Firms are put in order on one price basis; the figures returned are the
+ *  recorded ones, with the basis beside them for simulate() to apply. */
 export function firmRatio(firms: ScoreFirm[], county: string | null | undefined): FirmRatio | null {
-  const board = (c?: string) => buildScoreboard(firms, { type: SCOREBOARD_TYPE, county: c ?? null })
-  const pick = (r: ScoreRow, scope: string): FirmRatio => ({ name: r.name, scope, compared: r.compared, median: r.median, q1: r.q1, q3: r.q3 })
+  let bases: Record<string, PremiumBasis> = {}
+  const board = (c?: string) => {
+    const filter = { type: SCOREBOARD_TYPE, county: c ?? null }
+    const plain = buildScoreboard(firms, filter)
+    const fair = likeWithLike((list: ScoreFirm[], premiums) => buildScoreboard(list, filter, premiums), firms)
+    bases = fair.bases
+    return fair.rows.map((r) => plain.find((p) => p.slug === r.slug) ?? r)
+  }
+  const pick = (r: ScoreRow, scope: string): FirmRatio => ({ name: r.name, scope, compared: r.compared, median: r.median, q1: r.q1, q3: r.q3, basis: bases[r.slug] ?? null })
   const where = countyName(county)
   const local = where && countyKey(county) ? board(county!).find((r) => r.rank != null && r.compared >= SOLID_SALES) : null
   if (local) return pick(local, where!)
@@ -302,7 +330,11 @@ export function simulate(input: SimInput): Simulation {
       : "No auction firm has a house sale checked against a deed.")
   } else {
     const f = firm!
-    auction.gross = { low: value.low * f.q1!, likely: value.likely * f.median!, high: value.high * f.q3! }
+    // Prices that include the premium are brought back to the bid. When that
+    // cannot be told, only the low end allows for it. "Excludes" divides by 1.
+    const off = 1 + (f.basis?.verdict === "includes" && f.basis.premium ? f.basis.premium : 0)
+    const maybe = !f.basis || f.basis.verdict === "cannot_tell" ? 1 + POSSIBLE_PREMIUM : 1
+    auction.gross = { low: value.low * f.q1! / off / maybe, likely: value.likely * f.median! / off, high: value.high * f.q3! / off }
     const after = { low: auction.gross.low * (1 - CLOSING_BAND.high), likely: auction.gross.likely! * (1 - CLOSING_BAND.likely), high: auction.gross.high * (1 - CLOSING_BAND.low) }
     if (owed) auction.net = { low: after.low - owed.high, likely: after.likely - owed.likely, high: after.high - owed.low }
     else auction.instead = DEPENDS
@@ -313,7 +345,7 @@ export function simulate(input: SimInput): Simulation {
     assume(`${firm.name} house sales, ${firm.scope}: recorded price at a median ${pct(firm.median)} of the county's appraisal${firm.q1 != null && firm.q3 != null ? `, middle half ${pct(firm.q1)} to ${pct(firm.q3)}` : ""}, over ${firm.compared} sale${firm.compared === 1 ? "" : "s"}${thin ? " (thin sample)" : ""}. ${WEAKNESS}`, "sales",
       where && firm.scope !== where ? `${SOLID_SALES} or more deed-checked house sales by the firm in ${where}` : "More deed-checked sales, with the appraisal as of each auction date")
     if (usable) {
-      assume(DEED_PRICE_NOTE, "assumption", "The firm's settlement statements, or its published bid prices beside each deed")
+      assume(deedPriceNote(firm.name, firm.median, firm.basis), "assumption", "The firm's settlement statements, or its published bid prices beside each deed")
       if (input.value.bestIsEstimate !== false) assume("The ratio is measured against county appraisals. The value here is not all county figures, so the fit is looser.", "assumption", "The county's current appraisal for this parcel")
     }
   } else assume("No auction firm has a house sale checked against a deed, so there is no ratio to apply.", "assumption", "Deed-checked house sales for a firm")
