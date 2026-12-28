@@ -1,5 +1,6 @@
 // One JP Pro lead: who to call and why on the left, what to say on the right.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { KINDS, STAGES, digits, dncCheckGood, greetingFor, isOpen, phoneHold, textable, todayCentral } from "@/lib/jp-pro"
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic"
 const SURE = { good: { label: "Good match", tone: "green" }, medium: { label: "Likely", tone: "amber" }, weak: { label: "Weak", tone: "" } } as const
 
 export default async function JpLeadPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireCrmSession()
   const { id } = await params
   const leads = await jpLeads()
   if (!leads) return <div className="crm-body"><div className="crm-error">The JP Pro leads could not be loaded.</div></div>

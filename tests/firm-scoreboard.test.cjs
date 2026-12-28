@@ -209,7 +209,7 @@ test('the firms page puts the scoreboard above the contact table', async () => {
     'next/link': { __esModule: true, default: ({ href, children }) => React.createElement('a', { href }, children) },
     '@/lib/supabase-admin': { supabaseAdmin: null },
     '@/lib/auction-firms': { AUCTION_FIRMS: firms, PARTNER_CONTACT_SOURCE: 'partner_contact', telHref: (p) => 'tel:' + p.replace(/\D/g, '') },
-    '@/app/crm/ui': { Head: ({ title, sub }) => React.createElement('header', null, title, ' ', sub) }, './scoreboard': scoreboard,
+    '@/lib/crm-session': { requireCrmSession: async () => {} }, '@/app/crm/ui': { Head: ({ title, sub }) => React.createElement('header', null, title, ' ', sub) }, './scoreboard': scoreboard,
   })
   const html = renderToStaticMarkup(await page.default())
   assert.ok(html.indexOf('Scoreboard: houses sold at auction') > 0)

@@ -2,6 +2,7 @@
 // Sending itself goes through POST /api/crm/outreach/send (dry run by
 // default). Owner audiences (landlords) stay locked until licensed.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { OWNER_AUDIENCES } from "@/lib/outreach"
@@ -15,6 +16,7 @@ const KINDS = ["bank", "attorney", "trustee", "airport", "marina", "auction_firm
 const kindLabel = (k: string) => titleCase(k.replace("_", " ")) + "s"
 
 export default async function OutreachPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+  await requireCrmSession()
   const sp = await searchParams
   const kind = KINDS.includes(sp.kind ?? "") ? sp.kind! : "bank"
   const env = process.env

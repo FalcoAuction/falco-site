@@ -1,6 +1,7 @@
 // Auction firms: the firms Patrick is talking to, each with its contact and
 // the public sales data FALCO already pulled. No terms are signed.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { AUCTION_FIRMS, PARTNER_CONTACT_SOURCE, telHref, type AuctionFirm } from "@/lib/auction-firms"
@@ -22,6 +23,7 @@ function dataStatus(f: AuctionFirm): { label: string; tone: string } {
 }
 
 export default async function FirmsPage() {
+  await requireCrmSession()
   const saved = new Map<string, ContactRow>()
   if (supabaseAdmin) {
     const r = await supabaseAdmin.from("outreach_contacts").select("person_name,phone,source_ref")

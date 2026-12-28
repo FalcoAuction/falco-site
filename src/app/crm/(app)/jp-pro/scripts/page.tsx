@@ -1,5 +1,6 @@
 // Every JP Pro script in one place, with blanks where the lead details go.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { SCRIPT_LABELS, callScript, letterScript, textScripts, type ScriptKind } from "@/lib/jp-scripts"
 import { jpLeads } from "@/lib/jp-pro-server"
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic"
 const KINDS = Object.keys(SCRIPT_LABELS) as ScriptKind[]
 
 export default async function ScriptsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireCrmSession()
   const [sp, leads] = await Promise.all([searchParams, jpLeads()])
   const kind = KINDS.find((k) => k === sp.for) ?? "builder"
   const blank = { script: kind, first_name: "[NAME]", ask_for: "", street: "[STREET]", job: "[THE JOB]", opener: "", name: "" }

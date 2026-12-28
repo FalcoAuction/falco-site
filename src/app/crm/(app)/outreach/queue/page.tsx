@@ -2,6 +2,7 @@
 // notices, addressed to the estate's attorney). Review, add missing emails,
 // approve, send. Nothing sends until the gates on /crm/outreach are green.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { Head, money, relTime } from "@/app/crm/ui"
@@ -19,6 +20,7 @@ const TABS = [
 ] as const
 
 export default async function QueuePage({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
+  await requireCrmSession()
   const sp = await searchParams
   const status = TABS.some((t) => t.key === sp.s) ? sp.s! : "draft"
   let drafts: DraftView[] = []

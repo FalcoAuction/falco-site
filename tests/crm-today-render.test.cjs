@@ -35,6 +35,7 @@ async function page(result, feedback = { state: 'missing' }) {
   const imports = { '@/lib/today-feedback-server': { recentFeedback: async () => feedback }, 'server-only': {}, 'next/link': { default: ({ href, children, className }) => React.createElement('a', { href, className }, children) },
     '@/lib/autopilot-server': { todaysFive: async (now, opts) => { asked.push(opts); return result } }, '@/lib/auction-firms': { AUCTION_FIRMS: FIRMS } }
   imports['@/lib/dialer-types'] = load('src/lib/dialer-types.ts', imports)
+  imports['@/lib/crm-session'] = { requireCrmSession: async () => {} }
   imports['@/app/crm/ui'] = load('src/app/crm/ui.tsx', imports)
   imports['@/lib/pilot-review'] = load('src/lib/pilot-review.ts', imports)
   imports['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts', imports)

@@ -7,10 +7,13 @@ import "server-only"
 //
 // Reads are small on purpose (the database is rate limited): at most
 // MAX_LEADS ranked rows, then four keyed reads for the page in hand that
-// select named columns and JSON paths, never a whole raw_payload.
+// select named columns and JSON paths, never a whole raw_payload, plus the
+// refusals of each house (house-opt-outs.ts): a text to stop or a text
+// opt-out holds the letter too, as it holds the Letter button on the lead page.
 
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { listLeads } from "@/lib/crm-data"
+import { houseOptOuts } from "@/lib/house-opt-outs"
 import { buildLetter, mailedTemplate, type LetterResult, type MailingCandidate, type TemplateKey } from "@/lib/mail-letters"
 
 export const MAIL_PAGE_SIZE = 25
@@ -75,6 +78,8 @@ export async function mailQueue(query: MailQuery, env: Record<string, string | u
   ])
   // A failed read must not look like "no opt-out on file".
   if (staged.error || live.error || optOuts.error || letters.error || closed.error) throw new Error("Unable to read lead holds.")
+  // Every refusal the contact gate reads for the house: a flag, a logged request, a text to stop, a text opt-out.
+  const refusedHouse = await houseOptOuts(slugs).catch(() => { throw new Error("Unable to read lead holds.") })
 
   const stagedOf = new Map((staged.data as unknown as Staged[]).map((s) => [s.id, s]))
   const noContact = new Set<string>()
@@ -114,7 +119,7 @@ export async function mailQueue(query: MailQuery, env: Record<string, string | u
       ownerName, propertyAddress, mailing,
       ownerOccupied: s?.owner_occupied === "true",
       saleDate: lead.sale_date,
-      doNotContact: records.some((r) => flagged(r?.dnc) || flagged(r?.dnc_status)) || slugsOf(lead).some((slug) => noContact.has(slug)),
+      doNotContact: records.some((r) => flagged(r?.dnc) || flagged(r?.dnc_status)) || slugsOf(lead).some((slug) => noContact.has(slug) || refusedHouse.has(slug)),
       closedLost: lead.status === "closed_lost" || slugsOf(lead).some((slug) => closedLost.has(slug)),
       hold,
       mailed: mailed.map((m) => m.template),

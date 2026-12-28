@@ -55,6 +55,7 @@ test('Today, ranked list and lead detail render both current notice decisions', 
     imports['@/lib/'+name]=load('src/lib/'+name+'.ts',imports)
   }
   imports['@/lib/crm-data']={...imports['@/lib/crm-data'],bucketCounts:()=>({assets:0,commercial:0}),mathSheetIdFor:()=>null}
+  imports['@/lib/crm-session']={requireCrmSession:async()=>{}}
   imports['@/app/crm/ui']=load('src/app/crm/ui.tsx',imports)
   Object.assign(imports,{'next/link':{default:({href,children})=>React.createElement('a',{href},children)},
     'next/navigation':{notFound:()=>assert.fail('Missing lead')},'@/app/crm/icons':{Icon:()=>null},
@@ -68,8 +69,11 @@ test('Today, ranked list and lead detail render both current notice decisions', 
   Object.assign(imports,{'./call-actions':{CallButton:({label})=>React.createElement('button',null,label??'Call')},'./calls':{CallLog:()=>null},
     '@/lib/crm-calls-server':{listCalls:async()=>[]},'@/lib/sms-draft-approval-server':{draftsByIds:async()=>new Map()}})
   imports['@/lib/lead-contact']=load('src/lib/lead-contact.ts',imports)
-  // The lead page asks the house do-not-contact check; none of these leads has one (covered in crm-smoke.test.cjs).
-  imports['@/lib/house-opt-outs'] = { houseOptOuts: async () => new Map() }
+  // The lead page asks the contact gate: the real gate and call target, over reads that find no do-not-contact request
+  // (none of these leads has one; those are covered in crm-smoke.test.cjs and contact-gate.test.cjs).
+  imports['@/lib/house-opt-outs'] = { houseOptOuts: async () => new Map(), houseRefusal: async () => null }
+  Object.assign(imports['@/lib/crm-calls-server'], { dncInputs: async () => ({ metadata: [], doNotCallLogged: false }), textedStop: async () => false, ownerLabel: () => 'the owner' })
+  for (const name of ['crm-calls', 'crm-call-target', 'contact-gate']) imports['@/lib/' + name] = load('src/lib/' + name + '.ts', imports)
   const render = async (path,props) => renderToStaticMarkup(await load('src/app/crm/(app)/'+path+'page.tsx',imports).default(props))
   for (const html of [await render('',{}),await render('leads/',{searchParams:Promise.resolve({})})]) {
     assert.doesNotMatch(html,/Removed Address|Closed Address/)

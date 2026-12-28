@@ -2,6 +2,7 @@
 // counties (estate_attorneys_daily, rebuilt nightly). A business contact,
 // not an owner, so outreach here is data services and allowed now.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { Head, shortDate, titleCase } from "@/app/crm/ui"
 
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic"
 type Attorney = { attorney_name: string; county: string; estates: number; valued_estates: number; office_address: string | null; latest_docket: string | null; last_seen: string | null }
 
 export default async function AttorneysPage() {
+  await requireCrmSession()
   let rows: Attorney[] = []
   let day: string | null = null
   if (supabaseAdmin) {

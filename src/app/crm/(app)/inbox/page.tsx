@@ -3,6 +3,7 @@
 // from the old /admin lead inbox; status and notes save through
 // /api/crm/inbox/[kind]/[id].
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { fetchAllLeads } from "@/lib/admin-leads"
 import type { Lead } from "@/lib/admin-lead-types"
@@ -21,6 +22,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"]
 
 export default async function InboxPage({ searchParams }: { searchParams: Promise<{ tab?: string; show?: string }> }) {
+  await requireCrmSession()
   const sp = await searchParams
   const tab = (TABS.some((t) => t.key === sp.tab) ? sp.tab : "homeowners") as TabKey
   const showClosed = sp.show === "all"

@@ -1,3 +1,4 @@
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { Head, money } from "@/app/crm/ui"
 import { assessorSource, cityCsv, listChattanoogaResearch, parcelHoldLabel } from "@/lib/chattanooga-research"
@@ -7,6 +8,7 @@ const route = "/crm/leads/chattanooga"
 const pageSize = 15
 
 export default async function ChattanoogaResearchPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  await requireCrmSession()
   const { page: input } = await searchParams
   const groups = await listChattanoogaResearch()
   const pages = Math.max(1, Math.ceil(groups.length / pageSize))

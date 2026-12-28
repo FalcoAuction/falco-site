@@ -3,6 +3,7 @@
 // on staging rows (property_lane, aircraft, personal_property). Status comes from the dialer
 // workflow, so a lead worked in the dialer shows here too.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import {
   BUCKETS, LAND_REVIEW_PAGE_SIZE, PP_LANE_LABEL, VIEWS, bucketCounts, latestOpportunityDay, listBucket, listLeads, viewCounts,
@@ -25,6 +26,7 @@ const GRADES: { key: GradeFilter; label: string }[] = [
 ]
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ view?: string; county?: string; q?: string; grade?: string; assets?: string; land?: string; page?: string; type?: string }> }) {
+  await requireCrmSession()
   const sp = await searchParams
   const bucket = BUCKETS.find((b) => b.key === sp.view)?.key as BucketKey | undefined
   const view = (VIEWS.some((v) => v.key === sp.view) ? sp.view : "all") as ViewKey

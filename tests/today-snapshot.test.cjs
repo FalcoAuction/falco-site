@@ -215,10 +215,19 @@ test('the first load of the day works the list out and keeps it; later loads rea
     assert.ok(second.rows < fresh.rows && second.chars < fresh.chars, 'a later load reads fewer rows and less text')
     const cost = (r) => `${r.reads} requests, ${r.rows} rows, ${r.chars} characters`
     t.diagnostic(`${8 + extra} ranked leads. No kept list: ${cost(fresh)}. The load that keeps it: ${cost(first)}. Each later load: ${cost(second)}. Kept row: ${text.length} characters.`)
-    // Where a later load's requests go: the call gate, asked once for each lead shown, is most of them.
+    // Where a later load's requests go. The call gate is still asked once for each lead shown, but it reads only that
+    // lead's own record and ranked row itself: the ranking day, the ranked city cases, the do-not-call flags, the stop
+    // texts and the opt-outs of the house are each read once for the leads shown, not once a lead. (Before that the
+    // gate made 19 requests a lead, 95 of the 112 a later load made.)
     const [oneCard, twoCards] = [await s.load({ max: 1 }), await s.load({ max: 2 })], each = twoCards.reads - oneCard.reads
-    assert.ok(each > 0 && second.reads - 5 * each < 30, 'outside the call gate a later load makes under thirty requests')
-    t.diagnostic(`a later load: ${each} requests for each lead shown (the call gate, ${5 * each} for five) and ${second.reads - 5 * each} for everything else`)
+    assert.equal(each, 2, 'two requests for each lead shown: its record and its ranked row')
+    assert.ok(second.reads <= 35, `a later load makes ${second.reads} requests`)
+    assert.ok(fresh.reads <= 45, `a load with no kept list makes ${fresh.reads} requests`)
+    // Read once a load, however many leads are shown: one opt-out search, one do-not-call history read, the ranking day and the ranked city cases.
+    for (const r of [fresh, second, oneCard, twoCards]) assert.deepEqual([r.by.sms_outreach_state, r.by.lead_opportunities, r.by.sms_messages], [1, 2, 2], JSON.stringify(r.by))
+    assert.equal(second.by.dialer_activities, 3, 'the call log, the opt-out search and the logged do-not-call requests')
+    assert.equal(second.by.dialer_lead_workflow, 1, 'the gate does not read the workflow')
+    t.diagnostic(`a later load: ${each} requests for each lead shown (${5 * each} for five) and ${second.reads - 5 * each} for everything else`)
     t.diagnostic(`no kept list, by table: ${JSON.stringify(fresh.by)}`)
     t.diagnostic(`later load, by table: ${JSON.stringify(second.by)}`)
   }
@@ -402,9 +411,13 @@ test('with a kept list, a check that cannot be read is still "not available", ne
 test('nothing kept can clear a lead: the checks run on every load, in the order a load with no kept list runs them', () => {
   const src = fs.readFileSync('src/lib/autopilot-server.ts', 'utf8').replace(/\r\n/g, '\n')
   const verify = src.slice(src.indexOf('const verify = async'), src.indexOf('const chosen = await pickVerified'))
-  const order = ['await readNow(id)', 'if (live.why) return', 'if (await optedOut(id)) return', 'await callGate(id)'].map((x) => verify.indexOf(x))
+  const order = ['await readNow(id)', 'if (live.why) return', 'if (await optedOut(id)) return', 'await prepare(id)', 'await callGate(id, gateReads)'].map((x) => verify.indexOf(x))
   assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), JSON.stringify(order))
-  assert.match(src, /houseOptOuts\(/); assert.match(src, /leadTarget\(id, undefined\)/)
+  assert.match(src, /houseOptOuts\(/); assert.match(src, /leadTarget\(id, undefined, \{ getLead: leadOnly, \.\.\.reads \}\)/)
+  // What the gate is handed is read by the gate's own functions, or by a search that can only find more; nothing is taken from the kept list.
+  const shared = src.slice(src.indexOf('const gateReads: TargetReads'), src.indexOf('// The call gate has the last word'))
+  for (const read of ['leadOnly(id)', 'rankedCodeCases', 'dncInputs(slug)', 'textedStop(phone)', 'houseRefusal(slug)']) assert.ok(shared.includes(read), read)
+  assert.doesNotMatch(src.slice(src.indexOf('const prepare = async'), src.indexOf('// The call gate has the last word')), /kept\b|list\.pool|\.detail/)
   // The kept list is written and trimmed in one module, and only Today's five and its verdict route read it.
   const users = fs.readdirSync('src', { recursive: true }).map((f) => `src/${String(f).replace(/\\/g, '/')}`).filter((f) => /\.tsx?$/.test(f) && /crm_today_snapshot|today-snapshot-server/.test(fs.readFileSync(f, 'utf8')))
   assert.deepEqual(users.sort(), ['src/lib/autopilot-server.ts', 'src/lib/today-feedback-server.ts', 'src/lib/today-snapshot-server.ts', 'src/lib/today-snapshot.ts'])

@@ -2,10 +2,13 @@
 // source, and what blocks the rest (lead_quality_daily, refreshed nightly
 // at 03:30 UTC by pg_cron).
 
+import { requireCrmSession } from "@/lib/crm-session"
 import { Suspense } from "react"
 import { ForeclosureScorecard } from "@/app/crm/sale-results"
 import { BackupStatus } from "@/app/crm/backup-status"
+import { AccessLogCard } from "@/app/crm/access-log-card"
 import { SourceTiming } from "@/app/crm/source-timing"
+import { ScanCoverage } from "@/app/crm/scan-coverage"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { Head, shortDate } from "@/app/crm/ui"
 
@@ -24,6 +27,7 @@ const REASONS: Record<string, string> = {
 }
 
 export default async function HealthPage() {
+  await requireCrmSession()
   let day: string | null = null
   let rows: Row[] = []
   const prev = new Map<string, number>()
@@ -87,8 +91,10 @@ export default async function HealthPage() {
           </table>
         </section>
         <Suspense fallback={null}><SourceTiming sources={rows.map((r) => r.bot_source)} /></Suspense>
+        <Suspense fallback={null}><ScanCoverage /></Suspense>
         <Suspense fallback={null}><ForeclosureScorecard /></Suspense>
         <Suspense fallback={null}><BackupStatus /></Suspense>
+        <Suspense fallback={null}><AccessLogCard /></Suspense>
       </div>
     </>
   )

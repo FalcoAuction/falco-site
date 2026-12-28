@@ -19,15 +19,7 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const listing = await findVaultListing(slug)
-    if (!listing) {
-      console.warn("vault_packet listing_not_found", { slug })
-      return NextResponse.json(
-        { ok: false, error: "Listing not found." },
-        { status: 404 }
-      )
-    }
-
+    // Session first: a signed-out caller must not learn whether a slug exists.
     const approval = await getVaultApprovalSession(req)
     const approvedEmail = approval?.email?.trim().toLowerCase() || ""
     if (!approvedEmail) {
@@ -35,6 +27,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(
         { ok: false, error: "Approved access required." },
         { status: 401 }
+      )
+    }
+
+    const listing = await findVaultListing(slug)
+    if (!listing) {
+      console.warn("vault_packet listing_not_found", { slug })
+      return NextResponse.json(
+        { ok: false, error: "Listing not found." },
+        { status: 404 }
       )
     }
 

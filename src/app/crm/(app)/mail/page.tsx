@@ -4,6 +4,7 @@
 // copy: src/lib/mail-letters.ts. Nothing is sent from here; a vendor would
 // plug in at src/lib/mail-vendor.ts.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { TEMPLATES, buildLetter, isTemplateKey, letterText, mailConfigRefusals, mailSender, type TemplateKey } from "@/lib/mail-letters"
 import { MAIL_PAGE_SIZE, MAX_LEADS, mailQueue, type MailRow } from "@/lib/mail-letters-server"
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic"
 const labelOf = (t: TemplateKey) => TEMPLATES.find((x) => x.key === t)!.label
 
 export default async function MailPage({ searchParams }: { searchParams: Promise<{ t?: string; page?: string; county?: string; q?: string }> }) {
+  await requireCrmSession()
   const sp = await searchParams
   const template: TemplateKey = isTemplateKey(sp.t) ? sp.t : "first"
   const page = sp.page && /^\d{1,2}$/.test(sp.page) ? Math.min(Number(sp.page), MAX_LEADS / MAIL_PAGE_SIZE - 1) : 0

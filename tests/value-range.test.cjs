@@ -21,6 +21,7 @@ lib['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', lib)
 const consensus = lib['@/lib/property-value-consensus'] = load('src/lib/property-value-consensus.ts')
 const vr = lib['@/lib/value-range'] = load('src/lib/value-range.ts', lib)
 lib['@/lib/dialer-types'] = load('src/lib/dialer-types.ts')
+lib['@/lib/crm-session'] = { requireCrmSession: async () => {} }
 lib['@/app/crm/ui'] = load('src/app/crm/ui.tsx', { ...lib, 'next/link': { default: () => null } })
 
 const lead = (over = {}) => ({ property_value: null, property_value_source: null, raw_payload: {}, ...over })

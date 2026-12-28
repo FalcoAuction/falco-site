@@ -2,9 +2,9 @@
 // real data functions over one seeded in-memory database (crm-smoke-seed.cjs).
 // Only the edges are stand-ins (crm-smoke-helper.cjs). Each failure names the
 // page and the seeded state. Where a rule comes from is said beside it.
-const test = require('node:test'), assert = require('node:assert/strict')
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript')
 const { site, render, database, words, Redirect, NotFound, React } = require('./crm-smoke-helper.cjs')
-const { tables, LEAD, NAMES, STATE, FIRM, PRIVATE, routedMonth } = require('./crm-smoke-seed.cjs')
+const { tables, answers, LEAD, NAMES, STATE, FIRM, PRIVATE, routedMonth } = require('./crm-smoke-seed.cjs')
 
 const NOW = new Date()
 const { standInDatabase } = site().get('@/lib/gate-check-db')
@@ -12,11 +12,11 @@ const FIRMS = site().get('@/lib/auction-firms').AUCTION_FIRMS
 
 /** One request: a fresh copy of the site over a fresh copy of the seeded database. */
 async function show(page, { props = page.props ?? {}, session = 'valid', failing = null, seed = {}, alone = false } = {}) {
-  const db = database(standInDatabase, tables(NOW, seed), failing)
+  const db = database(standInDatabase, tables(NOW, seed), failing, answers(NOW))
   const s = site({ db: db.client, session })
   const promised = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, Promise.resolve(v)]))
   let element = React.createElement(s.get(`@/app/crm/${page.file}`).default, { params: Promise.resolve({}), searchParams: Promise.resolve({}), ...promised })
-  // A page under (app) has no session check of its own: on a full page load the layout above it decides.
+  // On a full page load the (app) layout sits above the page; `alone` renders the page without it.
   if (page.app && !alone) element = React.createElement(s.get('@/app/crm/(app)/layout').default, null, element)
   element = React.createElement(s.get('@/app/crm/layout').default, null, element)
   try {
@@ -382,11 +382,27 @@ test('/crm/health: the snapshot, source timing and the backup line', async () =>
   assert.match(r.text, /tn_public_notice Notice first printed 1 day 4 days 40 leads, 3 more with no usable date/, `${at}: source timing`)
   assert.match(r.text, /smoke_undated_source No event date recorded/, at)
   assert.match(r.text, /Database backup weekly, Sundays 2am Central Last backup \w+ \d+: 41 tables, 50 MB, restore check passed\./, `${at}: backup status`)
+  assert.match(r.text, /How far each scanner has read times in Central .*Owner type 50% \w+ \d+, \d+:\d\d [AP]M 5,000 rows checked, 500 written, 250 of them new leads about 10 runs a pass about 3 days/, `${at}: scanner coverage`)
+  assert.match(r.text, /Loan estimate Not known yet No run recorded yet/, `${at}: a scanner with no saved position still has a row`)
   // backup-status.tsx: a failed read must not read as "no backup" or as a good one.
   const down = await show(P.health, { failing: 'bot_run_health' })
   assert.equal(down.error, undefined, `/crm/health [run history unreadable]: ${down.error?.stack}`)
   assert.match(down.text, /Database backup weekly, Sundays 2am Central Not available yet\./, '/crm/health [run history unreadable]')
   assert.doesNotMatch(down.text, /No backup has run yet|restore check passed/, '/crm/health [run history unreadable]')
+  // scan-coverage.tsx: a failed read must not read as "no run recorded".
+  assert.match(down.text, /How far each scanner has read times in Central Scanner progress is not available yet\./, '/crm/health [run history unreadable]')
+  assert.doesNotMatch(down.text, /No run recorded yet/, '/crm/health [run history unreadable]')
+  // access-log-card.tsx: refusals, who they came from, where, and the last sign-ins, in Central time.
+  assert.match(r.text, /CRM access refusals kept 90 days, sign-ins 30 Refused requests: 3 in the last 24 hours, 12 in the last 7 days\. From 1 client in 24 hours, 4 different clients in 7 days\. Last one \w+ \d+, \d+:\d\d [AP]M\./, `${at}: access log`)
+  assert.match(r.text, /Most refused, 7 days: \/crm\/leads \(7\), \/api\/crm\/calls \(5\)\. Last sign-ins: \w+ \d+, \d+:\d\d [AP]M; \w+ \d+, \d+:\d\d [AP]M\. 1 client signed in over 7 days\./, `${at}: access log`)
+  assert.ok(r.db.calls.includes('rpc crm_access_summary'), `${at}: the card asks once, through the summary function`)
+  // Before the migration the function is missing: the card says so and never reads as "nothing was refused".
+  const early = await show(P.health, { failing: 'rpc crm_access_summary' })
+  assert.equal(early.error, undefined, `/crm/health [access log not migrated]: ${early.error?.stack}`)
+  assert.deepEqual(early.errors.map((e) => e.message), [], '/crm/health [access log not migrated]')
+  assert.match(early.text, /CRM access refusals kept 90 days, sign-ins 30 Not available yet\./, '/crm/health [access log not migrated]')
+  assert.doesNotMatch(early.text, /Refused requests|Nothing recorded/, '/crm/health [access log not migrated]')
+  assert.match(early.text, /Last backup \w+ \d+: 41 tables/, '/crm/health [access log not migrated]: the rest of the page is unchanged')
 })
 
 test('/crm/social: the queued post, and that nothing will post while Meta is not connected', async () => {
@@ -406,18 +422,40 @@ test('every page was rendered through the loader, with no module stubbed by hand
     'src/app/crm/(app)/layout.tsx', 'src/app/crm/(app)/leads/[id]/routing-card.tsx', 'src/app/crm/(app)/leads/[id]/outcome-log.tsx', 'src/app/crm/(app)/leads/[id]/proof-heirs.tsx']) assert.ok(loaded.includes(real), `${real} was not loaded`)
 })
 
-// ---- Known failures ---------------------------------------------------------
-// Each of these fails today. They are written as the rule that should hold and
-// marked todo, so the suite stays green and the gap stays on the record. Fixing
-// product code is outside this file's job.
+// ---- Each page checks the session itself -----------------------------------
 
-test('KNOWN: a page under (app) checks the session itself before it reads anything', { todo: 'Only (app)/layout.tsx checks the session. Rendered without it, as Next can do on a client navigation, each page reads the database signed out.' }, async () => {
-  const read = []
-  for (const page of PAGES.filter((p) => p.app)) {
-    const r = await show(page, { props: page.props, session: 'none', alone: true })
-    if (r.db.calls.length) read.push(`${page.path} (${r.db.calls.length} reads${r.error ? '' : ', rendered'})`)
+// Every page file under (app), found by listing the directory: a new page is held to the rule without being named here.
+const APP_DIR = path.join(__dirname, '..', 'src', 'app', 'crm', '(app)')
+const pageFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? pageFiles(path.join(dir, e.name)) : e.name === 'page.tsx' ? [path.join(dir, e.name)] : []))
+const APP_PAGES = pageFiles(APP_DIR).map((full) => {
+  const file = `(app)/${path.relative(APP_DIR, full).replace(/\\/g, '/').replace(/\.tsx$/, '')}`
+  const params = Object.fromEntries([...file.matchAll(/\[(?:\.\.\.)?(\w+)\]/g)].map((m) => [m[1], 'placeholder']))
+  return { full, file, path: `/crm/${file}`, app: true, props: { params } }
+})
+/** The first statement of the page's default export, as written. */
+function firstStatement(full) {
+  const src = ts.createSourceFile(full, fs.readFileSync(full, 'utf8'), ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX)
+  const page = src.statements.find((s) => ts.isFunctionDeclaration(s) && s.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword))
+  return page?.body?.statements[0]?.getText(src) ?? null
+}
+
+test('a page under (app) checks the session itself before it reads anything', async () => {
+  assert.ok(APP_PAGES.length >= 24, `found only ${APP_PAGES.length} pages under (app)`)
+  // Each page the signed-in tests above render is one of the files found here.
+  for (const page of PAGES.filter((p) => p.app)) assert.ok(APP_PAGES.some((a) => a.file === page.file), `${page.file} was not found by listing (app)`)
+  const unchecked = [], read = []
+  for (const page of APP_PAGES) {
+    // As written: the check is the first thing the page does (src/lib/crm-session.ts).
+    if (firstStatement(page.full) !== 'await requireCrmSession()') unchecked.push(page.path)
+    // As run: the page alone, with no layout above it, as Next can render it on a client navigation.
+    for (const session of ['none', 'forged']) {
+      const r = await show(page, { session, alone: true })
+      if (!(r.error instanceof Redirect) || r.error.to !== '/crm/login') read.push(`${page.path} [${session} session]: ${r.error ? r.error.message : 'rendered'}`)
+      else if (r.db.calls.length || r.s.network.length) read.push(`${page.path} [${session} session]: ${r.db.calls.length} database reads, ${r.s.network.length} network tries before the redirect`)
+    }
   }
-  assert.deepEqual(read, [], 'pages that read the database with no session')
+  assert.deepEqual(unchecked, [], 'pages whose first statement is not "await requireCrmSession()"')
+  assert.deepEqual(read, [], 'pages that did not send a signed-out visitor to /crm/login before reading anything')
 })
 
 test('/crm/leads/[id] offers no Call, Email or Letter on a do-not-call lead or a house that opted out', async () => {

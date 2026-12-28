@@ -3,6 +3,7 @@
 // no lead page shows. Numbers appear as the last four digits only.
 // ?review=1 shows only the calls flagged needs review; ?page=N pages.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { CALL_STATE_LABELS, callWho, describeCall } from "@/lib/crm-calls"
 import { listRecentCalls } from "@/lib/crm-calls-server"
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic"
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
 export default async function CallsPage({ searchParams }: { searchParams: Promise<{ review?: string; page?: string }> }) {
+  await requireCrmSession()
   const sp = await searchParams
   const needsReview = sp.review === "1"
   const page = Math.min(Math.max(1, parseInt(sp.page || "1", 10) || 1), 400)

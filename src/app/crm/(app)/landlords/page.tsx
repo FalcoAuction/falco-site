@@ -3,6 +3,7 @@
 // Contacting them to sell is listing solicitation, so this is research
 // until licensed; outreach to them stays locked in Campaigns.
 
+import { requireCrmSession } from "@/lib/crm-session"
 import Link from "next/link"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { Head, compactMoney, money, titleCase } from "@/app/crm/ui"
@@ -19,6 +20,7 @@ const SIGNAL: Record<string, string> = { probate: "Owner died", foreclosure: "Fo
 const COUNTIES = ["davidson", "rutherford", "montgomery", "wilson", "williamson", "maury", "robertson", "cheatham"]
 
 export default async function LandlordsPage({ searchParams }: { searchParams: Promise<{ county?: string; kind?: string }> }) {
+  await requireCrmSession()
   const sp = await searchParams
   const county = sp.county && COUNTIES.includes(sp.county) ? sp.county : null
   const kind = sp.kind === "passive" || sp.kind === "signals" ? sp.kind : null
