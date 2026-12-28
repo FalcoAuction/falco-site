@@ -19,20 +19,21 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const listing = await findVaultListing(listingSlug)
-    if (!listing) {
-      return NextResponse.json(
-        { ok: false, error: "Listing not found." },
-        { status: 404 }
-      )
-    }
-
+    // Session first: a signed-out caller must not learn whether a slug exists.
     const approval = await getVaultApprovalSession(req)
     const approvedEmail = approval?.email?.trim().toLowerCase() || ""
     if (!approvedEmail || !approval) {
       return NextResponse.json(
         { ok: false, error: "Approved vault access required." },
         { status: 401 }
+      )
+    }
+
+    const listing = await findVaultListing(listingSlug)
+    if (!listing) {
+      return NextResponse.json(
+        { ok: false, error: "Listing not found." },
+        { status: 404 }
       )
     }
 
