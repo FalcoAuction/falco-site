@@ -26,6 +26,16 @@
  *   --allow-shrink       accept a firm losing more than half of its sales
  *   --built-on=YYYY-MM-DD  date to stamp on each firm (default: today)
  *   --out=<path>         write somewhere else (used by the tests)
+ *
+ * Auction terms (optional). The CSV may end with two more columns:
+ *   terms_text      the buyer's premium wording copied from that auction's own
+ *                   listing or terms page (terms only: no names, no addresses)
+ *   terms_read_on   the day it was copied, YYYY-MM-DD
+ * Where both are filled in, src/lib/auction-firms/premium-terms.ts reads the
+ * text and the sale gains stated_premium_pct, stated_price_basis,
+ * stated_terms_phrase and stated_terms_read_on. Only what the text states
+ * outright is kept, and only the short matched phrase, never the whole text.
+ * A file without the two columns builds exactly what it built before.
  */
 
 const fs = require("node:fs")
@@ -49,6 +59,21 @@ const COLUMNS = [
   "published_result", "price_check", "confidence", "in_summary", "multi_tract_or_multi_parcel", "listing_url",
   "deed_source", "deed_source_url",
 ]
+// Optional, and only ever together, after the columns above.
+const TERMS_COLUMNS = ["terms_text", "terms_read_on"]
+// The one reader of terms text, shared with the site. Loaded only when a file
+// carries terms, so a plain refresh needs nothing but this script.
+let termsReader = null
+function readTerms(text, readOn) {
+  if (!termsReader) {
+    const ts = require("typescript")
+    const file = path.join(__dirname, "..", "src", "lib", "auction-firms", "premium-terms.ts")
+    const mod = { exports: {} }
+    new Function("exports", "require", "module", ts.transpileModule(fs.readFileSync(file, "utf8"), { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(mod.exports, require, mod)
+    termsReader = mod.exports.statedSaleTerms
+  }
+  return termsReader(text, readOn)
+}
 const TYPES = ["residential", "land", "commercial", "other"]
 const MATCHED = "deed matched"
 // The method in track-record.json meta: a deed from 3 days before to 150 days
@@ -111,6 +136,9 @@ function validateRow(r, line, errors) {
   if (!TYPES.includes(r.property_type)) bad(`property_type "${r.property_type}" is not one of ${TYPES.join(", ")}`)
   if (!r.match_status) bad("match_status is blank")
   if (r.in_summary !== "yes" && r.in_summary !== "no") bad(`in_summary "${r.in_summary}" must be yes or no`)
+  // Terms need the day they were read, and a day with no terms is a slip.
+  if (r.terms_text && !isDate(r.terms_read_on ?? "")) bad(`terms_text is filled in but terms_read_on "${r.terms_read_on ?? ""}" is not a real YYYY-MM-DD date`)
+  if (!r.terms_text && r.terms_read_on) bad("terms_read_on is filled in but terms_text is blank")
   if (r.in_summary !== "yes") return
 
   // Rows that count as a sale carry every number the pages show.
@@ -154,6 +182,8 @@ function buildFirm(rows, builtOn) {
       // "TN Comptroller TPAD (assessment.cot.tn.gov)" -> "TN Comptroller TPAD"
       source: r.deed_source.replace(/\s*\(.*\)\s*$/, ""),
       listing_url: r.listing_url || null,
+      // Present only on sales whose terms state something, so older rows keep their shape.
+      ...(r.terms_text ? readTerms(r.terms_text, r.terms_read_on) ?? {} : {}),
     }
   })
   const by_type = TYPES.filter((t) => sales.some((s) => s.type === t)).map((type) => {
@@ -202,9 +232,11 @@ function buildTrackRecord(csvText, existing, opts = {}) {
   try { table = parseCsv(csvText) } catch (e) { return { ok: false, errors: ["not a readable CSV: " + e.message], warnings, summary, data: null } }
   if (!table.length) return { ok: false, errors: ["the file is empty"], warnings, summary, data: null }
   const header = table[0].map((h) => h.trim())
-  if (header.join(",") !== COLUMNS.join(",")) {
-    const missing = COLUMNS.filter((c) => !header.includes(c)), extra = header.filter((c) => !COLUMNS.includes(c))
-    return { ok: false, errors: ["the header row is not the track record format" + (missing.length ? "; missing: " + missing.join(", ") : "") + (extra.length ? "; not expected: " + extra.join(", ") : "") + (!missing.length && !extra.length ? "; the columns are in a different order" : "")], warnings, summary, data: null }
+  const withTerms = header.join(",") === [...COLUMNS, ...TERMS_COLUMNS].join(",")
+  const columns = withTerms ? [...COLUMNS, ...TERMS_COLUMNS] : COLUMNS
+  if (!withTerms && header.join(",") !== COLUMNS.join(",")) {
+    const missing = COLUMNS.filter((c) => !header.includes(c)), extra = header.filter((c) => !COLUMNS.includes(c) && !TERMS_COLUMNS.includes(c))
+    return { ok: false, errors: ["the header row is not the track record format" + (missing.length ? "; missing: " + missing.join(", ") : "") + (extra.length ? "; not expected: " + extra.join(", ") : "") + (!missing.length && !extra.length ? "; the columns are in a different order (terms_text and terms_read_on go last, both or neither)" : "")], warnings, summary, data: null }
   }
   if (table.length < 2) return { ok: false, errors: ["the file has a header and no rows"], warnings, summary, data: null }
 
@@ -212,8 +244,8 @@ function buildTrackRecord(csvText, existing, opts = {}) {
   const seen = new Map()
   table.slice(1).forEach((cells, i) => {
     const line = i + 2
-    if (cells.length !== COLUMNS.length) { errors.push(`line ${line}: ${cells.length} columns, expected ${COLUMNS.length}`); return }
-    const r = Object.fromEntries(COLUMNS.map((c, k) => [c, cells[k].trim()]))
+    if (cells.length !== columns.length) { errors.push(`line ${line}: ${cells.length} columns, expected ${columns.length}`); return }
+    const r = Object.fromEntries(columns.map((c, k) => [c, cells[k].trim()]))
     validateRow(r, line, errors)
     if (r.in_summary === "yes") {
       // The firm page lists sales by address and auction date; a repeat would
@@ -237,6 +269,11 @@ function buildTrackRecord(csvText, existing, opts = {}) {
     firms[slug] = built
     const noAppraisal = built.sales.filter((s) => s.appraised_value == null).length
     summary.push(`${slug}: ${built.sales_used} deed-checked sales of ${built.auctions_checked} auctions` + (before == null ? " (new firm)" : ` (was ${before})`) + (noAppraisal ? `, ${noAppraisal} with no county appraisal` : ""))
+    if (withTerms) {
+      const given = rows.filter((r) => r.in_summary === "yes" && r.terms_text).length
+      const kept = built.sales.filter((s) => s.stated_terms_read_on).length
+      summary.push(`${slug}: terms text on ${given} sales, ${kept} state something about the buyer's premium` + (given > kept ? `, ${given - kept} state nothing usable and were left blank` : ""))
+    }
     if (before != null && built.sales_used < before * SHRINK_LIMIT) {
       const msg = `${slug}: deed-checked sales would drop from ${before} to ${built.sales_used}, more than half`
       if (opts.allowShrink) warnings.push(msg + " (allowed by --allow-shrink)")
@@ -283,6 +320,6 @@ function main(argv) {
   return 0
 }
 
-module.exports = { parseCsv, buildTrackRecord, serialize, COLUMNS, FIRM_SLUGS }
+module.exports = { parseCsv, buildTrackRecord, serialize, COLUMNS, TERMS_COLUMNS, FIRM_SLUGS }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2))

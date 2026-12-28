@@ -8,6 +8,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { findFirm, PARTNER_CONTACT_SOURCE, telHref, TRACK_RECORD_META, type AuctionFirm, type McLemoreSales, type TrackRecord } from "@/lib/auction-firms"
+import { statedTermsLabel, type StatedSaleTerms } from "@/lib/auction-firms/premium-terms"
 import { Head, money, titleCase } from "@/app/crm/ui"
 import { ScorecardLink } from "./scorecard-link"
 import { Icon } from "@/app/crm/icons"
@@ -366,6 +367,14 @@ function SalesData({ s }: { s: McLemoreSales }) {
 
 const pct = (v: number | null) => (v == null ? "" : `${Math.round(v * 100)}%`)
 
+// What the sale's own auction terms said, when they were read at capture. The
+// fields are absent on sales recorded before terms were kept.
+function StatedTerms({ s }: { s: StatedSaleTerms }) {
+  const line = statedTermsLabel(s)
+  if (!line) return null
+  return <div className="crm-faint" style={{ fontSize: 12 }}>{line}{s.stated_terms_phrase ? <> (&quot;{s.stated_terms_phrase}&quot;)</> : null}, read {fullDate(s.stated_terms_read_on)}</div>
+}
+
 function TrackRecordData({ t }: { t: TrackRecord }) {
   return (
     <>
@@ -404,7 +413,7 @@ function TrackRecordData({ t }: { t: TrackRecord }) {
           <thead><tr><th>Address</th><th className="num">Deed price</th><th className="num hide-sm">Published</th><th className="num hide-sm">County value</th><th className="hide-sm">Deed</th></tr></thead>
           <tbody>{t.sales.map((x) => (
             <tr key={x.address + x.auction_date} style={{ cursor: "default" }}>
-              <td><div className="primary-cell"><Source href={x.listing_url}>{x.address}</Source></div><div className="secondary">{x.county} · {label(x.type)} · auction {fullDate(x.auction_date)}</div></td>
+              <td><div className="primary-cell"><Source href={x.listing_url}>{x.address}</Source></div><div className="secondary">{x.county} · {label(x.type)} · auction {fullDate(x.auction_date)}</div><StatedTerms s={x as StatedSaleTerms} /></td>
               <td className="num">{money(x.deed_price)}</td>
               <td className="num hide-sm">{x.published_result == null ? "" : money(x.published_result)}</td>
               <td className="num hide-sm">{x.appraised_value == null ? "" : money(x.appraised_value)}</td>
