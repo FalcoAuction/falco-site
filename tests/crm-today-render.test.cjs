@@ -39,6 +39,7 @@ async function page(result, feedback = { state: 'missing' }) {
   imports['@/app/crm/ui'] = load('src/app/crm/ui.tsx', imports)
   imports['@/lib/pilot-review'] = load('src/lib/pilot-review.ts', imports)
   imports['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts', imports)
+  imports['@/lib/auction-firms/premium-basis'] = load('src/lib/auction-firms/premium-basis.ts', imports)
   imports['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', imports)
   imports['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts', imports)
   imports['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', imports)

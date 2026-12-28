@@ -18,6 +18,7 @@ function load(file, stubs = {}) {
 }
 
 const sb = load('src/lib/auction-firms/scoreboard.ts')
+const pb = load('src/lib/auction-firms/premium-basis.ts')
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`)
 
 // A sale at `ratio` of a $200,000 county appraisal.
@@ -161,7 +162,7 @@ test('county helper: a price band is a band of county appraisal, and sales with 
 function screen(firms) {
   const link = { __esModule: true, default: ({ href, children, className }) => React.createElement('a', { href, className }, children) }
   return load('src/app/crm/(app)/firms/scoreboard.tsx', {
-    'next/link': link, '@/lib/auction-firms': { AUCTION_FIRMS: firms }, '@/lib/auction-firms/scoreboard': sb,
+    'next/link': link, '@/lib/auction-firms': { AUCTION_FIRMS: firms }, '@/lib/auction-firms/scoreboard': sb, '@/lib/auction-firms/premium-basis': pb,
     '@/app/crm/row-link': { RowLink: ({ href, children }) => React.createElement('tr', { 'data-href': href }, children) },
   })
 }
@@ -189,7 +190,8 @@ test('the scoreboard section renders one linked row per firm, best first, with t
   assert.match(html, /Under 5 sales is too few to rank, 5 to 14 is thin, 15 or more is solid/)
   assert.match(html, /Deed checks built Nov 30, 2026/)
   // Nothing about money owed to anyone, nothing that reads as a signed deal, no em dashes.
-  assert.doesNotMatch(html, /\bfee\b|commission|split|premium|partner|signed|\u2014/i)
+  // "premium" left this list when the board began saying whether recorded prices hold the buyer's premium.
+  assert.doesNotMatch(html, /\bfee\b|commission|split|partner|signed|\u2014/i)
 
   const line = (slug) => renderToStaticMarkup(React.createElement(FirmStanding, { slug }))
   assert.match(line('better'), /Scoreboard\. 2nd of 2 ranked firms: houses sold for a median 97% of the county&#x27;s appraisal over 6 house sales \(thin sample\)\. <a href="\/crm\/firms">See all firms<\/a>/)
@@ -197,7 +199,7 @@ test('the scoreboard section renders one linked row per firm, best first, with t
   assert.match(line('lucky'), /Not ranked: 4 house sales checked against a deed, too few to rank/)
   assert.match(line('unpulled'), /Not ranked: no deed-checked sales yet\./)
   assert.equal(line('nobody'), '')
-  for (const slug of ['better', 'lucky', 'unpulled']) assert.doesNotMatch(line(slug), /\bfee\b|commission|split|premium|partner|\u2014/i)
+  for (const slug of ['better', 'lucky', 'unpulled']) assert.doesNotMatch(line(slug), /\bfee\b|commission|split|partner|\u2014/i)
 })
 
 test('the firms page puts the scoreboard above the contact table', async () => {

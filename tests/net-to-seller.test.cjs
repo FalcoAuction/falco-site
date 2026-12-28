@@ -21,6 +21,7 @@ const estimate = lib['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts')
 lib['@/lib/property-value-consensus'] = load('src/lib/property-value-consensus.ts')
 lib['@/lib/value-range'] = load('src/lib/value-range.ts', lib)
 const board = lib['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts')
+const basis = lib['@/lib/auction-firms/premium-basis'] = load('src/lib/auction-firms/premium-basis.ts')
 const net = lib['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', lib)
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`)
@@ -28,7 +29,10 @@ const band = (b, low, likely, high) => { near(b.low, low); likely == null ? asse
 const value = (best, over = {}) => ({ low: best, best, high: best, confidence: 'medium', check: false, reason: 'One source only: County value on file', bestIsEstimate: false, ...over })
 const loan = (amount, status = 'estimated') => ({ amount, status, basis: status === 'unknown' ? 'No loan balance on file' : 'Estimate. Source not recorded. Not a payoff' })
 const NO_LIENS = { amount: null, status: 'unknown', basis: 'None on file. That is not a title search' }
-const FIRM = { name: 'Invented Auction Co', scope: 'all counties', compared: 20, median: 0.9, q1: 0.8, q3: 1 }
+// Recorded prices that are plainly the bid (round, and not round after removing any premium), so the
+// figures below are the ratio as it stands. The other two cases are in tests/premium-basis.test.cjs.
+const BID_BASIS = basis.detectPremiumBasis(Array.from({ length: 20 }, (_, i) => ({ deed_price: 180000 + (i % 5) * 1000 })))
+const FIRM = { name: 'Invented Auction Co', scope: 'all counties', compared: 20, median: 0.9, q1: 0.8, q3: 1, basis: BID_BASIS }
 const run = (over = {}) => net.simulate({ value: value(300000), loan: loan(150000), liens: NO_LIENS, saleDate: '2027-03-01', today: '2026-12-26', county: 'davidson', firm: FIRM, ...over })
 const path = (sim, key) => sim.paths.find((p) => p.key === key)
 const words = (sim) => JSON.stringify(sim)
@@ -175,7 +179,8 @@ test('the county appraisal caveat and the deed price caveat are always with the 
   const ratio = sim.assumptions.find((a) => a.kind === 'sales')
   assert.match(ratio.text, /^Invented Auction Co house sales, all counties: recorded price at a median 90% of the county's appraisal, middle half 80% to 100%, over 20 sales\. /)
   assert.ok(ratio.text.endsWith(board.WEAKNESS))
-  assert.ok(sim.assumptions.some((a) => a.text === net.DEED_PRICE_NOTE))
+  assert.equal(BID_BASIS.verdict, 'excludes')
+  assert.ok(sim.assumptions.some((a) => /^Invented Auction Co's recorded prices appear to be the bid, with no buyer's premium in them \(20 of 20 recorded prices are a round bid as recorded, and \d+ come out round after removing a premium\), so the ratio is used as it stands\.$/.test(a.text)))
   assert.ok(!sim.assumptions.some((a) => /not all county figures/.test(a.text)))
   assert.ok(run({ value: value(300000, { bestIsEstimate: true }) }).assumptions.some((a) => /not all county figures/.test(a.text)))
   // Every assumption that is not a record says what would replace it.

@@ -15,7 +15,7 @@ function load(path, imports = {}) {
 const plain = (v) => JSON.parse(JSON.stringify(v))
 // Values come from another vm realm, so compare them as plain data.
 const same = (actual, expected, message) => assert.deepEqual(plain(actual), expected, message)
-const lib = { '@/lib/auction-firms/scoreboard': load('src/lib/auction-firms/scoreboard.ts') }
+const lib = { '@/lib/auction-firms/scoreboard': load('src/lib/auction-firms/scoreboard.ts'), '@/lib/auction-firms/premium-basis': load('src/lib/auction-firms/premium-basis.ts') }
 lib['@/lib/pilot-review'] = load('src/lib/pilot-review.ts')
 lib['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', lib)
 lib['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts')

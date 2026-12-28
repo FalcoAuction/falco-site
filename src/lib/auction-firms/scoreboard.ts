@@ -34,6 +34,8 @@ export type ScoreSale = {
   county?: string | null
   type?: string | null
   deed_price?: number | null
+  /** The firm's own published figure for the sale. Read only by premium-basis.ts. */
+  published_result?: number | null
   appraised_value?: number | null
   days?: number | null
 }
@@ -93,8 +95,10 @@ export function confidenceFor(compared: number): Confidence {
 
 const isoDay = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null)
 
-export function statsFor(sales: ScoreSale[]): FirmStats {
-  const ratios = sales.map(priceToAppraisal).filter(finite)
+// `premium` (0.1 = 10%) is taken out of each price first. It is passed only
+// when ranked firms record prices on different bases (premium-basis.ts).
+export function statsFor(sales: ScoreSale[], premium = 0): FirmStats {
+  const ratios = sales.map(priceToAppraisal).filter(finite).map((r) => r / (1 + premium))
   const dates = sales.map((s) => isoDay(s.auction_date)).filter((d): d is string => !!d).sort()
   const middle = ratios.length >= MIN_SALES_FOR_MIDDLE_HALF
   return {
@@ -137,11 +141,11 @@ function inFilter(s: ScoreSale, f: ScoreFilter, withType: boolean): boolean {
 //   2. Firms with fewer follow, unranked, most sales first. They are never
 //      placed above a ranked firm, whatever their median says.
 //   3. Firms with no deed-checked sales come last, in the order given.
-export function buildScoreboard(firms: ScoreFirm[], filter: ScoreFilter = {}): ScoreRow[] {
+export function buildScoreboard(firms: ScoreFirm[], filter: ScoreFilter = {}, premiums: Record<string, number> = {}): ScoreRow[] {
   const rows = firms.map((f, order) => {
     const sales = f.trackRecord?.sales ?? []
-    const stats = statsFor(sales.filter((s) => inFilter(s, filter, true)))
-    const all = statsFor(sales.filter((s) => inFilter(s, filter, false)))
+    const stats = statsFor(sales.filter((s) => inFilter(s, filter, true)), premiums[f.slug] ?? 0)
+    const all = statsFor(sales.filter((s) => inFilter(s, filter, false)), premiums[f.slug] ?? 0)
     return { slug: f.slug, name: f.name, ...stats, all, rank: null as number | null, tied: false, order }
   })
   const ranked = rows.filter((r) => r.compared >= MIN_SALES_TO_RANK && r.median != null)

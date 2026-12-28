@@ -20,6 +20,7 @@
 
 import { debtsFor, firmRatio, simulate } from "@/lib/net-to-seller"
 import { SCOREBOARD_TYPE, buildScoreboard, compareFirmsInCounty, standingLine, type ScoreFirm } from "@/lib/auction-firms/scoreboard"
+import { likeWithLike } from "@/lib/auction-firms/premium-basis"
 import type { Fact } from "@/lib/lead-proof"
 import type { BriefLead } from "@/lib/partner-brief"
 import type { ValueRange } from "@/lib/value-range"
@@ -370,7 +371,8 @@ export function moneyLine(input: MoneyInput): { value: string; equity: string } 
  *  handed to a firm shows that firm; otherwise the county comparison, whose
  *  note is always shown, and the firm at the top of the board. */
 export function firmLine(firms: ScoreFirm[], county: string | null, routed: { firmName: string; outcome: string | null } | null): string {
-  const board = buildScoreboard(firms, { type: SCOREBOARD_TYPE })
+  // The same like-with-like order the firms page shows.
+  const board = likeWithLike((list: ScoreFirm[], premiums) => buildScoreboard(list, { type: SCOREBOARD_TYPE }, premiums), firms).rows
   if (routed) {
     const firm = firms.find((f) => f.name === routed.firmName)
     const line = firm ? standingLine(board, firm.slug) : null

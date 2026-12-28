@@ -17,6 +17,7 @@ function load(file, stubs = {}) {
 
 const base = { 'server-only': {} }
 base['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts')
+base['@/lib/auction-firms/premium-basis'] = load('src/lib/auction-firms/premium-basis.ts')
 base['@/lib/pilot-review'] = load('src/lib/pilot-review.ts')
 base['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', base)
 base['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts', base)
