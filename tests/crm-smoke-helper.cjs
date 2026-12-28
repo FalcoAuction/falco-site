@@ -93,10 +93,12 @@ function term(row, text) {
 /** The safety check's in-memory database (src/lib/gate-check-db.ts), unchanged,
  *  with two additions the CRM pages need: an or() that holds an and(), which is
  *  worked out here before the rest of the question is handed over, and a count
- *  of every question asked. Anything else it cannot answer lands in `faults`,
+ *  of every question asked. `answers` holds what a database function returns, by
+ *  name (crm-smoke-seed.cjs); `failing` set to "rpc <name>" makes that call fail as it
+ *  does before its migration. Anything else it cannot answer lands in `faults`,
  *  and a test must fail on that: a page may swallow the error and render. */
 const KEPT = 'crm_today_snapshot'
-function database(standInDatabase, tables, failing = null) {
+function database(standInDatabase, tables, failing = null, answers = {}) {
   const calls = [], faults = []
   const ask = (rows, table, steps) => {
     const inner = standInDatabase({ ...tables, [table]: rows }, failing)
@@ -126,7 +128,10 @@ function database(standInDatabase, tables, failing = null) {
     } })
     return q
   }
-  const client = { from, rpc: async (name) => { calls.push(`rpc ${name}`); faults.push(`rpc ${name}`); return { data: null, error: { message: 'no such function in the smoke database', code: 'PGRST202' } } } }
+  const client = { from, rpc: async (name) => { calls.push(`rpc ${name}`)
+    if (failing === `rpc ${name}`) return { data: null, error: { message: 'Could not find the function in the schema cache', code: 'PGRST202' } }
+    if (name in answers) return { data: JSON.parse(JSON.stringify(answers[name])), error: null }
+    faults.push(`rpc ${name}`); return { data: null, error: { message: 'no such function in the smoke database', code: 'PGRST202' } } } }
   return { client, calls, faults }
 }
 

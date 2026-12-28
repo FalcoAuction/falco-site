@@ -140,7 +140,15 @@ function tables(now = new Date(), { rankRejected = false } = {}) {
   }
 }
 
+/** What the database functions a page calls return. crm_access_summary() (the access log card on
+ *  Data health): invented counts and paths, no real client. */
+function answers(now = new Date()) {
+  const at = (hours) => new Date(now.getTime() + hours * 3_600_000).toISOString()
+  return { crm_access_summary: { since: at(-200), refused_24h: 3, refused_7d: 12, clients_24h: 1, clients_7d: 4, last_refused_at: at(-2),
+    top_paths: [{ path: '/crm/leads', n: 7 }, { path: '/api/crm/calls', n: 5 }], sign_ins: [at(-3), at(-27)], signed_in_clients_7d: 1, refused_day_cap: 300 } }
+}
+
 /** The Central month the routed lead was sent in, "2026-12", as the scorecard counts it. */
 const routedMonth = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(now.getTime() - 72 * 3_600_000)).slice(0, 7)
 
-module.exports = { tables, LEAD, NAMES, STATE, FIRM, PRIVATE, routedMonth }
+module.exports = { tables, answers, LEAD, NAMES, STATE, FIRM, PRIVATE, routedMonth }
