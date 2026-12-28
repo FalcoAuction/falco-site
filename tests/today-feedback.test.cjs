@@ -19,6 +19,7 @@ const base = { 'server-only': {} }
 base['@/lib/auction-firms/scoreboard'] = load('src/lib/auction-firms/scoreboard.ts')
 base['@/lib/pilot-review'] = load('src/lib/pilot-review.ts')
 base['@/lib/partner-brief'] = load('src/lib/partner-brief.ts', base)
+base['@/lib/loan-estimate'] = load('src/lib/loan-estimate.ts', base)
 base['@/lib/net-to-seller'] = load('src/lib/net-to-seller.ts', base)
 base['@/lib/autopilot'] = load('src/lib/autopilot.ts', base)
 base['@/lib/today-feedback'] = load('src/lib/today-feedback.ts', base)
