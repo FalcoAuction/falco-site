@@ -151,6 +151,8 @@ test('ranked serious code cases are active in lists, counters, workflow and the 
   Object.assign(imports, { './call-actions': { CallButton: ({ label }) => React.createElement('button', null, label ?? 'Call') }, './calls': { CallLog: () => null },
     '@/lib/crm-calls-server': { listCalls: async () => [] }, '@/lib/sms-draft-approval-server': { draftsByIds: async () => new Map() } })
   imports['@/lib/lead-contact'] = load('src/lib/lead-contact.ts', imports)
+  // The lead page asks the house do-not-contact check; none of these leads has one (covered in crm-smoke.test.cjs).
+  imports['@/lib/house-opt-outs'] = { houseOptOuts: async () => new Map() }
   const page = load('src/app/crm/(app)/leads/[id]/page.tsx', imports).default
   const screen = async row => renderToStaticMarkup(await page({ params: Promise.resolve({ id: row.id }) }))
 
