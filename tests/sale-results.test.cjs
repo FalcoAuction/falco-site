@@ -43,6 +43,19 @@ test('scorecard: passed sales only, one sale per deed, unknown counted', () => {
   assert.equal(s.unknownWhy[0].join(), 'no later deed in the county record yet,1')
   assert.equal(lib.share(1, 9), '1'); assert.equal(lib.share(3, 12), '3 (25%)')
 })
+test('no sale recorded: its own wording and its own column, never a sale and never a cause', () => {
+  const none = result({ outcome: 'no_sale_recorded', reason: 'no_deed_found', open: false, last_checked_on: '2027-04-02' })
+  const text = lib.resultText(none)
+  assert.equal(text, 'No completed sale on record after the Dec 3, 2026 sale date. The county record showed no deed when last checked Apr 2, 2027. The record does not say why.')
+  assert.doesNotMatch(text, /\u2014|sold|cancel|postpon|reinstat|unknown/i)
+  assert.equal(lib.resultText({ ...none, last_checked_on: null }), 'No completed sale on record after the Dec 3, 2026 sale date. The county record showed no deed. The record does not say why.')
+  // The reason the bots add when a later deed proves nothing has plain words too.
+  assert.match(lib.resultText(result({ reason: 'later_deed_unclear' })), /unknown: a later deed is on record but does not show a sale\./)
+  const s = lib.scorecard([none, result({ staging_id: '2', outcome: 'sold_lender', evidence_ref: 'x' }), result({ staging_id: '3' })], '2027-04-10')
+  assert.deepEqual([s.total.leads, s.total.noSale, s.total.lender, s.total.thirdParty, s.total.soldUnclear, s.total.changed, s.total.moved, s.total.unknown], [3, 1, 1, 0, 0, 0, 0, 1])
+  assert.deepEqual([...s.unknownWhy.map((w) => w.join())], ['no later deed in the county record yet,1'])
+  assert.equal(lib.NO_SALE, 'no_sale_recorded')
+})
 test('cards: data, stale check, and before the migration', async () => {
   const render = async (name, server, props = {}) => {
     const ui = load('src/app/crm/ui.tsx', { '@/lib/dialer-types': { STATUS_LABELS: {} } })
@@ -61,5 +74,5 @@ test('cards: data, stale check, and before the migration', async () => {
     tracking: { last_seen_by: 'mackie_wolf_trustee', last_seen_at: '2026-12-22T18:00:00Z' } }) }, { id: 'a', saleDate: null })
   assert.match(lead, /no longer listed, not confirmed/); assert.match(lead, /Listed again Dec 22/)
   const card = await render('ForeclosureScorecard', { scorecardRows: async () => ({ results: [result()], deeds: [{ county: 'shelby', recorded_on: '2026-12-10', lead_check: 'missed' }] }) })
-  assert.match(card, /Unknown/); assert.match(card, /1 trustee&#x27;s deeds recorded since Dec 10, 2026/)
+  assert.match(card, /Unknown/); assert.match(card, /<th class="num">No sale on record<\/th>/); assert.match(card, /1 trustee&#x27;s deeds recorded since Dec 10, 2026/)
 })

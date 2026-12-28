@@ -148,6 +148,12 @@ test('accepted leads: only recorded sale facts count, and missing records stay m
   const m = nov([a, b, c, d, e, f, g, h, sent()], sale)
   assert.deepEqual(Object.fromEntries(m.since.filter((x) => x.n).map((x) => [x.key, x.n])), { sold: 1, ownership_changed: 1, cancelled: 1, passed_unknown: 1, moved: 2, not_listed: 1, open: 1 })
   assert.equal(m.since.reduce((n, x) => n + x.n, 0), m.accepted)
+  // No completed sale on record is its own line: not sold, not cancelled, not the plain unknown. A cancel notice seen since still comes first.
+  const n1 = acc(), n2 = acc(), n3 = acc()
+  const none = { events: [ev(n2, 'cancelled', '2026-11-12T03:00:00Z'), ev(n3, 'moved', '2026-11-12T03:00:00Z')], results: [n1, n2, n3].map((r) => res(r, 'no_sale_recorded')) }
+  assert.deepEqual([n1, n2, n3].map((r) => lib.sinceAccepted(r, none)), ['no_sale_recorded', 'cancelled', 'no_sale_recorded'])
+  assert.equal(lib.SINCE_LABEL.no_sale_recorded, 'No completed sale on record after the sale date')
+  assert.deepEqual(Object.fromEntries(nov([n1, n2, n3], none).since.filter((x) => x.n).map((x) => [x.key, x.n])), { cancelled: 1, no_sale_recorded: 2 })
   // Six months old with nothing recorded: still "No sale record", never sold, cancelled or closed.
   assert.deepEqual(run([old], { events: [], results: [] }).months[0].since.filter((x) => x.n).map((x) => x.label), ['No sale record'])
   // The sale tables could not be read: no line at all, and the card says so.
