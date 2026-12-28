@@ -270,6 +270,18 @@ async function onePerProperty(day: string, rows: LeadRow[]): Promise<LeadRow[]> 
   return ids.length ? combineSameProperty(rows, groups, await filesOf(ids)) : rows
 }
 
+/** Which of these lead keys belong to a record that was rejected. A rejected record is not a lead to work,
+ *  whatever follow-up its workflow row still holds: Today's five drops it, and so do these lists. */
+async function rejectedSlugs(keys: string[]): Promise<Set<string>> {
+  const out = new Set<string>()
+  if (!supabaseAdmin || !keys.length) return out
+  const { data, error } = await supabaseAdmin.from("homeowner_requests_staging").select("pipeline_lead_key")
+    .in("pipeline_lead_key", keys).eq("staging_status", "rejected")
+  if (error) throw new Error(error.message)
+  for (const r of data as { pipeline_lead_key: string | null }[]) if (r.pipeline_lead_key) out.add(r.pipeline_lead_key)
+  return out
+}
+
 // Filter each ordered workflow page before applying the visible-list limit.
 const workingSlugs = cache(async () => {
   const slugs: string[] = []
@@ -282,7 +294,8 @@ const workingSlugs = cache(async () => {
     const keys = data.map(row => String(row.listing_slug))
     const holds = await cityCodeWorkflowHolds(keys, rankedCodeCases)
     const { heraldSlugs } = await noticeHolds()
-    slugs.push(...keys.filter(key => !holds.has(key) && !heraldSlugs.has(key)))
+    const rejected = await rejectedSlugs(keys)
+    slugs.push(...keys.filter(key => !holds.has(key) && !heraldSlugs.has(key) && !rejected.has(key)))
     if (keys.length < 80) return slugs
   }
 })
@@ -299,7 +312,8 @@ async function dueWorkflows(endOfToday: string) {
     if (error) throw new Error(error.message)
     const holds = await cityCodeWorkflowHolds(data.map(row => row.listing_slug), rankedCodeCases)
     const { heraldSlugs } = await noticeHolds()
-    due.push(...data.filter(row => !holds.has(row.listing_slug) && !heraldSlugs.has(row.listing_slug)) as DueWorkflow[])
+    const rejected = await rejectedSlugs(data.map(row => row.listing_slug))
+    due.push(...data.filter(row => !holds.has(row.listing_slug) && !heraldSlugs.has(row.listing_slug) && !rejected.has(row.listing_slug)) as DueWorkflow[])
     if (data.length < 25) break
   }
   return due.slice(0, 25)

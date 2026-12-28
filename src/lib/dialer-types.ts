@@ -144,8 +144,8 @@ export const STATUS_LABELS: Record<DialerStatus, string> = {
   auction_booked: "Booked w/ Auction Co.",
   listing_signed: "Listing Signed",
   auction_live: "Auction Live",
-  closed_won: "Closed — Won",
-  closed_lost: "Closed — Lost",
+  closed_won: "Closed, won",
+  closed_lost: "Closed, lost",
 }
 
 export const NEXT_ACTION_LABELS: Record<DialerNextAction, string> = {
