@@ -95,6 +95,7 @@ function term(row, text) {
  *  worked out here before the rest of the question is handed over, and a count
  *  of every question asked. Anything else it cannot answer lands in `faults`,
  *  and a test must fail on that: a page may swallow the error and render. */
+const KEPT = 'crm_today_snapshot'
 function database(standInDatabase, tables, failing = null) {
   const calls = [], faults = []
   const ask = (rows, table, steps) => {
@@ -109,6 +110,12 @@ function database(standInDatabase, tables, failing = null) {
     const steps = []
     let rows = tables[table]
     const q = new Proxy({}, { get: (_, method) => {
+      if (method === 'then' && table === KEPT && steps.some(([m]) => m === 'upsert' || m === 'delete')) {
+        // The one write a page makes: Today's five keeps its day's candidates. Held in memory, keyed by day.
+        const up = steps.find(([m]) => m === 'upsert')
+        if (up) tables[KEPT] = [...tables[KEPT].filter((r) => r.day !== up[1][0].day), JSON.parse(JSON.stringify(up[1][0]))]
+        return (ok, no) => Promise.resolve({ data: null, error: null }).then(ok, no)
+      }
       if (method === 'then') return (ok, no) => ask(rows, table, steps).then(ok, no)
       if (typeof method === 'symbol') return undefined
       return (...args) => {

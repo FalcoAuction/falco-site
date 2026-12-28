@@ -117,6 +117,7 @@ function tables(now = new Date(), { rankRejected = false } = {}) {
         sources: { tn_public_notice: { event: 'notice first printed', n: 40, none: 2, skipped: 1, p50: 1, p90: 4, rn: 9, r50: 0, r90: 2 }, smoke_undated_source: { event: null, n: 0, none: 11, skipped: 0, p50: null, p90: null } } }),
     ],
     lead_quality_daily: [{ captured_on: day(0), bot_source: 'tn_public_notice', total: 14, launch_ready: 9, reasons: { no_phone: 3, no_value: 2 } }, { captured_on: day(-7), bot_source: 'tn_public_notice', total: 12, launch_ready: 7, reasons: {} }],
+    crm_today_snapshot: [],
     crm_today_feedback: [
       { lead_id: LEAD.clean.id, pipeline_lead_key: LEAD.clean.slug, day: day(0), verdict: 'worked', reason: null, note: 'spoke with the owner', card_position: 1, created_at: at(-1) },
       { lead_id: LEAD.tax.id, pipeline_lead_key: LEAD.tax.slug, day: day(-2), verdict: 'wrong', reason: 'bad_value', note: '', card_position: 2, created_at: at(-50) },
