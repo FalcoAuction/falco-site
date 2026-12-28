@@ -115,6 +115,9 @@ function tables(now = new Date(), { rankRejected = false } = {}) {
       run('db_backup', 30, { tables: 41, rows: 120000, bytes: 52_428_800, drill: 'passed', skipped: [] }),
       run('source_timing', 8, { v: 1, window: { days: 30, from: day(-30), to: day(0) }, min_sample: 5, ranked_days: 12, no_event_date: ['smoke_undated_source'],
         sources: { tn_public_notice: { event: 'notice first printed', n: 40, none: 2, skipped: 1, p50: 1, p90: 4, rn: 9, r50: 0, r90: 2 }, smoke_undated_source: { event: null, n: 0, none: 11, skipped: 0, p50: null, p90: null } } }),
+      // Two runs of one rotating scanner with the position each saved (ids and counts only): scan-coverage.tsx.
+      run('owner_classifier', 2, { scan: { after: '80000000-0000-4000-8000-000000000000', at_end: false, read: 4750, passed: 4750, written: 500, cycle_rows: null, last_cycle_rows: null, new_read: 250, new_passed: 250 } }),
+      run('owner_classifier', 14, { scan: { after: '66666666-0000-4000-8000-000000000000', at_end: false, read: 5000, passed: 5000, written: 40, cycle_rows: null, last_cycle_rows: null, new_read: 0, new_passed: 0 } }),
     ],
     lead_quality_daily: [{ captured_on: day(0), bot_source: 'tn_public_notice', total: 14, launch_ready: 9, reasons: { no_phone: 3, no_value: 2 } }, { captured_on: day(-7), bot_source: 'tn_public_notice', total: 12, launch_ready: 7, reasons: {} }],
     crm_today_snapshot: [],
