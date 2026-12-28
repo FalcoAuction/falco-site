@@ -1,22 +1,28 @@
 // GET /m/[slug]
-// Public landing for the one-page math PDF. Linked from the brutal-honest
-// opener text Patrick sends to homeowners. No auth — the lead slug is a
-// sha40 hash so it's effectively unguessable, and the only thing exposed
-// is the auction math for one specific property (no PII).
+// The one-page math PDF for one lead, by pipeline_lead_key. CRM session only.
 //
-// IP rate limit applied to prevent enumeration / scraping.
+// This used to be public, on the idea that the key is a 40-character hash
+// nobody could guess. It is not a secret: the key is sha1 of the source name
+// and the notice's own id, the code that builds it is public, and the key
+// appears in CRM addresses. Anyone holding or working out a key got the
+// address, sale date, value and loan payoff estimate for that house. Nothing
+// sends these links today, so the route now answers only the signed-in
+// operator. A homeowner link, when one is wanted again, needs its own random
+// token that can be switched off, never the lead key.
 //
-// Behavior:
-//   - default: redirects to falco.llc with PDF inline (browser shows it)
+// Signed out, every slug gets the same 404 before anything is read, so the
+// answer says nothing about whether a key exists.
+//
+// Behavior (signed in):
+//   - default: PDF inline (browser shows it)
 //   - ?dl=1: forces download disposition
-//
-// 404 if slug not found, has no AVM, or hits rate limit.
 
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { findDialerInventoryLead } from "@/lib/dialer-inventory"
 import { buildMathPdf } from "@/lib/math-pdf"
 import { getClientIp } from "@/lib/public-form-guard"
+import { getAdminSession } from "@/lib/admin-session"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
@@ -56,6 +62,10 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  if (!getAdminSession(req)) {
+    return NextResponse.json({ error: "Invalid link." }, { status: 404, headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" } })
+  }
+
   const ip = getClientIp(req) || "unknown"
   if (!allow(ip)) {
     return NextResponse.json({ error: "Rate limited." }, { status: 429 })
@@ -124,7 +134,7 @@ export async function GET(
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `${force ? "attachment" : "inline"}; filename="math-${filenameBase}.pdf"`,
-      "Cache-Control": "private, max-age=300", // 5 min — sharable but not stale
+      "Cache-Control": "private, no-store",
       "X-Robots-Tag": "noindex, nofollow",
     },
   })
