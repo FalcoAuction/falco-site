@@ -57,16 +57,23 @@ export function bridgeTwiml(o: { label: string; ownerE164: string; callerId: str
     `<Number url="${xml(hook(o.base, "whisper", o.callId))}">${xml(o.ownerE164)}</Number></Dial></Response>`
 }
 
-/** Inbound call to the business number: the caller hears the notice, the
- *  operator hears who is calling plus the notice (whisper), then they are
- *  connected and recorded. A missed call falls through to voicemail via
- *  the Dial action. */
+/** The recorded greeting a caller to the business number hears: a welcome,
+ *  that they are being connected, and the recording notice. Only the caller
+ *  hears it; the operator leg plays nothing. */
+export function greetingPlay(base: string): string {
+  return `<Play>${xml(`${base}/media/falco-greeting.mp3`)}</Play>`
+}
+
+/** Inbound call to the business number: the caller hears the recorded
+ *  greeting, then the operator is rung with no message on their end and the
+ *  two are connected and recorded. A missed call falls through to voicemail
+ *  via the Dial action. */
 export function inboundTwiml(o: { operatorE164: string; callerId?: string; base: string; callId: string }): string {
-  return `${HEAD}<Response><Say>${xml(RECORDING_NOTICE)}</Say>` +
+  return `${HEAD}<Response>${greetingPlay(o.base)}` +
     `<Dial${o.callerId ? ` callerId="${xml(o.callerId)}"` : ""} timeout="20" record="record-from-answer-dual"` +
     ` recordingStatusCallback="${xml(hook(o.base, "recording", o.callId))}" recordingStatusCallbackEvent="completed"` +
     ` action="${xml(hook(o.base, "dial-done", o.callId))}">` +
-    `<Number url="${xml(hook(o.base, "whisper", o.callId))}">${xml(o.operatorE164)}</Number></Dial></Response>`
+    `<Number>${xml(o.operatorE164)}</Number></Dial></Response>`
 }
 
 export function voicemailTwiml(o: { base: string; callId: string }): string {
@@ -81,10 +88,6 @@ export function sayTwiml(text: string): string {
 
 export const HANGUP_TWIML = `${HEAD}<Response><Hangup/></Response>`
 
-/** What the operator hears on an inbound call before it connects. */
-export function inboundWhisper(label: string | null): string {
-  return `Call from ${label || "an unknown caller"}. ${RECORDING_NOTICE}`
-}
 
 // ───────────────────────── Twilio signatures ─────────────────────────
 
