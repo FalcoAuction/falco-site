@@ -77,7 +77,7 @@ export function inboundTwiml(o: { operatorE164: string; callerId?: string; base:
 }
 
 export function voicemailTwiml(o: { base: string; callId: string }): string {
-  return `${HEAD}<Response><Say>Sorry we missed you. Please leave your name, number and a short message after the tone.</Say>` +
+  return `${HEAD}<Response><Play>${xml(`${o.base}/media/falco-voicemail.mp3`)}</Play>` +
     `<Record maxLength="180" playBeep="true" action="${xml(`${o.base}/api/voice/hangup`)}"` +
     ` recordingStatusCallback="${xml(hook(o.base, "recording", o.callId))}" recordingStatusCallbackEvent="completed absent"/></Response>`
 }
