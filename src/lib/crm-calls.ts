@@ -594,9 +594,12 @@ export async function processRecording(deps: CallDeps, input: { callId: string; 
     } else {
       transcript = mergeTranscript([{ label: call.voicemail ? "Caller" : "Call", segments: await deps.ai.transcribe(audio, "call.wav") }])
     }
-  } catch {
+  } catch (e) {
+    // Keep the cause (switch off, provider status, recording fetch status): none of these messages carry a secret.
+    const why = (e instanceof Error ? e.message : String(e)).slice(0, 120)
+    console.error("call transcription failed:", why)
     const activityId = await reviewNote(deps, call, "The recording was saved but could not be transcribed.")
-    await deps.store.update(call.id, { ai_status: "needs_review", ai_error: "transcription failed", activity_id: activityId })
+    await deps.store.update(call.id, { ai_status: "needs_review", ai_error: `transcription failed: ${why}`, activity_id: activityId })
     return { result: "needs_review" }
   }
   await deps.store.update(call.id, { transcript })
