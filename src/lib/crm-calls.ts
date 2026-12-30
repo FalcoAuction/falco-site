@@ -61,9 +61,9 @@ export function bridgeTwiml(o: { label: string; ownerE164: string; callerId: str
  *  operator hears who is calling plus the notice (whisper), then they are
  *  connected and recorded. A missed call falls through to voicemail via
  *  the Dial action. */
-export function inboundTwiml(o: { operatorE164: string; base: string; callId: string }): string {
+export function inboundTwiml(o: { operatorE164: string; callerId?: string; base: string; callId: string }): string {
   return `${HEAD}<Response><Say>${xml(RECORDING_NOTICE)}</Say>` +
-    `<Dial timeout="20" record="record-from-answer-dual"` +
+    `<Dial${o.callerId ? ` callerId="${xml(o.callerId)}"` : ""} timeout="20" record="record-from-answer-dual"` +
     ` recordingStatusCallback="${xml(hook(o.base, "recording", o.callId))}" recordingStatusCallbackEvent="completed"` +
     ` action="${xml(hook(o.base, "dial-done", o.callId))}">` +
     `<Number url="${xml(hook(o.base, "whisper", o.callId))}">${xml(o.operatorE164)}</Number></Dial></Response>`
