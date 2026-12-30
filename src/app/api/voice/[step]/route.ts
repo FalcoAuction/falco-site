@@ -18,7 +18,7 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { callsEnabled } from "@/lib/message-guards"
 import {
-  HANGUP_TWIML, RECORDING_NOTICE, bridgeTwiml, digits10, inboundTwiml, inboundWhisper, sayTwiml, toE164, voicemailTwiml,
+  HANGUP_TWIML, RECORDING_NOTICE, bridgeTwiml, digits10, greetingPlay, inboundTwiml, sayTwiml, toE164, voicemailTwiml,
   processRecording, processUnanswered,
 } from "@/lib/crm-calls"
 import {
@@ -56,9 +56,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ste
       listing_slug: lead?.slug ?? null, staging_id: lead?.stagingId ?? null, owner_label: lead?.label ?? null, call_status: "ringing",
     })
     // The forwarded leg shows the business number, so the operator can tell a FALCO call from a personal one
-    // before answering. The whisper still names the caller.
+    // before answering. The operator leg plays nothing; the CRM names the caller.
     // Without a row the call still connects, with the notice, unrecorded.
-    if (!id) return twiml(`<?xml version="1.0" encoding="UTF-8"?><Response><Say>${RECORDING_NOTICE}</Say><Dial${from ? ` callerId="${from}"` : ""} timeout="20"><Number>${operator}</Number></Dial></Response>`)
+    if (!id) return twiml(`<?xml version="1.0" encoding="UTF-8"?><Response>${greetingPlay(base)}<Dial${from ? ` callerId="${from}"` : ""} timeout="20"><Number>${operator}</Number></Dial></Response>`)
     return twiml(inboundTwiml({ operatorE164: operator, callerId: from, base, callId: id }))
   }
 
@@ -73,7 +73,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ste
   }
 
   if (step === "whisper") {
-    return twiml(sayTwiml(call.direction === "outbound" ? RECORDING_NOTICE : inboundWhisper(call.owner_label)))
+    // Outbound only: the owner hears the notice. Inbound legs carry no whisper.
+    return twiml(call.direction === "outbound" ? sayTwiml(RECORDING_NOTICE) : `<?xml version="1.0" encoding="UTF-8"?><Response/>`)
   }
 
   if (step === "dial-done") {

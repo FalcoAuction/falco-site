@@ -32,16 +32,16 @@ test('bridge TwiML: notice always played, business number is caller ID, dual-cha
   assert.equal(lib.RECORDING_NOTICE, 'This call may be recorded.')
 })
 
-test('inbound TwiML: caller hears the notice, operator whisper names the caller and repeats it', () => {
+test('inbound TwiML: caller hears the recorded greeting, the operator leg plays nothing', () => {
   const x = lib.inboundTwiml({ operatorE164: OPERATOR, base: 'https://falco.test', callId: 'id1' })
-  assert.match(x, /^<\?xml[^>]+><Response><Say>This call may be recorded\.<\/Say><Dial /)
+  assert.match(x, /^<\?xml[^>]+><Response><Play>https:\/\/falco\.test\/media\/falco-greeting\.mp3<\/Play><Dial /)
+  assert.match(x, new RegExp(`<Number>\\${OPERATOR}</Number>`), 'no whisper on the operator leg')
+  assert.ok(fs.statSync('public/media/falco-greeting.mp3').size > 10000, 'the greeting file ships with the site')
   assert.match(x, /record="record-from-answer-dual"/)
   assert.match(x, /action="https:\/\/falco.test\/api\/voice\/dial-done\?c=id1"/)
   assert.doesNotMatch(x, /callerId=/, 'no business number given: the caller\'s own number passes through')
   const shown = lib.inboundTwiml({ operatorE164: OPERATOR, callerId: '+16295550100', base: 'https://falco.test', callId: 'id1' })
   assert.match(shown, /<Dial callerId="\+16295550100" timeout="20"/, 'the operator sees the business number ringing')
-  assert.match(lib.inboundWhisper('Pat Owner'), /^Call from Pat Owner\. This call may be recorded\.$/)
-  assert.match(lib.inboundWhisper(null), /unknown caller.*may be recorded/)
   const vm = lib.voicemailTwiml({ base: 'https://falco.test', callId: 'id1' })
   assert.match(vm, /<Record [^>]*recordingStatusCallback="https:\/\/falco.test\/api\/voice\/recording\?c=id1"/)
   assert.match(vm, /action="https:\/\/falco.test\/api\/voice\/hangup"/, 'voicemail does not loop back into dial-done')
