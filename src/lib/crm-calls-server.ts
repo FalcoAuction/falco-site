@@ -8,7 +8,7 @@ import "server-only"
 import type { NextRequest } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { paidDataEnabled } from "@/lib/paid-data"
-import { outreachEnabled } from "@/lib/message-guards"
+import { callsEnabled, CALLS_DISABLED } from "@/lib/message-guards"
 import { readWorkflow, recordActivity, upsertWorkflow } from "@/lib/dialer-data"
 import { activityRefusal } from "@/lib/crm-activity-guard"
 import { getLead } from "@/lib/crm-data"
@@ -56,7 +56,7 @@ const recordingBase = (recordingSid: string) =>
 
 /** Ask Twilio to ring the operator; the bridge TwiML then dials the owner. */
 export async function placeBridgeCall(o: { operator: string; from: string; base: string; callId: string }): Promise<{ ok: true; sid: string } | { ok: false; error: string }> {
-  if (!outreachEnabled()) return { ok: false, error: "Outreach is disabled." }
+  if (!callsEnabled()) return { ok: false, error: CALLS_DISABLED }
   const sid = (process.env.TWILIO_ACCOUNT_SID || "").trim()
   const q = `c=${encodeURIComponent(o.callId)}`
   try {
