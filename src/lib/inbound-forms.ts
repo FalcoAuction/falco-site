@@ -203,7 +203,7 @@ export function confirmationTemplate({
         <tr><td style="padding:22px 0 0;border-top:1px solid ${line}">
           <p style="margin:0;font-size:15px;line-height:1.5;color:${ink};font-weight:500">Patrick Armour</p>
           <p style="margin:2px 0 0;font-size:14px;line-height:1.5;color:${muted}">Founder, FALCO. Licensed Tennessee Auctioneer #7622</p>
-          <p style="margin:12px 0 0;font-size:14px;line-height:1.5;color:${muted}">Reply to this email or call or text <a href="tel:+16012138868" style="color:${ink};text-decoration:none;white-space:nowrap">601-213-8868</a>.</p>
+          <p style="margin:12px 0 0;font-size:14px;line-height:1.5;color:${muted}">Reply to this email or call or text <a href="tel:+16293021005" style="color:${ink};text-decoration:none;white-space:nowrap">629-302-1005</a>.</p>
         </td></tr>
       </table>
     </td></tr>
@@ -227,7 +227,7 @@ export function confirmationTemplate({
     "",
     "Patrick Armour",
     "Founder, FALCO. Licensed Tennessee Auctioneer #7622",
-    "Reply to this email or call or text 601-213-8868.",
+    "Reply to this email or call or text 629-302-1005.",
     "",
     "FALCO, Nashville, Tennessee. falco.llc",
     "Licensed Tennessee auction firms run every sale.",

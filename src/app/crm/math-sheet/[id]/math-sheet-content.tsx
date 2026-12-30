@@ -1126,7 +1126,7 @@ export default function MathSheetContent({
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-[13px] text-neutral-800">
             <div>
               <div className="text-[10px] uppercase tracking-[0.14em] text-neutral-500 font-semibold">Phone / text</div>
-              <div className="mt-0.5 font-semibold">601-213-8868</div>
+              <div className="mt-0.5 font-semibold">629-302-1005</div>
             </div>
             <div>
               <div className="text-[10px] uppercase tracking-[0.14em] text-neutral-500 font-semibold">Email</div>
@@ -1154,7 +1154,7 @@ export default function MathSheetContent({
             <li>• Full sourcing for industry assumptions: <span className="text-emerald-700">falco.llc/manifesto#sources</span></li>
           </ul>
           <div className="mt-3 flex items-center justify-between text-[10px] text-neutral-400">
-            <div>FALCO · Tennessee · Patrick Yuri Armour · 601-213-8868</div>
+            <div>FALCO · Tennessee · Patrick Yuri Armour · 629-302-1005</div>
             <div>Prepared {new Date().toLocaleString()}</div>
           </div>
         </footer>

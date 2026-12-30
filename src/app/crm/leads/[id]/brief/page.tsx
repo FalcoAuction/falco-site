@@ -66,7 +66,7 @@ export default async function BriefPage({ params }: { params: Promise<{ id: stri
         </div>
         <footer>
           <div className="sources">Sources: {brief.sources.join("; ")}. {brief.notes.join(" ")}</div>
-          <div className="sign"><b>Patrick Armour · FALCO · Licensed Tennessee Auctioneer #7622</b><span>601-213-8868 · falco@falco.llc · falco.llc</span></div>
+          <div className="sign"><b>Patrick Armour · FALCO · Licensed Tennessee Auctioneer #7622</b><span>629-302-1005 · falco@falco.llc · falco.llc</span></div>
         </footer>
       </div>
     </div>

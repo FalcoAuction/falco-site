@@ -233,7 +233,7 @@ function drawMathSheetPage(doc: PDFKit.PDFDocument, input: MathPdfInput): void {
     .font("Helvetica")
     .fontSize(10.5)
     .fillColor("#1e293b")
-    .text("601-213-8868   ·   falco@falco.llc   ·   yuriarmour@gmail.com   ·   falco.llc   ·   Nashville, TN",
+    .text("629-302-1005   ·   falco@falco.llc   ·   yuriarmour@gmail.com   ·   falco.llc   ·   Nashville, TN",
       cardLeft + 14, cardTop + 38,
       { width: cardWidth - 28 },
     )

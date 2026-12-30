@@ -188,7 +188,7 @@ function drawSheet(doc, lead) {
   doc.font("Helvetica-Bold").fontSize(12).fillColor("#0f172a")
     .text("Patrick Yuri Armour", 50, cardTop + 17, { width: 692 });
   doc.font("Helvetica").fontSize(10).fillColor("#1e293b")
-    .text("601-213-8868   |   falco@falco.llc   |   yuriarmour@gmail.com   |   falco.llc   |   Nashville, TN",
+    .text("629-302-1005   |   falco@falco.llc   |   yuriarmour@gmail.com   |   falco.llc   |   Nashville, TN",
       50, cardTop + 34, { width: 692 });
 }
 
