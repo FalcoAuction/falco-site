@@ -55,9 +55,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ste
       call_sid: form.CallSid, direction: "inbound", from_phone: toE164(caller), to_phone: toE164(form.To),
       listing_slug: lead?.slug ?? null, staging_id: lead?.stagingId ?? null, owner_label: lead?.label ?? null, call_status: "ringing",
     })
+    // The forwarded leg shows the business number, so the operator can tell a FALCO call from a personal one
+    // before answering. The whisper still names the caller.
     // Without a row the call still connects, with the notice, unrecorded.
-    if (!id) return twiml(`<?xml version="1.0" encoding="UTF-8"?><Response><Say>${RECORDING_NOTICE}</Say><Dial timeout="20"><Number>${operator}</Number></Dial></Response>`)
-    return twiml(inboundTwiml({ operatorE164: operator, base, callId: id }))
+    if (!id) return twiml(`<?xml version="1.0" encoding="UTF-8"?><Response><Say>${RECORDING_NOTICE}</Say><Dial${from ? ` callerId="${from}"` : ""} timeout="20"><Number>${operator}</Number></Dial></Response>`)
+    return twiml(inboundTwiml({ operatorE164: operator, callerId: from, base, callId: id }))
   }
 
   const call = await getCall(callId)
