@@ -21,7 +21,7 @@ function Shell({ firm, children }: { firm?: string; children: React.ReactNode })
       <script dangerouslySetInnerHTML={{ __html: "window['ga-disable-G-PYSVEK735L']=true" }} />
       <header><b className="brand">FALCO</b><span>{firm ? `Partner desk for ${firm}` : "Partner desk"}</span></header>
       {children}
-      <footer>Property facts from public records. Figures marked Estimate are not appraisals, payoffs or title findings. Questions: Patrick Armour, 601-213-8868.</footer>
+      <footer>Property facts from public records. Figures marked Estimate are not appraisals, payoffs or title findings. Questions: Patrick Armour, 629-302-1005.</footer>
     </main>
   )
 }

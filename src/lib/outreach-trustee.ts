@@ -91,7 +91,7 @@ export function trusteeDraft(f: TrusteeFacts): { subject: string; body: string }
     "Patrick Armour",
     "FALCO · https://falco.llc",
     "Licensed TN Auctioneer #7622",
-    "601-213-8868",
+    "629-302-1005",
   ].join("\n")
   return { subject, body }
 }

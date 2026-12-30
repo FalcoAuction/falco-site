@@ -310,13 +310,13 @@ export default function SimpleSheet({
           {/* Tap targets: on a phone these open the dialer, messages and mail.
               Kept in print so a texted PDF carries them as live links. */}
           <div className="action-tiles grid grid-cols-3 gap-3">
-            <ActionTile href="tel:+16012138868" label="Call" icon="phone" />
-            <ActionTile href="sms:+16012138868" label="Text" icon="text" />
+            <ActionTile href="tel:+16293021005" label="Call" icon="phone" />
+            <ActionTile href="sms:+16293021005" label="Text" icon="text" />
             <ActionTile href="mailto:falco@falco.llc" label="Email" icon="mail" />
           </div>
           <div className="contact-line mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[13px] text-[#444]">
-            <a href="tel:+16012138868" className="font-semibold text-[#111] tabular-nums">
-              601-213-8868
+            <a href="tel:+16293021005" className="font-semibold text-[#111] tabular-nums">
+              629-302-1005
             </a>
             <span className="text-[#ccc]">|</span>
             <a href="mailto:falco@falco.llc" className="text-[#111]">

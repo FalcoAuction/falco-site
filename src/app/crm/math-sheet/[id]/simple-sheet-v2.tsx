@@ -339,13 +339,13 @@ export default function SimpleSheetV2({
           {/* Tap targets: on a phone these open the dialer, messages and mail.
               Kept in print so a texted PDF carries them as live links. */}
           <div className="action-tiles grid grid-cols-3 gap-3">
-            <ActionTile href="tel:+16012138868" label="Call" icon="phone" />
-            <ActionTile href="sms:+16012138868" label="Text" icon="text" />
+            <ActionTile href="tel:+16293021005" label="Call" icon="phone" />
+            <ActionTile href="sms:+16293021005" label="Text" icon="text" />
             <ActionTile href="mailto:pat@falco.llc" label="Email" icon="mail" />
           </div>
           <div className="contact-line mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[13px] text-[#444]">
-            <a href="tel:+16012138868" className="font-semibold text-[#111] tabular-nums">
-              601-213-8868
+            <a href="tel:+16293021005" className="font-semibold text-[#111] tabular-nums">
+              629-302-1005
             </a>
             <span className="text-[#ccc]">|</span>
             <a href="mailto:pat@falco.llc" className="text-[#111]">
@@ -439,8 +439,8 @@ export default function SimpleSheetV2({
         )}
         <div className="mt-10 rounded-2xl bg-[#0c0c0b] px-6 py-5 text-white">
           <div className="text-[15px] text-white/70">Questions about these numbers?</div>
-          <a href="tel:+16012138868" className="mt-1 block text-[22px] font-semibold tracking-[-0.01em]">
-            Call or text Patrick: 601-213-8868
+          <a href="tel:+16293021005" className="mt-1 block text-[22px] font-semibold tracking-[-0.01em]">
+            Call or text Patrick: 629-302-1005
           </a>
         </div>
         <p className="mt-8 text-[12px] text-[#999]">
