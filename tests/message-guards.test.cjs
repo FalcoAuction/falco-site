@@ -58,6 +58,32 @@ function queryDb(read, write = () => ({ error: null })) {
   } }
 }
 
+test('calls switch turns on calls alone: texts and email stay refused', async () => {
+  const db = { rpc() { assert.fail('No RPC while outreach is off') }, from() { assert.fail('No read while outreach is off') } }
+  for (const flag of [undefined, '', '0', 'true', ' 1 ', '01']) {
+    const off = load('src/lib/message-guards.ts', { env: { ...ENV, FALCO_OUTREACH_ENABLED: undefined, FALCO_CALLS_ENABLED: flag }, db })
+    assert.equal(off.callsEnabled(), false, String(flag))
+  }
+  assert.equal(load('src/lib/message-guards.ts', { env: { ...ENV }, db }).callsEnabled(), true, 'outreach on turns calls on too')
+  const env = { ...ENV, FALCO_OUTREACH_ENABLED: undefined, FALCO_CALLS_ENABLED: '1' }
+  const guard = load('src/lib/message-guards.ts', { env, db })
+  assert.equal(guard.callsEnabled(), true)
+  assert.equal(guard.outreachEnabled(), false)
+  assert.equal((await guard.reserveSmsAttempt()).reason, 'outreach_disabled')
+  assert.equal((await guard.reserveOutreachSend({ campaignId: 'c', contactId: 'k', email: 'x@example.test' })).reason, 'outreach_disabled')
+  assert.equal((await load('src/lib/sms-outreach.ts', { env, db }).sendTwilioSms(PHONE, 'Synthetic')).ok, false)
+  const stubs = { resend: { Resend: class { constructor() { assert.fail('Provider constructed while outreach is off') } } } }
+  for (const route of ['src/app/api/sms/twilio-send/route.ts', 'src/app/api/sms/approve-draft/route.ts',
+    'src/app/api/crm/outreach/send/route.ts', 'src/app/api/crm/outreach/drafts/[id]/send/route.ts']) {
+    const res = await load(route, { env, db, stubs }).POST(request('/api/test', { id: 1, action: 'approve', dry_run: false }), { params: Promise.resolve({ id: 'd' }) })
+    assert.equal(res.status, 409, route)
+  }
+  // Past the switch: the call route moves on to its own setup check, which this loader leaves unstubbed.
+  await assert.rejects(load('src/app/api/crm/calls/route.ts', { env, db, stubs }).POST(request('/api/test', { id: 1 })), /Unexpected @\/lib\/crm-calls\.callEnv/)
+  const off = await load('src/app/api/crm/calls/route.ts', { env: { ...env, FALCO_CALLS_ENABLED: '0' }, db, stubs }).POST(request('/api/test', { id: 1 }))
+  assert.equal(off.status, 409)
+})
+
 test('global switch accepts only the exact string 1, before RPC/provider work', async () => {
   for (const flag of [undefined, '', '0', 'true', 'yes', ' 1 ', '01']) {
     const env = { ...ENV, FALCO_OUTREACH_ENABLED: flag }

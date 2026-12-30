@@ -17,9 +17,9 @@ test('paid providers need both deployment and database permission and fail close
   assert.equal(reads,flag==='1'?1:0);
  }
 });
-test('valid voice callbacks cannot forward or process recordings while outreach is off',async()=>{
+test('valid voice callbacks cannot forward or process recordings while calls are off',async()=>{
  const route=load('src/app/api/voice/[step]/route.ts',{
-  '@/lib/message-guards':{outreachEnabled:()=>false},
+  '@/lib/message-guards':{outreachEnabled:()=>false,callsEnabled:()=>false},
   '@/lib/crm-calls':{HANGUP_TWIML:'<Response><Hangup/></Response>'},
   '@/lib/crm-calls-server':new Proxy({verifyTwilio:()=>true},{get:(o,k)=>k in o?o[k]:()=>{throw Error('No call processing while off')}}),
  });

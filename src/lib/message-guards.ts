@@ -8,6 +8,13 @@ export function outreachEnabled(): boolean {
 
 export const OUTREACH_DISABLED = "Outreach is disabled. Nothing was sent."
 
+/** Calls alone: on with outreach, or by their own switch while texts and email stay off. */
+export function callsEnabled(): boolean {
+  return outreachEnabled() || process.env.FALCO_CALLS_ENABLED === "1"
+}
+
+export const CALLS_DISABLED = "Calling is disabled. Nothing was dialed."
+
 type Refused = { ok: false; reason: string }
 type Claim = { ok: true } | Refused
 type Reservation = { ok: true; id: string; reserved_subject: string | null; reserved_body_text: string } | Refused
