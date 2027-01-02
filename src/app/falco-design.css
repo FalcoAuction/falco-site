@@ -1488,7 +1488,7 @@ main#main{animation:pageIn .45s var(--e) both}
 }
 
 /* ============================================================
-   CHRISTMAS (v2/holiday.tsx sets html.xmas Dec 1 to Jan 6)
+   CHRISTMAS (v2/holiday.tsx sets html.xmas Dec 1 to Jan 1)
    Hats, lights and drifts only show while the class is on, so the rest
    of the year the page is exactly as before.
    ============================================================ */
