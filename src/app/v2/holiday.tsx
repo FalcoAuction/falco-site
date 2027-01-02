@@ -8,7 +8,7 @@ import { createPortal } from "react-dom"
  * under the top bar, santa hats (rendered where the falcon and the FALCO
  * wordmark are, shown only while `html.xmas` is set) and footer touches.
  *
- * It turns itself on December 1 and off after January 6, so nothing has
+ * It turns itself on December 1 and off after January 1, so nothing has
  * to be removed in the new year. `?xmas=1` / `?xmas=0` force it for a
  * preview. It is mounted from Nav, so the CRM never gets it.
  *
@@ -20,7 +20,7 @@ import { createPortal } from "react-dom"
 
 export function isChristmasSeason(d: Date): boolean {
   const m = d.getMonth() // 0 = January
-  return m === 11 || (m === 0 && d.getDate() <= 6)
+  return m === 11 || (m === 0 && d.getDate() === 1)
 }
 
 function seasonActive(): boolean {
